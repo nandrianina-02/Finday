@@ -108,7 +108,8 @@ fun FindayLoader(size: Dp = 40.dp, color: Color = MaterialTheme.colorScheme.prim
     val contour = remember { bulle() }
     val mesure = remember { PathMeasure().apply { setPath(contour, false) } }
     val piste = color.copy(alpha = 0.18f)
-    Canvas(modifier.size(size).semantics { contentDescription = "Chargement" }) {
+    val description = androidx.compose.ui.res.stringResource(com.finday.app.R.string.common_loading)
+    Canvas(modifier.size(size).semantics { contentDescription = description }) {
         val k = this.size.minDimension / 50f
         scale(k, k, pivot = Offset.Zero) {
             translate(-30f, -30f) {

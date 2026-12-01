@@ -680,9 +680,9 @@ private fun DangerRow(icon: ImageVector, text: String, enabled: Boolean, onClick
 }
 
 /** Libellé de date d'un événement : l'heure seule aujourd'hui, sinon le jour et l'heure. */
-private fun quand(ms: Long): String {
+private fun quand(ms: Long, hier: String): String {
     val maintenant = System.currentTimeMillis()
-    return if (Dates.sameDay(ms, maintenant)) Dates.time(ms) else "${Dates.short(ms, maintenant)}, ${Dates.time(ms)}"
+    return if (Dates.sameDay(ms, maintenant)) Dates.time(ms) else "${Dates.short(ms, maintenant, yesterday = hier)}, ${Dates.time(ms)}"
 }
 
 /** Présentation d'une ligne d'historique. */
@@ -753,7 +753,7 @@ private fun HistoryRow(event: HistoryEvent, onClick: () -> Unit, modifier: Modif
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    quand(event.date),
+                    quand(event.date, stringResource(R.string.common_yesterday)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finday</string>
+
+    <string name="nav_messages">Hafatra</string>
+    <string name="nav_calls">Antso</string>
+    <string name="nav_contacts">Mpifandray</string>
+    <string name="nav_settings">Fandrindrana</string>
+
+    <string name="common_back">Hiverina</string>
+    <string name="common_cancel">Hanafoana</string>
+    <string name="common_ok">OK</string>
+    <string name="common_save">Hitahiry</string>
+    <string name="common_delete">Hamafa</string>
+    <string name="common_close">Hanidy</string>
+    <string name="common_retry">Andramo indray</string>
+    <string name="common_more">Safidy hafa</string>
+    <string name="common_search">Hikaroka</string>
+    <string name="common_search_hint">Hikaroka mpifandray, hafatra, laharana</string>
+    <string name="common_clear">Hamafa</string>
+    <string name="common_copy">Handika</string>
+    <string name="common_copied">Voadika</string>
+    <string name="common_share">Hizara</string>
+    <string name="common_call">Hiantso</string>
+    <string name="common_message">Hafatra</string>
+    <string name="common_add_contact">Ampidiro ao amin\'ny mpifandray</string>
+    <string name="common_block">Hanakana</string>
+    <string name="common_unblock">Hanaisotra ny fanakanana</string>
+    <string name="common_unknown">Laharana tsy fantatra</string>
+    <string name="common_private_number">Laharana miafina</string>
+    <string name="common_loading">Eo am-pakana</string>
+    <string name="common_error">Nisy olana nitranga.</string>
+    <string name="common_unavailable">Tsy misy amin\'ity finday ity</string>
+    <string name="common_today">Androany</string>
+    <string name="common_yesterday">Omaly</string>
+    <string name="common_now">Vao izao</string>
+    <string name="common_selected">%1$d voafantina</string>
+    <string name="common_select_all">Safidio daholo</string>
+    <string name="common_confirm_delete_title">Hofafana tanteraka ve?</string>
+    <string name="common_confirm_delete_text">Tsy azo averina intsony ny voafafa: tsy manana fitoeran-javatra voafafa i Finday. Manaova tahiry aloha raha ilaina.</string>
+
+    <string name="sim_choose">Misafidiana SIM</string>
+    <string name="sim_slot">SIM %1$d</string>
+    <string name="sim_remember">Io SIM io foana no ampiasaina</string>
+
+    <string name="perm_allow">Avela</string>
+    <string name="perm_open_settings">Hanokatra ny fandrindrana</string>
+    <string name="perm_denied_forever">Nolavina ny alalana. Azonao omena ao amin\'ny fandrindran\'ny Android izany.</string>
+    <string name="perm_contacts_title">Fidirana amin\'ny mpifandray</string>
+    <string name="perm_contacts_text">Mamaky ny lisitry ny mpifandray i Finday mba hanehoana ny anarana sy ny sary. Tsy misy mivoaka ny finday.</string>
+    <string name="perm_calllog_title">Fidirana amin\'ny tantaran\'ny antso</string>
+    <string name="perm_calllog_text">Mba hanehoana ny antso farany, ny antso tsy voaray ary ny faharetany.</string>
+    <string name="perm_sms_title">Fidirana amin\'ny SMS</string>
+    <string name="perm_sms_text">Mba hanehoana ny resaka. Mijanona ao anaty finday ihany ny hafatra.</string>
+    <string name="perm_phone_title">Fidirana amin\'ny finday</string>
+    <string name="perm_phone_text">Mba hiantsoana sy hahafantarana ny karatra SIM-nao.</string>
+    <string name="perm_notifications_title">Fampandrenesana</string>
+    <string name="perm_notifications_text">Mba hampahafantarana anao ny hafatra vaovao sy ny antso tsy voaray.</string>
+
+    <string name="role_sms_title">Tsy i Finday no rindranasa SMS-nao</string>
+    <string name="role_sms_text">Afaka mamaky ny hafatrao ianao, fa ilaina io andraikitra io mba handefasana, handraisana ary hamafana.</string>
+    <string name="role_sms_action">Ataovy fototra</string>
+    <string name="role_dialer_title">Tsy i Finday no rindranasa Finday-nao</string>
+    <string name="role_dialer_text">Ilaina io andraikitra io ho an\'ny efijery antso, ny fanakanana laharana ary ny famafana ny tantara.</string>
+    <string name="role_dialer_action">Ataovy fototra</string>
+
+    <string name="shortcut_compose">Hafatra vaovao</string>
+    <string name="shortcut_dial">Kitendry</string>
+    <string name="shortcut_contact">Mpifandray vaovao</string>
+
+    <string name="channel_messages">Hafatra</string>
+    <string name="channel_codes">Kaody fanamarinana</string>
+    <string name="channel_missed_calls">Antso tsy voaray</string>
+    <string name="channel_incoming_calls">Antso miditra</string>
+    <string name="channel_ongoing_calls">Antso mandeha</string>
+    <string name="channel_sending">Fandefasana hafatra</string>
+    <string name="channel_backup">Tahiry</string>
+</resources>

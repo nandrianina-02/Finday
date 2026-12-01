@@ -351,9 +351,10 @@ fun DialerScreen(number: String?) {
                     if (recents.isNotEmpty()) {
                         item(key = "rec") { SectionHeader(stringResource(R.string.call_dial_recent)) }
                         items(recents, key = { "r" + it.id }) { e ->
+                            val quand = Dates.short(e.date, yesterday = stringResource(R.string.common_yesterday))
                             SuggestionRow(
                                 title = e.name ?: PhoneNumbers.pretty(e.number),
-                                subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + Dates.short(e.date) else Dates.short(e.date),
+                                subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + quand else quand,
                                 leading = { Avatar(e.name, e.number, e.photoUri, size = 40.dp) },
                                 modifier = Modifier.animateItem(),
                                 onClick = { saisie = PhoneNumbers.sanitizeDialString(e.number) },

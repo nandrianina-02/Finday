@@ -49,6 +49,12 @@ class FindayApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    // Notifications et canaux suivent la langue choisie dans Finday, y compris
+    // avant Android 13 où le système ne gère pas la langue par application (CDC 15).
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(com.finday.app.core.system.Language.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         Journal.init(this)

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Langues proposées par Finday (CDC 15), aussi dans les paramètres
+     d'Android 13 et suivants (« Langue de l'application »). -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="fr" />
+    <locale android:name="mg" />
+    <locale android:name="en" />
+</locale-config>

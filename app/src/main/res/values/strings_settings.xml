@@ -54,6 +54,13 @@
     <string name="set_text_xlarge">Très grande</string>
     <string name="set_text_preview">Voici la taille de vos messages.</string>
 
+    <!-- Langue (CDC 15) : chaque langue est nommée dans sa propre langue. -->
+    <string name="set_language">Langue</string>
+    <string name="set_language_system">Langue du système</string>
+    <string name="set_language_fr" translatable="false">Français</string>
+    <string name="set_language_mg" translatable="false">Malagasy</string>
+    <string name="set_language_en" translatable="false">English</string>
+
     <!-- Notifications (CDC 13) -->
     <string name="set_notif_disabled">Notifications désactivées</string>
     <string name="set_notif_disabled_text">Vous ne serez pas prévenu des nouveaux messages ni des appels manqués.</string>

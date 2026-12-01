@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ import com.finday.app.Channels
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
+import com.finday.app.core.system.Language
 import com.finday.app.core.system.Perms
 import com.finday.app.core.theme.Accent
 import com.finday.app.core.theme.FindayTheme
@@ -73,6 +77,8 @@ internal fun AppearanceSection() {
     LaunchedEffect(s.textScale) { taille = s.textScale }
 
     SectionScaffold(stringResource(R.string.set_appearance)) {
+        item { LanguageRow() }
+        item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_theme)) }
         ThemeMode.entries.forEach { mode ->
             item(key = "theme-${mode.key}") {
@@ -143,6 +149,60 @@ internal fun AppearanceSection() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Langue de l'interface (CDC 15). Le changement recrée l'écran : Android 13
+ * et suivants le font eux-mêmes, Language.apply s'en charge avant.
+ */
+@Composable
+private fun LanguageRow() {
+    val context = LocalContext.current
+    var langue by remember { mutableStateOf(Language.current(context)) }
+    var choix by remember { mutableStateOf(false) }
+    val options = listOf(
+        Language.SYSTEM to stringResource(R.string.set_language_system),
+        "fr" to stringResource(R.string.set_language_fr),
+        "mg" to stringResource(R.string.set_language_mg),
+        "en" to stringResource(R.string.set_language_en),
+    )
+    SettingRow(
+        title = stringResource(R.string.set_language),
+        subtitle = options.firstOrNull { it.first == langue }?.second ?: options.first().second,
+        icon = Icons.Outlined.Language,
+        onClick = { choix = true },
+    )
+    if (choix) {
+        AlertDialog(
+            onDismissRequest = { choix = false },
+            title = { Text(stringResource(R.string.set_language)) },
+            text = {
+                Column {
+                    options.forEach { (tag, nom) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    choix = false
+                                    if (tag != langue) {
+                                        langue = tag
+                                        Language.apply(context, tag)
+                                    }
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = tag == langue, onClick = null)
+                            Text(nom, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { choix = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
     }
 }
 

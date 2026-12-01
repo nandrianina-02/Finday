@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finday</string>
+
+    <string name="nav_messages">Messages</string>
+    <string name="nav_calls">Calls</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_more">More options</string>
+    <string name="common_search">Search</string>
+    <string name="common_search_hint">Search contacts, messages, numbers</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_copied">Copied</string>
+    <string name="common_share">Share</string>
+    <string name="common_call">Call</string>
+    <string name="common_message">Message</string>
+    <string name="common_add_contact">Add to contacts</string>
+    <string name="common_block">Block</string>
+    <string name="common_unblock">Unblock</string>
+    <string name="common_unknown">Unknown number</string>
+    <string name="common_private_number">Private number</string>
+    <string name="common_loading">Loading</string>
+    <string name="common_error">Something went wrong.</string>
+    <string name="common_unavailable">Not available on this device</string>
+    <string name="common_today">Today</string>
+    <string name="common_yesterday">Yesterday</string>
+    <string name="common_now">Just now</string>
+    <string name="common_selected">%1$d selected</string>
+    <string name="common_select_all">Select all</string>
+    <string name="common_confirm_delete_title">Delete permanently?</string>
+    <string name="common_confirm_delete_text">Deletion is permanent: Finday has no trash. Make a backup first if needed.</string>
+
+    <string name="sim_choose">Choose SIM</string>
+    <string name="sim_slot">SIM %1$d</string>
+    <string name="sim_remember">Always use this SIM</string>
+
+    <string name="perm_allow">Allow</string>
+    <string name="perm_open_settings">Open settings</string>
+    <string name="perm_denied_forever">Permission denied. You can grant it in Android settings.</string>
+    <string name="perm_contacts_title">Access to contacts</string>
+    <string name="perm_contacts_text">Finday reads your contacts to show names and photos. Nothing leaves the phone.</string>
+    <string name="perm_calllog_title">Access to call history</string>
+    <string name="perm_calllog_text">To show your recent and missed calls and how long they lasted.</string>
+    <string name="perm_sms_title">Access to SMS</string>
+    <string name="perm_sms_text">To show your conversations. Messages stay in the phone\'s storage.</string>
+    <string name="perm_phone_title">Access to phone</string>
+    <string name="perm_phone_text">To make calls and know your SIM cards.</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_text">To be told about new messages and missed calls.</string>
+
+    <string name="role_sms_title">Finday isn\'t your SMS app</string>
+    <string name="role_sms_text">You can read your messages, but sending, receiving and deleting require this role.</string>
+    <string name="role_sms_action">Set as default</string>
+    <string name="role_dialer_title">Finday isn\'t your Phone app</string>
+    <string name="role_dialer_text">The call screen, number blocking and clearing call history require this role.</string>
+    <string name="role_dialer_action">Set as default</string>
+
+    <string name="shortcut_compose">New message</string>
+    <string name="shortcut_dial">Keypad</string>
+    <string name="shortcut_contact">New contact</string>
+
+    <string name="channel_messages">Messages</string>
+    <string name="channel_codes">Verification codes</string>
+    <string name="channel_missed_calls">Missed calls</string>
+    <string name="channel_incoming_calls">Incoming calls</string>
+    <string name="channel_ongoing_calls">Ongoing call</string>
+    <string name="channel_sending">Message sending</string>
+    <string name="channel_backup">Backup</string>
+</resources>

@@ -27,6 +27,11 @@ class InCallActivity : ComponentActivity() {
 
     private var proximite: PowerManager.WakeLock? = null
 
+    // Langue choisie dans Finday (CDC 15), appliquée avant toute ressource.
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.finday.app.core.system.Language.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

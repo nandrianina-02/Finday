@@ -43,6 +43,11 @@ class MainActivity : FragmentActivity() {
     private val reglages = MutableStateFlow<Settings?>(null)
     private val verrouille = MutableStateFlow(false)
 
+    // Langue choisie dans Finday (CDC 15), appliquée avant toute ressource.
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.finday.app.core.system.Language.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
