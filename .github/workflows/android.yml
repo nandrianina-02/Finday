@@ -27,7 +27,23 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Tests et version de test
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+        run: |
+          set -o pipefail
+          gradle --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      # Les erreurs de compilation remontées en annotations : elles se lisent
+      # par l'API publique de GitHub, sans ouvrir le journal complet.
+      - name: Erreurs de construction
+        if: failure()
+        run: |
+          grep -E "^e: |error:|ERROR|FAILED|What went wrong|Exception|expected:<|AssertionError" "$RUNNER_TEMP/build.log" \
+            | grep -v "^w: " | head -120 > "$RUNNER_TEMP/erreurs.txt" || true
+          split -l 12 "$RUNNER_TEMP/erreurs.txt" "$RUNNER_TEMP/morceau-"
+          for f in "$RUNNER_TEMP"/morceau-*; do
+            [ -f "$f" ] || continue
+            msg=$(sed 's|file:///home/runner/work/Finday/Finday/||' "$f" | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+            echo "::error::$msg"
+          done
 
       - name: Rapport des tests
         if: failure()
