@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onglet Appels (CDC 5) -->
+    <string name="call_search_hint">Rechercher appels et contacts</string>
+    <string name="call_favorites">Favoris</string>
+    <string name="call_filter_all">Tous</string>
+    <string name="call_filter_missed">Manqués</string>
+    <string name="call_filter_incoming">Entrants</string>
+    <string name="call_filter_outgoing">Sortants</string>
+    <string name="call_filter_rejected">Rejetés</string>
+    <string name="call_period_today">Aujourd\'hui</string>
+    <string name="call_period_week">7 derniers jours</string>
+    <string name="call_period_month">30 derniers jours</string>
+    <string name="call_period_all">Tout l\'historique</string>
+    <string name="call_empty_title">Aucun appel</string>
+    <string name="call_empty_text">Vos appels récents apparaîtront ici.</string>
+    <string name="call_empty_filter">Aucun appel ne correspond à ce filtre.</string>
+    <string name="call_dialpad">Clavier</string>
+    <string name="call_info">Informations</string>
+    <string name="call_blocked_numbers">Numéros bloqués</string>
+    <string name="call_settings">Réglages des appels</string>
+    <string name="call_delete_entries">Supprimer du journal</string>
+    <string name="call_delete_done">%1$d appel(s) supprimé(s)</string>
+    <string name="call_delete_failed">Suppression impossible : Finday n\'a pas l\'accès en écriture au journal d\'appels.</string>
+    <string name="call_type_incoming">Entrant</string>
+    <string name="call_type_outgoing">Sortant</string>
+    <string name="call_type_missed">Manqué</string>
+    <string name="call_type_rejected">Rejeté</string>
+    <string name="call_type_blocked">Bloqué</string>
+    <string name="call_type_voicemail">Messagerie vocale</string>
+    <string name="call_type_other">Appel</string>
+
+    <!-- Clavier (CDC 4) -->
+    <string name="call_dial_hint">Saisir un numéro</string>
+    <string name="call_dial_erase">Effacer</string>
+    <string name="call_dial_paste">Coller</string>
+    <string name="call_dial_add_contact">Ajouter aux contacts</string>
+    <string name="call_dial_send_sms">Envoyer un SMS</string>
+    <string name="call_dial_suggestions">Contacts</string>
+    <string name="call_dial_recent">Récents</string>
+    <string name="call_dial_mobile_money">Mobile money</string>
+    <string name="call_dial_mobile_money_note">Ces codes ouvrent le menu de l\'opérateur. Vos codes secrets ne sont jamais enregistrés.</string>
+    <string name="call_voicemail">Messagerie vocale</string>
+    <string name="call_voicemail_none">Aucun numéro de messagerie vocale n\'est configuré pour cette SIM.</string>
+    <string name="call_no_telephony">Cet appareil ne permet pas de passer des appels.</string>
+
+    <!-- USSD (CDC 4) -->
+    <string name="call_ussd_running">Requête en cours</string>
+    <string name="call_ussd_title">Réponse de l\'opérateur</string>
+    <string name="call_ussd_reply">Menu interactif</string>
+    <string name="call_ussd_failed">L\'opérateur n\'a pas renvoyé de réponse lisible. Réessayez ou ouvrez le menu interactif.</string>
+    <string name="call_ussd_unavailable">Le service USSD est indisponible pour le moment.</string>
+    <string name="call_ussd_no_permission">L\'autorisation de passer des appels est nécessaire pour envoyer un code USSD.</string>
+    <string name="call_ussd_timeout">Pas de réponse de l\'opérateur dans le délai imparti.</string>
+    <string name="call_ussd_error">La requête n\'a pas abouti (code %1$d).</string>
+    <string name="call_ussd_note">Pour un menu à plusieurs étapes, utilisez le menu interactif : Android gère alors la session.</string>
+
+    <!-- Détails d'un numéro -->
+    <string name="call_details_title">Détails</string>
+    <string name="call_details_history">Historique des appels</string>
+    <string name="call_view_contact">Voir la fiche</string>
+    <string name="call_copy_number">Copier le numéro</string>
+    <string name="call_delete_history">Supprimer l\'historique de ce numéro</string>
+    <string name="call_blocked_done">Numéro bloqué</string>
+    <string name="call_unblocked_done">Numéro débloqué</string>
+    <string name="call_details_empty">Aucun appel avec ce numéro dans le journal.</string>
+    <string name="call_is_blocked">Ce numéro est bloqué</string>
+
+    <!-- Numéros bloqués (CDC 5, 6) -->
+    <string name="call_blocked_title">Numéros bloqués</string>
+    <string name="call_blocked_add">Bloquer un numéro</string>
+    <string name="call_blocked_number_hint">Numéro ou nom d\'expéditeur</string>
+    <string name="call_blocked_empty_title">Aucun numéro bloqué</string>
+    <string name="call_blocked_empty_text">Les numéros bloqués ne peuvent plus vous appeler ni vous écrire.</string>
+    <string name="call_blocked_system">Bloqué par Android : appels et SMS filtrés</string>
+    <string name="call_blocked_local">Filtré par Finday uniquement</string>
+    <string name="call_blocked_local_note">Sans le rôle SMS ou Téléphone, le blocage reste propre à Finday : les conversations sont masquées, mais Android peut encore faire sonner les appels.</string>
+
+    <!-- Interface d'appel (CDC 4 bis) -->
+    <string name="call_incoming">Appel entrant</string>
+    <string name="call_incoming_on_sim">Appel entrant · %1$s</string>
+    <string name="call_connecting">Connexion</string>
+    <string name="call_dialing">Appel</string>
+    <string name="call_on_hold">En attente</string>
+    <string name="call_conference">Conférence</string>
+    <string name="call_ended">Appel terminé</string>
+    <string name="call_accept">Répondre</string>
+    <string name="call_decline">Refuser</string>
+    <string name="call_reply_sms">Message</string>
+    <string name="call_hangup">Raccrocher</string>
+    <string name="call_mute">Muet</string>
+    <string name="call_keypad">Clavier</string>
+    <string name="call_speaker">Haut-parleur</string>
+    <string name="call_audio">Sortie audio</string>
+    <string name="call_hold">Attente</string>
+    <string name="call_add">Ajouter</string>
+    <string name="call_merge">Fusionner</string>
+    <string name="call_swap">Permuter</string>
+    <string name="call_audio_earpiece">Combiné</string>
+    <string name="call_audio_speaker">Haut-parleur</string>
+    <string name="call_audio_wired">Écouteurs filaires</string>
+    <string name="call_audio_bluetooth">Bluetooth</string>
+    <string name="call_reject_title">Refuser avec un message</string>
+    <string name="call_reject_custom">Message personnalisé</string>
+    <string name="call_reject_send">Envoyer</string>
+    <string name="call_waiting">Deuxième appel : %1$s</string>
+    <string name="call_other_on_hold">En attente : %1$s</string>
+    <string name="call_participants">Participants</string>
+    <string name="call_separate">Séparer</string>
+    <string name="call_duration">Durée : %1$s</string>
+    <string name="call_callback">Rappeler</string>
+    <string name="call_hide_keypad">Masquer le clavier</string>
+    <string name="call_ongoing_notification">Appel en cours</string>
+    <string name="call_missed_one">Appel manqué</string>
+    <string name="call_missed_many">%1$d appels manqués</string>
+    <string name="call_missed_last">Dernier : %1$s</string>
+</resources>

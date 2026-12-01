@@ -1,7 +1,527 @@
 package com.finday.app.ui.calls
 
+import android.telecom.TelecomManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-// Ébauche provisoire : remplacée par l'implémentation complète.
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finday.app.R
+import com.finday.app.app
+import com.finday.app.core.prefs.Settings
+import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
+import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.ui.Avatar
+import com.finday.app.core.ui.ConfirmDialog
+import com.finday.app.core.ui.EmptyState
+import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.InfoBanner
+import com.finday.app.core.ui.ListDivider
+import com.finday.app.core.ui.PermissionRequest
+import com.finday.app.core.ui.SearchPill
+import com.finday.app.core.ui.SectionHeader
+import com.finday.app.core.ui.rememberCallLauncher
+import com.finday.app.core.ui.rememberPermissionState
+import com.finday.app.core.util.Dates
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.data.calls.CallEntry
+import com.finday.app.data.calls.CallGroup
+import com.finday.app.data.calls.CallLogRepository
+import com.finday.app.data.calls.CallType
+import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.navigation.SettingsSections
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Filtre par type d'appel (CDC 5, 12). */
+private enum class TypeFilter(val label: Int) {
+    ALL(R.string.call_filter_all),
+    MISSED(R.string.call_filter_missed),
+    INCOMING(R.string.call_filter_incoming),
+    OUTGOING(R.string.call_filter_outgoing),
+    REJECTED(R.string.call_filter_rejected);
+
+    fun matches(t: CallType): Boolean = when (this) {
+        ALL -> true
+        MISSED -> t == CallType.MISSED
+        INCOMING -> t == CallType.INCOMING
+        OUTGOING -> t == CallType.OUTGOING
+        REJECTED -> t == CallType.REJECTED || t == CallType.BLOCKED
+    }
+}
+
+/** Filtre par période (CDC 5, 12). */
+private enum class Period(val label: Int) {
+    TODAY(R.string.call_period_today),
+    WEEK(R.string.call_period_week),
+    MONTH(R.string.call_period_month),
+    ALL(R.string.call_period_all);
+
+    fun since(now: Long): Long = when (this) {
+        TODAY -> LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        WEEK -> now - 7L * 24 * 3600 * 1000
+        MONTH -> now - 30L * 24 * 3600 * 1000
+        ALL -> 0L
+    }
+}
+
+private sealed interface Ligne {
+    val key: String
+    data class Jour(val label: String, override val key: String) : Ligne
+    data class Groupe(val g: CallGroup) : Ligne {
+        override val key: String get() = "g" + g.first.id
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun CallsScreen() { Text("Appels") }
+fun CallsScreen() {
+    val context = LocalContext.current
+    val container = context.app
+    val navigator = LocalNavigator.current
+    val appeler = rememberCallLauncher()
+    val scope = rememberCoroutineScope()
+    val perm = rememberPermissionState(Perms.CALL_LOG)
+    val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
+    val snackbar = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+
+    var filtre by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
+    var periode by rememberSaveable { mutableStateOf(Period.ALL) }
+    var selection by remember { mutableStateOf(setOf<Long>()) }
+    var confirmer by remember { mutableStateOf(false) }
+    var surlignes by remember { mutableStateOf(setOf<Long>()) }
+
+    var telephoneParDefaut by remember { mutableStateOf(Roles.isDefaultDialer(context)) }
+    var bandeauFerme by rememberSaveable { mutableStateOf(false) }
+    val demandeRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        telephoneParDefaut = Roles.isDefaultDialer(context)
+    }
+
+    LifecycleResumeEffect(Unit) {
+        telephoneParDefaut = Roles.isDefaultDialer(context)
+        container.callNotifier.cancelMissed()
+        if (telephoneParDefaut) {
+            runCatching { context.getSystemService(TelecomManager::class.java)?.cancelMissedCallsNotification() }
+        }
+        onPauseOrDispose { }
+    }
+
+    val entries by remember(perm.granted) { container.calls.observe(1000) }.collectAsStateWithLifecycle(null)
+    val favoris by remember { container.contacts.favorites() }.collectAsStateWithLifecycle(emptyList())
+
+    // Les manqués non consultés restent mis en évidence le temps de la visite,
+    // puis sont marqués vus dans le journal système (CDC 5).
+    LaunchedEffect(entries) {
+        val nouveaux = entries.orEmpty().filter { it.isNew && it.type == CallType.MISSED }.map { it.id }
+        if (nouveaux.isNotEmpty()) {
+            surlignes = surlignes + nouveaux
+            container.calls.markMissedSeen()
+        }
+    }
+
+    val groupes = remember(entries, filtre, periode) {
+        val limite = periode.since(System.currentTimeMillis())
+        CallLogRepository.group(entries.orEmpty().filter { filtre.matches(it.type) && it.date >= limite })
+    }
+    val aujourdhui = stringResource(R.string.common_today)
+    val hier = stringResource(R.string.common_yesterday)
+    val lignes = remember(groupes, aujourdhui, hier) {
+        buildList<Ligne> {
+            var jour: LocalDate? = null
+            groupes.forEach { g ->
+                val d = Dates.dayOf(g.first.date)
+                if (d != jour) {
+                    jour = d
+                    add(Ligne.Jour(Dates.day(g.first.date, today = aujourdhui, yesterday = hier), "j$d"))
+                }
+                add(Ligne.Groupe(g))
+            }
+        }
+    }
+
+    fun idsSelectionnes(): List<Long> = groupes.filter { it.first.id in selection }.flatMap { g -> g.entries.map { it.id } }
+
+    val supprimeTexte = stringResource(R.string.call_delete_failed)
+    fun supprimer() {
+        val ids = idsSelectionnes()
+        selection = emptySet()
+        scope.launch {
+            val n = container.calls.delete(ids)
+            snackbar.showSnackbar(if (n > 0) context.getString(R.string.call_delete_done, n) else supprimeTexte)
+        }
+    }
+
+    val enHaut by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (selection.isEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { navigator.dialer() },
+                    expanded = enHaut,
+                    icon = { Icon(Icons.Rounded.Dialpad, null) },
+                    text = { Text(stringResource(R.string.call_dialpad)) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).statusBarsPadding()) {
+            AnimatedContent(
+                targetState = selection.isNotEmpty(),
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "barre",
+            ) { selectionne ->
+                if (selectionne) {
+                    Row(
+                        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
+                        Text(
+                            stringResource(R.string.common_selected, selection.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        )
+                        IconButton(onClick = { selection = groupes.map { it.first.id }.toSet() }) {
+                            Icon(Icons.Rounded.SelectAll, stringResource(R.string.common_select_all))
+                        }
+                        IconButton(onClick = { if (settings.confirmDelete) confirmer = true else supprimer() }) {
+                            Icon(Icons.Rounded.Delete, stringResource(R.string.call_delete_entries))
+                        }
+                    }
+                } else {
+                    var menu by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+                        SearchPill(stringResource(R.string.call_search_hint), onClick = { navigator.search() }) {
+                            Box {
+                                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.call_blocked_numbers)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Block, null) },
+                                        onClick = { menu = false; navigator.blocked() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.call_settings)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+                                        onClick = { menu = false; navigator.settings(SettingsSections.CALLS) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            when {
+                !perm.granted -> PermissionRequest(
+                    icon = Icons.Rounded.Call,
+                    title = stringResource(R.string.perm_calllog_title),
+                    text = stringResource(R.string.perm_calllog_text),
+                    state = perm,
+                )
+                entries == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 96.dp),
+                ) {
+                    item(key = "role") {
+                        InfoBanner(
+                            visible = !telephoneParDefaut && !bandeauFerme && Roles.hasTelephony(context),
+                            icon = Icons.Rounded.Phone,
+                            title = stringResource(R.string.role_dialer_title),
+                            text = stringResource(R.string.role_dialer_text),
+                            actionLabel = stringResource(R.string.role_dialer_action),
+                            onAction = { Roles.requestDialerIntent(context)?.let { runCatching { demandeRole.launch(it) } } },
+                            onDismiss = { bandeauFerme = true },
+                        )
+                    }
+                    if (favoris.isNotEmpty() && selection.isEmpty()) {
+                        item(key = "favoris") {
+                            Column {
+                                SectionHeader(stringResource(R.string.call_favorites))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    items(favoris, key = { it.id }) { f ->
+                                        Column(
+                                            Modifier
+                                                .width(76.dp)
+                                                .combinedClickable(
+                                                    onClick = { f.primaryNumber?.let { appeler(it) } ?: navigator.contact(f.id) },
+                                                    onLongClick = { navigator.contact(f.id) },
+                                                )
+                                                .padding(vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Avatar(f.name, f.lookupKey, f.photoUri, size = 56.dp)
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                f.name.substringBefore(' '),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "filtres") {
+                        Filtres(filtre, { filtre = it }, periode, { periode = it })
+                    }
+                    if (lignes.isEmpty()) {
+                        item(key = "vide") {
+                            EmptyState(
+                                icon = Icons.Rounded.Call,
+                                title = stringResource(R.string.call_empty_title),
+                                text = stringResource(
+                                    if (entries.orEmpty().isEmpty()) R.string.call_empty_text else R.string.call_empty_filter,
+                                ),
+                            )
+                        }
+                    }
+                    items(lignes, key = { it.key }, contentType = { if (it is Ligne.Jour) 0 else 1 }) { l ->
+                        when (l) {
+                            is Ligne.Jour -> SectionHeader(l.label, Modifier.animateItem())
+                            is Ligne.Groupe -> {
+                                val g = l.g
+                                val choisi = g.first.id in selection
+                                CallRow(
+                                    group = g,
+                                    highlighted = g.entries.any { it.id in surlignes } || g.hasNewMissed,
+                                    selected = choisi,
+                                    simLabel = container.sims.shortLabel(container.sims.byAccountId(g.first.accountId)),
+                                    modifier = Modifier.animateItem(),
+                                    onClick = {
+                                        when {
+                                            selection.isNotEmpty() -> selection = if (choisi) selection - g.first.id else selection + g.first.id
+                                            !g.first.isHidden -> appeler(g.first.number)
+                                        }
+                                    },
+                                    onLongClick = { selection = if (choisi) selection - g.first.id else selection + g.first.id },
+                                    onInfo = { navigator.callDetails(g.first.number) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmer) {
+        ConfirmDialog(
+            title = stringResource(R.string.common_confirm_delete_title),
+            text = stringResource(R.string.common_confirm_delete_text),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = { supprimer() },
+            onDismiss = { confirmer = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Filtres(filtre: TypeFilter, onFiltre: (TypeFilter) -> Unit, periode: Period, onPeriode: (Period) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Box {
+                FilterChip(
+                    selected = periode != Period.ALL,
+                    onClick = { menu = true },
+                    label = { Text(stringResource(periode.label)) },
+                    leadingIcon = { Icon(Icons.Rounded.DateRange, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    Period.entries.forEach { p ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(p.label)) },
+                            trailingIcon = { if (p == periode) Icon(Icons.Rounded.Check, null) },
+                            onClick = { menu = false; onPeriode(p) },
+                        )
+                    }
+                }
+            }
+        }
+        items(TypeFilter.entries.toList()) { f ->
+            FilterChip(
+                selected = f == filtre,
+                onClick = { onFiltre(f) },
+                label = { Text(stringResource(f.label)) },
+                leadingIcon = if (f == filtre) {
+                    { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CallRow(
+    group: CallGroup,
+    highlighted: Boolean,
+    selected: Boolean,
+    simLabel: String?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onInfo: () -> Unit,
+) {
+    val e: CallEntry = group.first
+    val manque = e.type == CallType.MISSED || e.type == CallType.REJECTED
+    val titre = when {
+        e.isHidden -> stringResource(R.string.common_private_number)
+        e.name != null -> e.name
+        else -> PhoneNumbers.pretty(e.number)
+    }
+    val v = visualOf(e.type)
+    val details = listOfNotNull(stringResource(v.label), simLabel, Dates.short(e.date, yesterday = stringResource(R.string.common_yesterday)))
+        .joinToString(" · ")
+    Column(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Avatar(e.name, e.number, e.photoUri, size = 44.dp)
+                if (selected) {
+                    Box(
+                        Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary) }
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        titre,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
+                        color = if (manque) FindayTheme.colors.missed else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (group.count > 1) {
+                        Text(
+                            " (${group.count})",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (manque) FindayTheme.colors.missed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CallTypeIcon(e.type)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        details,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (!e.isHidden && selected.not()) {
+                IconButton(onClick = onInfo) {
+                    Icon(Icons.Outlined.Info, stringResource(R.string.call_info), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Spacer(Modifier.width(48.dp))
+            }
+        }
+        ListDivider(inset = true)
+    }
+}

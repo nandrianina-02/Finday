@@ -123,6 +123,18 @@
             android:name=".telecom.CallActionReceiver"
             android:exported="false" />
 
+        <!-- Avis d'appel manqué confié par Telecom à l'application Téléphone
+             par défaut. Seul le système détient MODIFY_PHONE_STATE. -->
+        <receiver
+            android:name=".telecom.MissedCallsReceiver"
+            android:exported="true"
+            android:permission="android.permission.MODIFY_PHONE_STATE"
+            tools:ignore="ProtectedPermissions">
+            <intent-filter>
+                <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
         <!-- Réception des SMS, réservée à l'application SMS par défaut. -->
         <receiver
             android:name=".sms.SmsDeliverReceiver"

@@ -1,7 +1,603 @@
 package com.finday.app.ui.calls
 
+import android.annotation.SuppressLint
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings as SystemSettings
+import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Backspace
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Voicemail
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-// Ébauche provisoire : remplacée par l'implémentation complète.
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finday.app.R
+import com.finday.app.app
+import com.finday.app.core.prefs.Settings
+import com.finday.app.core.system.Perms
+import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.ui.Actions
+import com.finday.app.core.ui.Avatar
+import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.SectionHeader
+import com.finday.app.core.ui.SimPickerDialog
+import com.finday.app.core.ui.rememberCallLauncher
+import com.finday.app.core.ui.rememberPermissionState
+import com.finday.app.core.util.Dates
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.data.contacts.Contact
+import com.finday.app.data.sim.Sim
+import com.finday.app.ui.navigation.LocalNavigator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.Normalizer
+
+private val touches = listOf(
+    "1" to "", "2" to "ABC", "3" to "DEF",
+    "4" to "GHI", "5" to "JKL", "6" to "MNO",
+    "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+    "*" to "", "0" to "+", "#" to "",
+)
+
+/**
+ * Codes mobile money des opérateurs malgaches (CDC 4) : ils ouvrent le menu
+ * de l'opérateur, en session interactive gérée par Android. Aucun code secret
+ * n'est saisi ni conservé par Finday.
+ */
+private val mobileMoney = listOf(
+    "MVola" to "#111#",
+    "Orange Money" to "#144#",
+    "Airtel Money" to "*436#",
+)
+
+private sealed interface UssdState {
+    data object Running : UssdState
+    data class Response(val text: String) : UssdState
+    data class Failure(val message: Int, val code: Int? = null) : UssdState
+}
+
+private data class Suggestion(val contact: Contact, val number: String)
+
+/** Clavier téléphonique : lettre vers chiffre, pour la recherche T9. */
+private fun t9(texte: String): String {
+    val sansAccent = Normalizer.normalize(texte, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+    return buildString {
+        sansAccent.forEach { c ->
+            append(
+                when (c) {
+                    in 'a'..'c' -> '2'; in 'd'..'f' -> '3'; in 'g'..'i' -> '4'; in 'j'..'l' -> '5'
+                    in 'm'..'o' -> '6'; in 'p'..'s' -> '7'; in 't'..'v' -> '8'; in 'w'..'z' -> '9'
+                    in '0'..'9' -> c
+                    else -> ' '
+                },
+            )
+        }
+    }
+}
+
+/** Contacts correspondant à la saisie, par numéro ou par nom tapé au clavier (CDC 4). */
+private fun suggestions(saisie: String, contacts: List<Contact>): List<Suggestion> {
+    val chiffres = saisie.filter { it.isDigit() }
+    if (chiffres.isEmpty()) return emptyList()
+    val out = ArrayList<Suggestion>()
+    for (c in contacts) {
+        val parNumero = c.phones.firstOrNull { it.number.filter(Char::isDigit).contains(chiffres) }
+        if (parNumero != null) {
+            out += Suggestion(c, parNumero.number)
+        } else if (chiffres.length >= 2 && saisie.all { it.isDigit() }) {
+            val code = t9(c.name)
+            val ok = code.split(' ').any { it.startsWith(chiffres) } || code.replace(" ", "").startsWith(chiffres)
+            val num = c.primaryNumber
+            if (ok && num != null) out += Suggestion(c, num)
+        }
+        if (out.size >= 30) break
+    }
+    return out
+}
+
+private fun toneOf(c: Char): Int? = when (c) {
+    in '0'..'9' -> ToneGenerator.TONE_DTMF_0 + (c - '0')
+    '*' -> ToneGenerator.TONE_DTMF_S
+    '#' -> ToneGenerator.TONE_DTMF_P
+    else -> null
+}
+
+/** Une requête USSD à réponse unique ; les menus à étapes passent par le système. */
+private fun isSingleShotUssd(code: String): Boolean =
+    PhoneNumbers.isUssd(code) && code.length >= 2 && code[1].isDigit()
+
+@SuppressLint("MissingPermission")
+private fun sendUssd(context: android.content.Context, code: String, sim: Sim?, onResult: (UssdState) -> Unit) {
+    val base = context.getSystemService(TelephonyManager::class.java)
+    if (base == null) {
+        onResult(UssdState.Failure(R.string.call_ussd_unavailable))
+        return
+    }
+    val tm = if (sim != null) base.createForSubscriptionId(sim.subscriptionId) else base
+    // La réponse n'est ni journalisée ni conservée (CDC 17) : elle ne vit que
+    // dans l'état de l'écran, effacé à sa fermeture.
+    runCatching {
+        tm.sendUssdRequest(
+            code,
+            object : TelephonyManager.UssdResponseCallback() {
+                override fun onReceiveUssdResponse(telephonyManager: TelephonyManager, request: String, response: CharSequence) {
+                    onResult(UssdState.Response(response.toString()))
+                }
+
+                override fun onReceiveUssdResponseFailed(telephonyManager: TelephonyManager, request: String, failureCode: Int) {
+                    onResult(
+                        when (failureCode) {
+                            TelephonyManager.USSD_ERROR_SERVICE_UNAVAIL -> UssdState.Failure(R.string.call_ussd_unavailable)
+                            TelephonyManager.USSD_RETURN_FAILURE -> UssdState.Failure(R.string.call_ussd_failed)
+                            else -> UssdState.Failure(R.string.call_ussd_error, failureCode)
+                        },
+                    )
+                }
+            },
+            Handler(Looper.getMainLooper()),
+        )
+    }.onFailure { onResult(UssdState.Failure(R.string.call_ussd_unavailable)) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun DialerScreen(number: String?) { Text("Clavier") }
+fun DialerScreen(number: String?) {
+    val context = LocalContext.current
+    val container = context.app
+    val navigator = LocalNavigator.current
+    val appeler = rememberCallLauncher()
+    val haptic = LocalHapticFeedback.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
+    val permAppel = rememberPermissionState(arrayOf(android.Manifest.permission.CALL_PHONE))
+
+    var saisie by rememberSaveable { mutableStateOf(number?.let { PhoneNumbers.sanitizeDialString(it) }.orEmpty()) }
+    var ussd by remember { mutableStateOf<UssdState?>(null) }
+    var ussdCode by remember { mutableStateOf("") }
+    var ussdSim by remember { mutableStateOf<Sim?>(null) }
+    var choixSimUssd by remember { mutableStateOf<String?>(null) }
+
+    val contacts by container.contacts.contacts.collectAsStateWithLifecycle()
+    val propositions = remember(saisie, contacts) { suggestions(saisie, contacts.orEmpty()) }
+    val recents by produceState(emptyList<com.finday.app.data.calls.CallEntry>()) {
+        value = container.calls.recentNumbers(10).filter { !it.isHidden }
+    }
+    val exact = remember(saisie, contacts) { if (saisie.count(Char::isDigit) >= 7) container.contacts.index.value.find(saisie) else null }
+
+    // Tonalités locales du clavier, si l'utilisateur les a activées dans Android.
+    val tonalites = remember {
+        val actives = SystemSettings.System.getInt(context.contentResolver, SystemSettings.System.DTMF_TONE_WHEN_DIALING, 1) == 1
+        if (actives) runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull() else null
+    }
+    DisposableEffect(Unit) { onDispose { tonalites?.release() } }
+
+    LaunchedEffect(ussd) {
+        if (ussd == UssdState.Running) {
+            delay(30_000)
+            if (ussd == UssdState.Running) ussd = UssdState.Failure(R.string.call_ussd_timeout)
+        }
+    }
+
+    fun taper(c: String) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            toneOf(c[0])?.let { t -> runCatching { tonalites?.startTone(t, 120) } }
+        }
+        if (saisie.length < 40) saisie += c
+    }
+
+    fun lancerUssd(code: String, sim: Sim?) {
+        ussdCode = code
+        ussdSim = sim
+        ussd = UssdState.Running
+        sendUssd(context, code, sim) { ussd = it }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun messagerieVocale() {
+        val vocale = runCatching {
+            if (Perms.granted(context, Perms.PHONE_STATE)) context.getSystemService(TelephonyManager::class.java)?.voiceMailNumber else null
+        }.getOrNull()
+        val telecom = context.getSystemService(TelecomManager::class.java)
+        if (Perms.granted(context, Perms.PHONE_STATE) && vocale.isNullOrBlank()) {
+            scope.launch { snackbar.showSnackbar(context.getString(R.string.call_voicemail_none)) }
+            return
+        }
+        if (telecom != null && Perms.granted(context, android.Manifest.permission.CALL_PHONE)) {
+            runCatching { telecom.placeCall(Uri.fromParts("voicemail", "", null), Bundle()) }
+        } else if (!vocale.isNullOrBlank()) {
+            Actions.placeCall(context, vocale)
+        }
+    }
+
+    fun composer() {
+        val n = saisie.trim()
+        if (n.isEmpty()) {
+            // Comme sur les claviers usuels : un appui sur Appeler à vide rappelle le dernier numéro composé.
+            recents.firstOrNull()?.let { saisie = it.number }
+            return
+        }
+        if (isSingleShotUssd(n)) {
+            if (!permAppel.granted) {
+                permAppel.request()
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.call_ussd_no_permission)) }
+                return
+            }
+            container.sims.refresh()
+            val sims = container.sims.sims.value
+            val pref = container.sims.byAccountId(settings.callAccountId)
+            if (sims.size > 1 && pref == null) choixSimUssd = n else lancerUssd(n, pref ?: sims.firstOrNull())
+        } else {
+            appeler(n)
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        val colle = clipboard.getText()?.text?.let { PhoneNumbers.sanitizeDialString(it) }.orEmpty()
+                        if (colle.isNotEmpty()) saisie = (saisie + colle).take(40)
+                    }) { Icon(Icons.Rounded.ContentPaste, stringResource(R.string.call_dial_paste)) }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            // Suggestions pendant la saisie, sinon mobile money et récents.
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                if (saisie.isEmpty()) {
+                    item(key = "mm") { SectionHeader(stringResource(R.string.call_dial_mobile_money)) }
+                    items(mobileMoney, key = { "mm" + it.second }) { (nom, code) ->
+                        SuggestionRow(
+                            title = nom,
+                            subtitle = code,
+                            leading = { Icon(Icons.Rounded.AccountBalanceWallet, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            modifier = Modifier.animateItem(),
+                            onClick = { appeler(code) },
+                        )
+                    }
+                    item(key = "mm-note") {
+                        Text(
+                            stringResource(R.string.call_dial_mobile_money_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 76.dp, end = 20.dp, bottom = 8.dp),
+                        )
+                    }
+                    if (recents.isNotEmpty()) {
+                        item(key = "rec") { SectionHeader(stringResource(R.string.call_dial_recent)) }
+                        items(recents, key = { "r" + it.id }) { e ->
+                            SuggestionRow(
+                                title = e.name ?: PhoneNumbers.pretty(e.number),
+                                subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + Dates.short(e.date) else Dates.short(e.date),
+                                leading = { Avatar(e.name, e.number, e.photoUri, size = 40.dp) },
+                                modifier = Modifier.animateItem(),
+                                onClick = { saisie = PhoneNumbers.sanitizeDialString(e.number) },
+                            )
+                        }
+                    }
+                } else if (propositions.isNotEmpty()) {
+                    item(key = "sug") { SectionHeader(stringResource(R.string.call_dial_suggestions)) }
+                    items(propositions, key = { "s" + it.contact.id + it.number }) { s ->
+                        SuggestionRow(
+                            title = s.contact.name,
+                            subtitle = PhoneNumbers.pretty(s.number),
+                            leading = { Avatar(s.contact.name, s.contact.lookupKey, s.contact.photoUri, size = 40.dp) },
+                            modifier = Modifier.animateItem(),
+                            onClick = { appeler(s.number) },
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = FindayTheme.colors.divider, thickness = 0.6.dp)
+
+            // Numéro saisi : grand, en chiffres de largeur fixe, réduit s'il s'allonge.
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val taille = when {
+                    saisie.length <= 11 -> 34.sp
+                    saisie.length <= 15 -> 28.sp
+                    else -> 22.sp
+                }
+                Text(
+                    if (saisie.isEmpty()) stringResource(R.string.call_dial_hint) else PhoneNumbers.pretty(saisie),
+                    style = TextStyle(fontSize = taille, fontFeatureSettings = "tnum", fontWeight = FontWeight.Normal),
+                    color = if (saisie.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                )
+                Text(
+                    exact?.name.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.height(20.dp),
+                )
+                AnimatedVisibility(
+                    visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                        if (exact == null) {
+                            TextButton(onClick = { navigator.editContact(number = saisie) }) {
+                                Icon(Icons.Rounded.PersonAdd, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.call_dial_add_contact))
+                            }
+                        }
+                        TextButton(onClick = { navigator.conversationWith(saisie) }) {
+                            Icon(Icons.Rounded.Sms, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.call_dial_send_sms))
+                        }
+                    }
+                }
+            }
+
+            // Clavier 0-9, étoile et dièse (CDC 4).
+            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                touches.chunked(3).forEach { ligne ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        ligne.forEach { (chiffre, lettres) ->
+                            DialKey(
+                                digit = chiffre,
+                                letters = lettres,
+                                onClick = { taper(chiffre) },
+                                onLongClick = when (chiffre) {
+                                    "0" -> { { haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (saisie.length < 40) saisie += "+" } }
+                                    "1" -> { { haptic.performHapticFeedback(HapticFeedbackType.LongPress); messagerieVocale() } }
+                                    else -> null
+                                },
+                                showVoicemail = chiffre == "1",
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 10.dp, bottom = 20.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.size(72.dp))
+                Surface(
+                    onClick = { composer() },
+                    shape = CircleShape,
+                    color = FindayTheme.colors.callAccept,
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.size(68.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.common_call), Modifier.size(30.dp)) }
+                }
+                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                    AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                        @Suppress("DEPRECATION")
+                        Icon(
+                            Icons.Rounded.Backspace,
+                            contentDescription = stringResource(R.string.call_dial_erase),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .combinedClickable(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        saisie = saisie.dropLast(1)
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        saisie = ""
+                                    },
+                                )
+                                .padding(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    choixSimUssd?.let { code ->
+        SimPickerDialog(
+            sims = container.sims.sims.value,
+            onPick = { sim, _ ->
+                choixSimUssd = null
+                lancerUssd(code, sim)
+            },
+            onDismiss = { choixSimUssd = null },
+            showRemember = false,
+        )
+    }
+
+    ussd?.let { etat ->
+        UssdDialog(
+            state = etat,
+            onCopy = { t -> Actions.copy(context, t, sensitive = true) },
+            onInteractive = {
+                ussd = null
+                Actions.placeCall(context, ussdCode, ussdSim?.account)
+            },
+            onDismiss = {
+                ussd = null
+                ussdCode = ""
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DialKey(digit: String, letters: String, onClick: () -> Unit, onLongClick: (() -> Unit)?, showVoicemail: Boolean) {
+    Column(
+        Modifier
+            .size(width = 84.dp, height = 62.dp)
+            .clip(CircleShape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(digit, fontSize = 28.sp, fontWeight = FontWeight.Normal, style = TextStyle(fontFeatureSettings = "tnum"))
+        if (showVoicemail) {
+            Icon(Icons.Rounded.Voicemail, stringResource(R.string.call_voicemail), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(
+                letters,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.height(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(
+    title: String,
+    subtitle: String,
+    leading: @Composable () -> Unit,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { leading() }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+/** Réponse USSD dans une fenêtre lisible (CDC 4). */
+@Composable
+private fun UssdDialog(state: UssdState, onCopy: (String) -> Unit, onInteractive: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.call_ussd_title)) },
+        text = {
+            when (state) {
+                UssdState.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    FindayLoader(size = 32.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Text(stringResource(R.string.call_ussd_running), style = MaterialTheme.typography.bodyLarge)
+                }
+                is UssdState.Response -> Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    SelectionContainer {
+                        Text(state.text, style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.call_ussd_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is UssdState.Failure -> Text(
+                    if (state.code != null) stringResource(state.message, state.code) else stringResource(state.message),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        },
+        confirmButton = {
+            Row {
+                if (state is UssdState.Response) {
+                    TextButton(onClick = { onCopy(state.text) }) { Text(stringResource(R.string.common_copy)) }
+                }
+                if (state !is UssdState.Running) {
+                    TextButton(onClick = onInteractive) { Text(stringResource(R.string.call_ussd_reply)) }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
+    )
+}
