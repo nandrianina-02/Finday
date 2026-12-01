@@ -66,10 +66,13 @@ class MainActivity : FragmentActivity() {
             val s by reglages.collectAsStateWithLifecycle()
             val settings = s ?: return@setContent
             val locked by verrouille.collectAsStateWithLifecycle()
+            // Figé à la première lecture : la fin de l'accueil ne doit pas
+            // reconstruire le graphe de navigation.
+            val accueil = androidx.compose.runtime.remember { !settings.onboardingDone }
             FindayTheme(mode = settings.theme, accent = settings.accent, textScale = settings.textScale) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     FindayNavHost(
-                        startOnboarding = !settings.onboardingDone,
+                        startOnboarding = accueil,
                         deepLinks = deepLinks,
                         onDeepLinkHandled = { deepLinks.value = null },
                     )

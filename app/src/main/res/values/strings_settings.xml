@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onglet Paramètres (CDC 15) -->
+    <string name="set_group_general">Général</string>
+    <string name="set_group_communications">Communications</string>
+    <string name="set_group_security">Sécurité et données</string>
+    <string name="set_appearance">Apparence</string>
+    <string name="set_notifications">Notifications</string>
+    <string name="set_notifications_on">Activées</string>
+    <string name="set_notifications_off">Désactivées dans Android</string>
+    <string name="set_messages">Messages</string>
+    <string name="set_messages_summary">Catégories, anti-spam, réponses rapides, MMS</string>
+    <string name="set_calls">Appels</string>
+    <string name="set_calls_summary">Rejet par SMS, numéros bloqués</string>
+    <string name="set_sims">Cartes SIM</string>
+    <string name="set_sims_none">Aucune carte SIM détectée</string>
+    <string name="set_sims_one">Une carte : %1$s</string>
+    <string name="set_sims_many">%1$d cartes SIM</string>
+    <string name="set_privacy">Confidentialité et sécurité</string>
+    <string name="set_privacy_locked">Verrouillage activé</string>
+    <string name="set_privacy_unlocked">Verrouillage désactivé</string>
+    <string name="set_permissions">Autorisations et applications par défaut</string>
+    <string name="set_roles_both">Application SMS et Téléphone par défaut</string>
+    <string name="set_roles_sms_only">Application SMS par défaut</string>
+    <string name="set_roles_dialer_only">Application Téléphone par défaut</string>
+    <string name="set_roles_none">Finday n\'est pas l\'application par défaut</string>
+    <string name="set_backup">Sauvegarde et restauration</string>
+    <string name="set_backup_last">Dernière sauvegarde : %1$s</string>
+    <string name="set_backup_never">Aucune sauvegarde pour l\'instant</string>
+    <string name="set_storage">Stockage</string>
+    <string name="set_storage_summary">Cache et données de Finday</string>
+    <string name="set_about">À propos et aide</string>
+    <string name="set_about_version">Version %1$s</string>
+    <string name="set_open">Ouvrir</string>
+    <string name="set_add">Ajouter</string>
+    <string name="set_reset">Réinitialiser</string>
+
+    <!-- Apparence -->
+    <string name="set_theme">Thème</string>
+    <string name="set_theme_system">Comme le système</string>
+    <string name="set_theme_system_hint">Suit le mode clair ou sombre d\'Android</string>
+    <string name="set_theme_light">Clair</string>
+    <string name="set_theme_dark">Sombre</string>
+    <string name="set_accent">Couleur d\'accent</string>
+    <string name="set_accent_blue">Bleu</string>
+    <string name="set_accent_teal">Sarcelle</string>
+    <string name="set_accent_violet">Violet</string>
+    <string name="set_accent_coral">Corail</string>
+    <string name="set_accent_slate">Ardoise</string>
+    <string name="set_text_size">Taille du texte</string>
+    <string name="set_text_small">Petite</string>
+    <string name="set_text_normal">Normale</string>
+    <string name="set_text_large">Grande</string>
+    <string name="set_text_xlarge">Très grande</string>
+    <string name="set_text_preview">Voici la taille de vos messages.</string>
+
+    <!-- Notifications (CDC 13) -->
+    <string name="set_notif_disabled">Notifications désactivées</string>
+    <string name="set_notif_disabled_text">Vous ne serez pas prévenu des nouveaux messages ni des appels manqués.</string>
+    <string name="set_notif_content">Contenu</string>
+    <string name="set_notif_preview">Aperçu des messages</string>
+    <string name="set_notif_preview_text">Afficher le texte du message dans la notification</string>
+    <string name="set_notif_lockscreen">Contenu sur l\'écran verrouillé</string>
+    <string name="set_notif_lockscreen_text">Sinon, seul l\'expéditeur est affiché tant que le téléphone est verrouillé</string>
+    <string name="set_notif_otp">Code dans la notification</string>
+    <string name="set_notif_otp_text">Bouton « Copier le code » pour les codes de vérification</string>
+    <string name="set_notif_channels">Sons, vibrations et priorité</string>
+    <string name="set_notif_channels_text">Android les règle séparément pour chaque type de notification.</string>
+
+    <!-- Messages -->
+    <string name="set_role_sms">Application SMS par défaut</string>
+    <string name="set_role_dialer">Application Téléphone par défaut</string>
+    <string name="set_role_is_default">Finday est l\'application par défaut</string>
+    <string name="set_role_not_default">Une autre application est utilisée</string>
+    <string name="set_sim_for_sms">SIM pour les SMS</string>
+    <string name="set_sim_for_calls">SIM pour les appels</string>
+    <string name="set_sim_ask">Demander à chaque fois</string>
+    <string name="set_sorting">Tri des messages</string>
+    <string name="set_auto_categories">Catégories automatiques</string>
+    <string name="set_auto_categories_text">Personnes, services, codes et promotions, classés sur le téléphone</string>
+    <string name="set_categories_reset">Réinitialiser les catégories corrigées</string>
+    <string name="set_categories_reset_text">Les expéditeurs que vous avez reclassés retrouveront leur catégorie automatique.</string>
+    <string name="set_categories_reset_done">Catégories réinitialisées</string>
+    <string name="set_spam_filter">Filtre anti-spam</string>
+    <string name="set_spam_filter_text">Écarte les messages d\'inconnus contenant un mot filtré</string>
+    <string name="set_spam_words">Mots filtrés</string>
+    <string name="set_spam_words_text">Un message d\'un numéro inconnu qui contient l\'un de ces mots va dans le spam. La comparaison se fait sur le téléphone.</string>
+    <string name="set_spam_word_add">Nouveau mot</string>
+    <string name="set_spam_words_empty">Aucun mot filtré.</string>
+    <string name="set_quick_replies">Réponses rapides et modèles</string>
+    <string name="set_quick_replies_text">Textes proposés dans les discussions</string>
+    <string name="set_confirm_delete">Confirmer avant de supprimer</string>
+    <string name="set_confirm_delete_text">Les suppressions sont définitives</string>
+    <string name="set_mms_download">Téléchargement des MMS</string>
+    <string name="set_mms_always">Toujours</string>
+    <string name="set_mms_wifi">En Wi-Fi seulement</string>
+    <string name="set_mms_never">Jamais automatiquement</string>
+    <string name="set_mms_note">Les MMS passent par les données mobiles : elles doivent être activées pour envoyer ou télécharger un MMS.</string>
+
+    <!-- Appels -->
+    <string name="set_reject_messages">Messages de rejet d\'appel</string>
+    <string name="set_reject_messages_text">SMS proposés quand vous refusez un appel</string>
+    <string name="set_blocked_numbers">Numéros bloqués</string>
+    <string name="set_blocked_numbers_text">Appels et messages de ces numéros écartés</string>
+
+    <!-- Cartes SIM (CDC 9) -->
+    <string name="set_sims_cards">Cartes installées</string>
+    <string name="set_sims_perm_text">Pour afficher vos cartes SIM et choisir celle à utiliser.</string>
+    <string name="set_sims_none_text">Insérez une carte SIM pour appeler et envoyer des SMS.</string>
+    <string name="set_sims_single">Une seule carte : elle est utilisée automatiquement.</string>
+    <string name="set_sim_not_selectable">Choix non pris en charge par cet appareil</string>
+
+    <!-- Confidentialité (CDC 16, 17) -->
+    <string name="set_app_lock_section">Verrouillage</string>
+    <string name="set_app_lock">Verrouiller Finday</string>
+    <string name="set_app_lock_text">Empreinte, visage ou code du téléphone à l\'ouverture</string>
+    <string name="set_app_lock_unavailable">Configurez d\'abord un verrouillage de l\'écran dans Android</string>
+    <string name="set_lock_immediately">Verrouiller immédiatement</string>
+    <string name="set_lock_30s">Après 30 secondes</string>
+    <string name="set_lock_1min">Après 1 minute</string>
+    <string name="set_lock_5min">Après 5 minutes</string>
+    <string name="set_search_section">Recherche</string>
+    <string name="set_search_history">Historique de recherche</string>
+    <string name="set_search_history_text">Garder vos dernières recherches sur ce téléphone</string>
+    <string name="set_search_history_clear">Effacer l\'historique de recherche</string>
+    <string name="set_search_history_cleared">Historique effacé</string>
+    <string name="set_your_data">Vos données</string>
+    <string name="set_your_data_text">Vos SMS, appels et contacts restent dans Android : Finday les lit et les modifie avec votre accord, sans les copier. Finday ne garde que ses propres données (réglages, brouillons chiffrés, réponses rapides, catégories), sur ce téléphone uniquement.</string>
+    <string name="set_finday_data_delete">Supprimer les données de Finday</string>
+    <string name="set_finday_data_delete_hint">Réglages, brouillons, réponses rapides, catégories, cache</string>
+    <string name="set_finday_data_delete_text">Les données propres à Finday seront effacées. Vos SMS, appels et contacts ne sont pas touchés.</string>
+    <string name="set_finday_data_deleted">Données de Finday supprimées</string>
+
+    <!-- Autorisations (CDC 2, 16.2) -->
+    <string name="set_default_apps">Applications par défaut</string>
+    <string name="set_roles_independent">Les deux rôles sont indépendants : Finday fonctionne avec l\'un, l\'autre ou aucun, en limitant les fonctions concernées.</string>
+    <string name="set_previous_app">Revenir à une autre application</string>
+    <string name="set_previous_app_text">Choisir l\'application SMS ou Téléphone dans Android</string>
+    <string name="set_permissions_section">Autorisations</string>
+    <string name="set_perm_granted">Accordée</string>
+    <string name="set_perm_ok">Accordée</string>
+    <string name="set_android_app_settings">Réglages Android de Finday</string>
+
+    <!-- Stockage -->
+    <string name="set_storage_finday">Données de Finday</string>
+    <string name="set_storage_cache">Cache</string>
+    <string name="set_storage_images">Photos de contacts en cache</string>
+    <string name="set_storage_db">Base de Finday</string>
+    <string name="set_cache_clear">Vider le cache</string>
+    <string name="set_cache_clear_text">Les fichiers temporaires seront recréés au besoin</string>
+    <string name="set_cache_cleared">Cache vidé</string>
+    <string name="set_storage_android">Données d\'Android</string>
+    <string name="set_storage_android_text">Les SMS, MMS, appels et contacts sont stockés par Android, pas par Finday. Leur place est indiquée dans les réglages de stockage du téléphone.</string>
+
+    <!-- À propos et aide -->
+    <string name="set_privacy_policy">Confidentialité</string>
+    <string name="set_privacy_local">Tout reste sur ce téléphone</string>
+    <string name="set_privacy_local_text">Aucun compte, aucun serveur, aucune publicité ni traceur. Vos messages, appels et contacts ne sont jamais envoyés ailleurs.</string>
+    <string name="set_help">Aide et dépannage</string>
+    <string name="set_battery">Optimisation de la batterie</string>
+    <string name="set_battery_text">Exemptez Finday pour recevoir les SMS et appels sans retard</string>
+    <string name="set_battery_ok">Finday est exempté</string>
+    <string name="set_autostart">Démarrage automatique</string>
+    <string name="set_autostart_text">Sur les téléphones %1$s, autorisez Finday à démarrer seul</string>
+    <string name="set_log_share">Partager le journal technique</string>
+    <string name="set_log_text">Pour le support : aucun message, numéro ni code n\'y figure</string>
+    <string name="set_log_save">Enregistrer le journal technique</string>
+    <string name="set_log_saved">Journal enregistré</string>
+    <string name="set_prefs_reset">Réinitialiser les préférences</string>
+    <string name="set_prefs_reset_hint">Thème, notifications et options reprennent leur valeur d\'origine</string>
+    <string name="set_prefs_reset_text">Vos réglages reprendront leur valeur d\'origine. Vos messages, appels et contacts ne sont pas touchés.</string>
+    <string name="set_prefs_reset_done">Préférences réinitialisées</string>
+
+    <!-- Réponses rapides -->
+    <string name="set_qr_replies">Réponses rapides</string>
+    <string name="set_qr_replies_text">Proposées sous les messages reçus et dans les notifications.</string>
+    <string name="set_qr_templates">Modèles</string>
+    <string name="set_qr_templates_text">Textes à insérer en écrivant un message.</string>
+    <string name="set_qr_reject">Rejet d\'appel</string>
+    <string name="set_qr_reject_text">Envoyés à l\'appelant quand vous refusez un appel.</string>
+    <string name="set_qr_new">Nouveau texte</string>
+    <string name="set_qr_edit">Modifier le texte</string>
+
+    <!-- Sauvegarde (CDC 16.1) -->
+    <string name="backup_export_section">Exporter</string>
+    <string name="backup_include_sms">SMS</string>
+    <string name="backup_include_calls">Historique des appels</string>
+    <string name="backup_include_settings">Réglages et données de Finday</string>
+    <string name="backup_password_optional">Mot de passe (facultatif)</string>
+    <string name="backup_password">Mot de passe</string>
+    <string name="backup_password_show">Afficher le mot de passe</string>
+    <string name="backup_password_hint">Sans mot de passe, le fichier est lisible par quiconque l\'obtient.</string>
+    <string name="backup_password_warning">Un mot de passe perdu ne peut pas être récupéré : la sauvegarde deviendrait illisible.</string>
+    <string name="backup_export">Exporter une sauvegarde</string>
+    <string name="backup_export_text">Vers un fichier de votre choix : stockage interne, carte SD ou clé USB</string>
+    <string name="backup_export_done">Sauvegarde enregistrée : %1$d SMS et %2$d appels.</string>
+    <string name="backup_export_sms_skipped">SMS non inclus : l\'accès aux SMS n\'est pas accordé.</string>
+    <string name="backup_export_calls_skipped">Appels non inclus : l\'accès au journal d\'appels n\'est pas accordé.</string>
+    <string name="backup_restore_section">Restaurer</string>
+    <string name="backup_restore">Restaurer une sauvegarde</string>
+    <string name="backup_restore_text">Depuis un fichier .fdy, sur ce téléphone ou un nouveau</string>
+    <string name="backup_restore_text_no_role">Les SMS ne peuvent être restaurés que si Finday est l\'application SMS par défaut</string>
+    <string name="backup_restore_action">Restaurer</string>
+    <string name="backup_file_encrypted">Cette sauvegarde est protégée par un mot de passe.</string>
+    <string name="backup_file_summary">%1$d SMS et %2$d appels, sauvegardés le %3$s.</string>
+    <string name="backup_mode_merge">Fusionner</string>
+    <string name="backup_mode_merge_text">Ajoute ce qui manque, sans doublons</string>
+    <string name="backup_mode_replace">Remplacer</string>
+    <string name="backup_mode_replace_text">Efface d\'abord les données concernées</string>
+    <string name="backup_replace_confirm_title">Remplacer les données actuelles ?</string>
+    <string name="backup_replace_confirm_text">Les SMS et appels présents sur ce téléphone seront supprimés définitivement avant la restauration.</string>
+    <string name="backup_replace">Remplacer</string>
+    <string name="backup_restore_done">Restauration terminée : %1$d SMS et %2$d appels ajoutés, %3$d doublons ignorés.</string>
+    <string name="backup_restore_sms_role">SMS non restaurés : Finday doit d\'abord être l\'application SMS par défaut.</string>
+    <string name="backup_restore_calls_perm">Appels non restaurés : l\'accès au journal d\'appels n\'est pas accordé.</string>
+    <string name="backup_restore_settings_done">Réglages restaurés.</string>
+    <string name="backup_error_not_backup">Ce fichier n\'est pas une sauvegarde Finday.</string>
+    <string name="backup_error_corrupted">Le fichier est abîmé ou incomplet : il ne peut pas être lu.</string>
+    <string name="backup_error_password">Mot de passe incorrect.</string>
+    <string name="backup_error_generic">L\'opération n\'a pas abouti. Vérifiez l\'emplacement choisi et réessayez.</string>
+    <string name="backup_step_reading_sms">Lecture des SMS</string>
+    <string name="backup_step_reading_calls">Lecture des appels</string>
+    <string name="backup_step_encrypting">Chiffrement</string>
+    <string name="backup_step_writing">Écriture du fichier</string>
+    <string name="backup_step_decrypting">Lecture de la sauvegarde</string>
+    <string name="backup_step_restoring_sms">Restauration des SMS</string>
+    <string name="backup_step_restoring_calls">Restauration des appels</string>
+    <string name="backup_step_restoring_settings">Restauration des réglages</string>
+    <string name="backup_reminder_section">Rappel de sauvegarde</string>
+    <string name="backup_reminder_off">Désactivé</string>
+    <string name="backup_reminder_every">Tous les %1$d jours</string>
+    <string name="backup_reminder_note">Une simple notification : Finday n\'envoie rien sur Internet.</string>
+    <string name="backup_reminder_title">Pensez à sauvegarder</string>
+    <string name="backup_reminder_text">Votre dernière sauvegarde date de plus de %1$d jours.</string>
+    <string name="backup_reminder_never">Vous n\'avez encore jamais sauvegardé vos messages.</string>
+
+    <!-- Recherche (CDC 12) -->
+    <string name="search_recent">Recherches récentes</string>
+    <string name="search_clear_history">Tout effacer</string>
+    <string name="search_remove">Retirer de l\'historique</string>
+    <string name="search_hint_title">Rechercher partout</string>
+    <string name="search_hint_text">Contacts, numéros, conversations et texte des messages.</string>
+    <string name="search_call_number">Appeler le %1$s</string>
+    <string name="search_sms_number">Envoyer un SMS au %1$s</string>
+    <string name="search_conversations">Conversations</string>
+    <string name="search_messages">Messages</string>
+    <string name="search_no_result">Aucun résultat</string>
+    <string name="search_no_result_text">Rien ne correspond à « %1$s ».</string>
+
+    <!-- Premier lancement (CDC 2, 16.2, 19) -->
+    <string name="onb_start">Commencer</string>
+    <string name="onb_continue">Continuer</string>
+    <string name="onb_later">Plus tard</string>
+    <string name="onb_finish">Terminer</string>
+    <string name="onb_welcome_title">Bienvenue dans Finday</string>
+    <string name="onb_welcome_text">Vos appels, SMS et contacts, au même endroit.</string>
+    <string name="onb_promise_local">Tout reste sur votre téléphone</string>
+    <string name="onb_promise_local_text">Pas de compte, pas de serveur, pas de publicité.</string>
+    <string name="onb_promise_unified">Appels, SMS et contacts réunis</string>
+    <string name="onb_promise_unified_text">Un historique commun pour chaque personne.</string>
+    <string name="onb_promise_ussd">Codes USSD et mobile money</string>
+    <string name="onb_promise_ussd_text">Solde, MVola, Orange Money, Airtel Money, réponses lisibles.</string>
+    <string name="onb_sms_title">Finday comme application SMS</string>
+    <string name="onb_sms_point1">Vos messages restent dans la base d\'Android : rien n\'est copié ni supprimé.</string>
+    <string name="onb_sms_point2">Ce rôle permet d\'envoyer, recevoir et gérer vos SMS dans Finday.</string>
+    <string name="onb_sms_point3">Vous pourrez revenir à votre ancienne application à tout moment.</string>
+    <string name="onb_dialer_title">Finday comme application Téléphone</string>
+    <string name="onb_dialer_point1">Finday affiche l\'écran d\'appel, entrant comme sortant.</string>
+    <string name="onb_dialer_point2">Le blocage de numéros et la suppression de l\'historique en dépendent.</string>
+    <string name="onb_dialer_point3">Les appels d\'urgence restent toujours possibles.</string>
+    <string name="onb_role_done">C\'est fait.</string>
+    <string name="onb_perms_title">Ce dont Finday a besoin</string>
+    <string name="onb_perms_text">Chaque accès sert à une fonction précise. Rien ne quitte le téléphone.</string>
+    <string name="onb_perm_sim">Cartes SIM</string>
+    <string name="onb_perm_sim_text">Pour choisir la SIM d\'un appel ou d\'un SMS.</string>
+    <string name="onb_perm_missing">Non accordée</string>
+    <string name="onb_perms_refused">Certains accès ont été refusés. Vous pourrez les accorder plus tard dans Paramètres, Autorisations.</string>
+    <string name="onb_reliability_title">Recevoir sans retard</string>
+    <string name="onb_reliability_text">Certains téléphones arrêtent les applications en arrière-plan, ce qui retarde les SMS et les appels. Deux réglages l\'évitent.</string>
+    <string name="onb_reliability_later">Ces réglages restent accessibles dans Paramètres, À propos et aide.</string>
+
+    <!-- Verrouillage (CDC 17) -->
+    <string name="lock_title">Finday est verrouillé</string>
+    <string name="lock_text">Déverrouillez pour accéder à vos messages et appels.</string>
+    <string name="lock_unlock">Déverrouiller</string>
+    <string name="lock_prompt_title">Déverrouiller Finday</string>
+    <string name="lock_prompt_subtitle">Empreinte, visage ou code du téléphone</string>
+</resources>
