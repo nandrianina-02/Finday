@@ -1,0 +1,238 @@
+package com.finday.app.core.db
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
+
+/*
+ * Base propre à Finday (CDC 16) : uniquement ce que le système ne stocke pas.
+ * Les SMS, appels et contacts restent dans les fournisseurs Android ; on ne
+ * les duplique pas ici.
+ */
+
+/** État d'une conversation propre à Finday : épinglage, archivage, spam. */
+@Entity(tableName = "thread_meta")
+data class ThreadMeta(
+    @PrimaryKey val threadId: Long,
+    val pinned: Boolean = false,
+    val pinnedAt: Long = 0L,
+    val archived: Boolean = false,
+    val spam: Boolean = false,
+)
+
+/** Brouillon chiffré par la clé du Keystore (CDC 17). */
+@Entity(tableName = "draft")
+data class Draft(
+    /** Identifiant de conversation, ou « a:<adresse> » pour une conversation pas encore créée. */
+    @PrimaryKey val key: String,
+    val cipherText: String,
+    val updatedAt: Long,
+)
+
+/** Catégorie corrigée par l'utilisateur pour un expéditeur (CDC 6). */
+@Entity(tableName = "sender_category")
+data class SenderCategory(
+    @PrimaryKey val addressKey: String,
+    val category: String,
+)
+
+/** Réponses rapides, modèles et messages de rejet d'appel (CDC 7, 4 bis). */
+@Entity(tableName = "quick_reply")
+data class QuickReply(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** « reply », « template » ou « reject ». */
+    val kind: String,
+    val text: String,
+    val position: Int = 0,
+)
+
+/** Mot surveillé par le filtre anti-spam local (CDC 6). */
+@Entity(tableName = "spam_word")
+data class SpamWord(@PrimaryKey val word: String)
+
+/**
+ * Numéro bloqué par Finday quand le blocage système n'est pas accessible
+ * (Finday n'a ni le rôle SMS ni le rôle Téléphone).
+ */
+@Entity(tableName = "local_block")
+data class LocalBlock(
+    @PrimaryKey val addressKey: String,
+    val display: String,
+    val addedAt: Long,
+)
+
+@Entity(tableName = "search_history")
+data class SearchEntry(
+    @PrimaryKey val query: String,
+    val at: Long,
+)
+
+@Dao
+interface ThreadMetaDao {
+    @Query("SELECT * FROM thread_meta")
+    fun observeAll(): Flow<List<ThreadMeta>>
+
+    @Query("SELECT * FROM thread_meta WHERE threadId = :id")
+    suspend fun get(id: Long): ThreadMeta?
+
+    @Upsert
+    suspend fun upsert(meta: ThreadMeta)
+
+    @Query("DELETE FROM thread_meta WHERE threadId IN (:ids)")
+    suspend fun delete(ids: List<Long>)
+
+    @Query("SELECT * FROM thread_meta")
+    suspend fun all(): List<ThreadMeta>
+}
+
+@Dao
+interface DraftDao {
+    @Query("SELECT * FROM draft")
+    fun observeAll(): Flow<List<Draft>>
+
+    @Query("SELECT * FROM draft WHERE `key` = :key")
+    suspend fun get(key: String): Draft?
+
+    @Upsert
+    suspend fun upsert(draft: Draft)
+
+    @Query("DELETE FROM draft WHERE `key` = :key")
+    suspend fun delete(key: String)
+}
+
+@Dao
+interface SenderCategoryDao {
+    @Query("SELECT * FROM sender_category")
+    fun observeAll(): Flow<List<SenderCategory>>
+
+    @Query("SELECT * FROM sender_category")
+    suspend fun all(): List<SenderCategory>
+
+    @Upsert
+    suspend fun upsert(value: SenderCategory)
+
+    @Query("DELETE FROM sender_category")
+    suspend fun clear()
+}
+
+@Dao
+interface QuickReplyDao {
+    @Query("SELECT * FROM quick_reply WHERE kind = :kind ORDER BY position, id")
+    fun observe(kind: String): Flow<List<QuickReply>>
+
+    @Query("SELECT * FROM quick_reply WHERE kind = :kind ORDER BY position, id")
+    suspend fun list(kind: String): List<QuickReply>
+
+    @Query("SELECT * FROM quick_reply ORDER BY kind, position, id")
+    suspend fun all(): List<QuickReply>
+
+    @Insert
+    suspend fun insert(value: QuickReply): Long
+
+    @Upsert
+    suspend fun upsert(value: QuickReply)
+
+    @Query("DELETE FROM quick_reply WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface SpamWordDao {
+    @Query("SELECT * FROM spam_word ORDER BY word")
+    fun observeAll(): Flow<List<SpamWord>>
+
+    @Query("SELECT * FROM spam_word")
+    suspend fun all(): List<SpamWord>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(value: SpamWord)
+
+    @Query("DELETE FROM spam_word WHERE word = :word")
+    suspend fun delete(word: String)
+}
+
+@Dao
+interface LocalBlockDao {
+    @Query("SELECT * FROM local_block ORDER BY addedAt DESC")
+    fun observeAll(): Flow<List<LocalBlock>>
+
+    @Query("SELECT * FROM local_block")
+    suspend fun all(): List<LocalBlock>
+
+    @Upsert
+    suspend fun upsert(value: LocalBlock)
+
+    @Query("DELETE FROM local_block WHERE addressKey = :key")
+    suspend fun delete(key: String)
+}
+
+@Dao
+interface SearchHistoryDao {
+    @Query("SELECT * FROM search_history ORDER BY at DESC LIMIT 12")
+    fun observeRecent(): Flow<List<SearchEntry>>
+
+    @Upsert
+    suspend fun upsert(value: SearchEntry)
+
+    @Query("DELETE FROM search_history WHERE `query` = :query")
+    suspend fun delete(query: String)
+
+    @Query("DELETE FROM search_history")
+    suspend fun clear()
+}
+
+@Database(
+    entities = [
+        ThreadMeta::class, Draft::class, SenderCategory::class, QuickReply::class,
+        SpamWord::class, LocalBlock::class, SearchEntry::class,
+    ],
+    version = 1,
+    exportSchema = false,
+)
+abstract class FindayDatabase : RoomDatabase() {
+    abstract fun threadMeta(): ThreadMetaDao
+    abstract fun drafts(): DraftDao
+    abstract fun senderCategories(): SenderCategoryDao
+    abstract fun quickReplies(): QuickReplyDao
+    abstract fun spamWords(): SpamWordDao
+    abstract fun localBlocks(): LocalBlockDao
+    abstract fun searchHistory(): SearchHistoryDao
+
+    companion object {
+        fun create(context: Context): FindayDatabase =
+            Room.databaseBuilder(context, FindayDatabase::class.java, "finday.db")
+                .addCallback(object : Callback() {
+                    // Quelques réponses prêtes à l'emploi, modifiables dans les paramètres.
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        val lignes = listOf(
+                            "reply" to "J'arrive.",
+                            "reply" to "Je te rappelle tout de suite.",
+                            "reply" to "D'accord, merci.",
+                            "reply" to "Je ne peux pas répondre maintenant.",
+                            "template" to "Je suis en route, j'arrive dans 10 minutes.",
+                            "template" to "Peux-tu me rappeler quand tu as un moment ?",
+                            "reject" to "Je ne peux pas répondre, je te rappelle.",
+                            "reject" to "Je suis en réunion, écris-moi.",
+                            "reject" to "Je suis sur la route, je te rappelle plus tard.",
+                        )
+                        lignes.forEachIndexed { i, (kind, text) ->
+                            db.execSQL(
+                                "INSERT INTO quick_reply (kind, text, position) VALUES (?, ?, ?)",
+                                arrayOf<Any>(kind, text, i),
+                            )
+                        }
+                    }
+                })
+                .build()
+    }
+}

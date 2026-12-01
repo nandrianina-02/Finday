@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finday</string>
+
+    <!-- Navigation (CDC 3 : quatre onglets) -->
+    <string name="nav_messages">Messages</string>
+    <string name="nav_calls">Appels</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_settings">Paramètres</string>
+
+    <!-- Commun -->
+    <string name="common_back">Retour</string>
+    <string name="common_cancel">Annuler</string>
+    <string name="common_ok">OK</string>
+    <string name="common_save">Enregistrer</string>
+    <string name="common_delete">Supprimer</string>
+    <string name="common_close">Fermer</string>
+    <string name="common_retry">Réessayer</string>
+    <string name="common_more">Plus d\'options</string>
+    <string name="common_search">Rechercher</string>
+    <string name="common_search_hint">Rechercher contacts, messages, numéros</string>
+    <string name="common_clear">Effacer</string>
+    <string name="common_copy">Copier</string>
+    <string name="common_copied">Copié</string>
+    <string name="common_share">Partager</string>
+    <string name="common_call">Appeler</string>
+    <string name="common_message">Message</string>
+    <string name="common_add_contact">Ajouter aux contacts</string>
+    <string name="common_block">Bloquer</string>
+    <string name="common_unblock">Débloquer</string>
+    <string name="common_unknown">Numéro inconnu</string>
+    <string name="common_private_number">Numéro masqué</string>
+    <string name="common_loading">Chargement</string>
+    <string name="common_error">Une erreur est survenue.</string>
+    <string name="common_unavailable">Indisponible sur cet appareil</string>
+    <string name="common_today">Aujourd\'hui</string>
+    <string name="common_yesterday">Hier</string>
+    <string name="common_now">À l\'instant</string>
+    <string name="common_selected">%1$d sélectionné(s)</string>
+    <string name="common_select_all">Tout sélectionner</string>
+    <string name="common_confirm_delete_title">Supprimer définitivement ?</string>
+    <string name="common_confirm_delete_text">La suppression est définitive : Finday n\'a pas de corbeille. Pensez à faire une sauvegarde si besoin.</string>
+
+    <!-- SIM -->
+    <string name="sim_choose">Choisir la SIM</string>
+    <string name="sim_slot">SIM %1$d</string>
+    <string name="sim_remember">Toujours utiliser cette SIM</string>
+
+    <!-- Autorisations (CDC 2) -->
+    <string name="perm_allow">Autoriser</string>
+    <string name="perm_open_settings">Ouvrir les paramètres</string>
+    <string name="perm_denied_forever">Autorisation refusée. Vous pouvez l\'accorder dans les paramètres d\'Android.</string>
+    <string name="perm_contacts_title">Accès aux contacts</string>
+    <string name="perm_contacts_text">Finday lit votre répertoire pour afficher les noms et photos. Rien ne quitte le téléphone.</string>
+    <string name="perm_calllog_title">Accès au journal d\'appels</string>
+    <string name="perm_calllog_text">Pour afficher vos appels récents, manqués et leur durée.</string>
+    <string name="perm_sms_title">Accès aux SMS</string>
+    <string name="perm_sms_text">Pour afficher vos conversations. Les messages restent dans la base du téléphone.</string>
+    <string name="perm_phone_title">Accès au téléphone</string>
+    <string name="perm_phone_text">Pour passer des appels et connaître vos cartes SIM.</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_text">Pour être prévenu des nouveaux messages et des appels manqués.</string>
+
+    <!-- Rôles par défaut -->
+    <string name="role_sms_title">Finday n\'est pas votre application SMS</string>
+    <string name="role_sms_text">Vous pouvez lire vos messages, mais l\'envoi, la réception et la suppression demandent ce rôle.</string>
+    <string name="role_sms_action">Définir par défaut</string>
+    <string name="role_dialer_title">Finday n\'est pas votre application Téléphone</string>
+    <string name="role_dialer_text">L\'écran d\'appel, le blocage de numéros et la suppression de l\'historique demandent ce rôle.</string>
+    <string name="role_dialer_action">Définir par défaut</string>
+
+    <!-- Raccourcis de l'écran d'accueil -->
+    <string name="shortcut_compose">Nouveau message</string>
+    <string name="shortcut_dial">Clavier</string>
+    <string name="shortcut_contact">Nouveau contact</string>
+
+    <!-- Canaux de notification (CDC 13) -->
+    <string name="channel_messages">Messages</string>
+    <string name="channel_codes">Codes de vérification</string>
+    <string name="channel_missed_calls">Appels manqués</string>
+    <string name="channel_incoming_calls">Appels entrants</string>
+    <string name="channel_ongoing_calls">Appel en cours</string>
+    <string name="channel_sending">Envoi des messages</string>
+    <string name="channel_backup">Sauvegarde</string>
+</resources>

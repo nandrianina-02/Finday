@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Finday" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/finday_fond</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Finday.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/finday_fond</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Finday</item>
+    </style>
+
+    <!-- L'écran d'appel est toujours sombre : lisible au soleil comme dans le noir. -->
+    <style name="Theme.Finday.Call" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/finday_appel</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

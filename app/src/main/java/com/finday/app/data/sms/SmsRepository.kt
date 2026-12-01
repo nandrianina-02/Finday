@@ -1,0 +1,558 @@
+package com.finday.app.data.sms
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.provider.Telephony
+import com.finday.app.core.db.Draft
+import com.finday.app.core.db.FindayDatabase
+import com.finday.app.core.db.SenderCategory
+import com.finday.app.core.db.ThreadMeta
+import com.finday.app.core.prefs.Preferences
+import com.finday.app.core.security.Vault
+import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
+import com.finday.app.core.util.Categorizer
+import com.finday.app.core.util.Category
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.core.util.changes
+import com.finday.app.core.util.int
+import com.finday.app.core.util.long
+import com.finday.app.core.util.safeQuery
+import com.finday.app.core.util.str
+import com.finday.app.data.block.BlockRepository
+import com.finday.app.data.contacts.ContactIndex
+import com.finday.app.data.contacts.ContactsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+
+/** Boîte d'un message : reçu, envoyé, en cours d'envoi, échoué (CDC 7). */
+enum class Box { RECEIVED, SENT, SENDING, FAILED, DRAFT }
+
+/**
+ * Accusé de remise, seulement s'il est réellement fourni par l'opérateur
+ * (CDC 9) : NONE quand l'information n'existe pas, jamais supposée.
+ */
+enum class Delivery { NONE, PENDING, DELIVERED, FAILED }
+
+data class MmsPart(val id: Long, val contentType: String, val text: String?, val uri: Uri) {
+    val isImage get() = contentType.startsWith("image/")
+    val isVideo get() = contentType.startsWith("video/")
+    val isAudio get() = contentType.startsWith("audio/")
+    val isVcard get() = contentType.contains("vcard", ignoreCase = true)
+}
+
+data class Message(
+    val id: Long,
+    val threadId: Long,
+    val address: String,
+    val body: String,
+    val date: Long,
+    val box: Box,
+    val delivery: Delivery,
+    val read: Boolean,
+    val subscriptionId: Int,
+    val isMms: Boolean = false,
+    val parts: List<MmsPart> = emptyList(),
+    val subject: String? = null,
+) {
+    /** Clé stable pour les listes : un SMS et un MMS peuvent partager un identifiant. */
+    val key: String get() = (if (isMms) "m" else "s") + id
+    val isOutgoing: Boolean get() = box != Box.RECEIVED
+    val uri: Uri get() = ContentUris.withAppendedId(if (isMms) Telephony.Mms.CONTENT_URI else Telephony.Sms.CONTENT_URI, id)
+}
+
+data class Conversation(
+    val threadId: Long,
+    val addresses: List<String>,
+    /** Nom du contact, sinon numéro mis en forme ou nom de l'expéditeur. */
+    val title: String,
+    val contactId: Long?,
+    val photoUri: String?,
+    val snippet: String,
+    val date: Long,
+    val unread: Int,
+    val messageCount: Int,
+    val pinned: Boolean,
+    val archived: Boolean,
+    val spam: Boolean,
+    val category: Category,
+    /** Expéditeur absent du répertoire (CDC 6 : proposer l'ajout). */
+    val isUnknown: Boolean,
+    val hasError: Boolean,
+    val hasAttachment: Boolean,
+    val draft: String?,
+) {
+    val address: String get() = addresses.firstOrNull().orEmpty()
+    val isGroup: Boolean get() = addresses.size > 1
+    val canReply: Boolean get() = addresses.any { PhoneNumbers.isDialable(it) }
+}
+
+private data class RawThread(
+    val id: Long,
+    val date: Long,
+    val count: Int,
+    val recipientIds: List<Long>,
+    val snippet: String,
+    val read: Boolean,
+    val error: Boolean,
+    val attachment: Boolean,
+)
+
+class SmsRepository(
+    private val context: Context,
+    private val db: FindayDatabase,
+    private val contacts: ContactsRepository,
+    private val blocks: BlockRepository,
+    private val prefs: Preferences,
+    scope: CoroutineScope,
+) {
+    private val resolver = context.contentResolver
+
+    fun canRead() = Perms.granted(context, Perms.SMS_READ)
+    fun isDefault() = Roles.isDefaultSms(context)
+
+    private val threadsUri: Uri = Uri.parse("content://mms-sms/conversations?simple=true")
+    private val canonicalUri: Uri = Uri.parse("content://mms-sms/canonical-addresses")
+
+    private data class Locales(
+        val metas: Map<Long, ThreadMeta>,
+        val categories: Map<String, Category>,
+        val drafts: Map<String, String>,
+        val blocked: Set<String>,
+        val spamWords: List<String>,
+    )
+
+    private val locales: Flow<Locales> = combine(
+        db.threadMeta().observeAll(),
+        db.senderCategories().observeAll(),
+        db.drafts().observeAll(),
+        blocks.observeKeys(),
+        blocks.observeSpamWords(),
+    ) { metas, cats, drafts, blocked, words ->
+        Locales(
+            metas.associateBy { it.threadId },
+            cats.mapNotNull { c -> Category.of(c.category)?.let { c.addressKey to it } }.toMap(),
+            drafts.mapNotNull { d -> Vault.decrypt(d.cipherText)?.takeIf { it.isNotBlank() }?.let { d.key to it } }.toMap(),
+            blocked,
+            words,
+        )
+    }
+
+    /**
+     * Toutes les conversations, les épinglées d'abord puis par date (CDC 6).
+     * Null tant que l'accès aux SMS n'est pas accordé.
+     */
+    val conversations: StateFlow<List<Conversation>?> = combine(
+        resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI),
+        contacts.index,
+        locales,
+        prefs.settings,
+    ) { _, index, loc, settings ->
+        loadConversations(index, loc, settings.autoCategories, settings.spamFilter)
+    }
+        .flowOn(Dispatchers.IO)
+        .stateIn(scope, SharingStarted.WhileSubscribed(10_000), null)
+
+    /** Total de messages non lus hors archives et spam, pour la pastille de l'onglet. */
+    val unreadTotal: Flow<Int> = conversations.map { l ->
+        l.orEmpty().filter { !it.archived && !it.spam }.sumOf { it.unread }
+    }
+
+    private fun canonicalAddresses(): Map<Long, String> =
+        resolver.safeQuery(canonicalUri, arrayOf("_id", "address"))?.use { c ->
+            buildMap { while (c.moveToNext()) put(c.long("_id"), c.str("address").orEmpty()) }
+        }.orEmpty()
+
+    private fun rawThreads(selection: String? = null, args: Array<String>? = null): List<RawThread> =
+        resolver.safeQuery(
+            threadsUri,
+            arrayOf("_id", "date", "message_count", "recipient_ids", "snippet", "read", "error", "has_attachment"),
+            selection, args, "date DESC",
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val count = c.int("message_count")
+                    if (count == 0) continue
+                    add(
+                        RawThread(
+                            id = c.long("_id"),
+                            date = c.long("date"),
+                            count = count,
+                            recipientIds = c.str("recipient_ids").orEmpty().split(' ').mapNotNull { it.toLongOrNull() },
+                            snippet = c.str("snippet").orEmpty(),
+                            read = c.int("read", 1) == 1,
+                            error = c.int("error") != 0,
+                            attachment = c.int("has_attachment") == 1,
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+
+    private fun unreadCounts(): Map<Long, Int> {
+        val m = HashMap<Long, Int>()
+        resolver.safeQuery(
+            Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.THREAD_ID),
+            "${Telephony.Sms.READ} = 0 AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}", null, null,
+        )?.use { c -> while (c.moveToNext()) m.merge(c.long(Telephony.Sms.THREAD_ID), 1) { a, b -> a + b } }
+        resolver.safeQuery(
+            Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms.THREAD_ID),
+            "${Telephony.Mms.READ} = 0 AND ${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_INBOX}", null, null,
+        )?.use { c -> while (c.moveToNext()) m.merge(c.long(Telephony.Mms.THREAD_ID), 1) { a, b -> a + b } }
+        return m
+    }
+
+    private fun loadConversations(index: ContactIndex, loc: Locales, autoCat: Boolean, spamFilter: Boolean): List<Conversation>? {
+        if (!canRead()) return null
+        val canon = canonicalAddresses()
+        val unread = unreadCounts()
+        return rawThreads().map { t ->
+            val addresses = t.recipientIds.mapNotNull { canon[it] }.filter { it.isNotBlank() }
+            val first = addresses.firstOrNull().orEmpty()
+            val contact = if (addresses.size == 1) index.find(first) else null
+            val title = when {
+                addresses.size > 1 -> addresses.joinToString(", ") { a -> index.find(a)?.name?.substringBefore(' ') ?: PhoneNumbers.pretty(a) }
+                contact != null -> contact.name
+                first.isNotBlank() -> PhoneNumbers.pretty(first)
+                else -> ""
+            }
+            val key = PhoneNumbers.key(first)
+            val meta = loc.metas[t.id]
+            val category = when {
+                addresses.size > 1 -> Category.PERSONAL
+                loc.categories[key] != null -> loc.categories.getValue(key)
+                !autoCat -> Category.PERSONAL
+                else -> Categorizer.categorize(first, t.snippet, contact != null)
+            }
+            val spam = (meta?.spam == true) ||
+                (addresses.size == 1 && key in loc.blocked) ||
+                (spamFilter && contact == null && BlockRepository.matchesSpam(t.snippet, loc.spamWords))
+            Conversation(
+                threadId = t.id,
+                addresses = addresses,
+                title = title,
+                contactId = contact?.id,
+                photoUri = contact?.photoUri,
+                snippet = t.snippet,
+                date = t.date,
+                unread = unread[t.id] ?: if (t.read) 0 else 1,
+                messageCount = t.count,
+                pinned = meta?.pinned == true,
+                archived = meta?.archived == true,
+                spam = spam,
+                category = category,
+                isUnknown = contact == null && addresses.size == 1 && PhoneNumbers.isDialable(first),
+                hasError = t.error,
+                hasAttachment = t.attachment,
+                draft = loc.drafts[t.id.toString()],
+            )
+        }.sortedWith(
+            compareByDescending<Conversation> { it.pinned }
+                .thenByDescending { if (it.pinned) loc.metas[it.threadId]?.pinnedAt ?: 0L else 0L }
+                .thenByDescending { it.date },
+        )
+    }
+
+    /** Adresses d'une conversation, même si elle n'est pas dans la liste chargée. */
+    suspend fun addressesOf(threadId: Long): List<String> = withContext(Dispatchers.IO) {
+        conversations.value?.firstOrNull { it.threadId == threadId }?.let { return@withContext it.addresses }
+        val canon = canonicalAddresses()
+        rawThreads("_id = ?", arrayOf(threadId.toString())).firstOrNull()
+            ?.recipientIds?.mapNotNull { canon[it] }.orEmpty()
+    }
+
+    /** Conversation existante avec ces destinataires, ou nouvelle (vide) créée par Android. */
+    suspend fun threadIdFor(addresses: Collection<String>): Long = withContext(Dispatchers.IO) {
+        runCatching { Telephony.Threads.getOrCreateThreadId(context, addresses.toSet()) }.getOrDefault(0L)
+    }
+
+    /**
+     * Messages d'une conversation, du plus récent au plus ancien, limités à
+     * [limit] pour ouvrir vite les très longues conversations (CDC 20).
+     */
+    fun observeMessages(threadId: Long, limit: Int): Flow<List<Message>?> =
+        resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI)
+            .map { loadMessages(threadId, limit) }
+            .flowOn(Dispatchers.IO)
+
+    private fun box(type: Int): Box = when (type) {
+        Telephony.Sms.MESSAGE_TYPE_INBOX -> Box.RECEIVED
+        Telephony.Sms.MESSAGE_TYPE_SENT -> Box.SENT
+        Telephony.Sms.MESSAGE_TYPE_OUTBOX, Telephony.Sms.MESSAGE_TYPE_QUEUED -> Box.SENDING
+        Telephony.Sms.MESSAGE_TYPE_FAILED -> Box.FAILED
+        Telephony.Sms.MESSAGE_TYPE_DRAFT -> Box.DRAFT
+        else -> Box.RECEIVED
+    }
+
+    fun loadMessages(threadId: Long, limit: Int): List<Message>? {
+        if (!canRead()) return null
+        val out = ArrayList<Message>()
+        resolver.safeQuery(
+            Telephony.Sms.CONTENT_URI,
+            arrayOf(
+                Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY,
+                Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ, Telephony.Sms.STATUS,
+                Telephony.Sms.SUBSCRIPTION_ID,
+            ),
+            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Sms.DATE} DESC",
+        )?.use { c ->
+            var n = 0
+            while (n < limit && c.moveToNext()) {
+                n++
+                val type = c.int(Telephony.Sms.TYPE)
+                if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
+                val status = c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE)
+                out += Message(
+                    id = c.long(Telephony.Sms._ID),
+                    threadId = threadId,
+                    address = c.str(Telephony.Sms.ADDRESS).orEmpty(),
+                    body = c.str(Telephony.Sms.BODY).orEmpty(),
+                    date = c.long(Telephony.Sms.DATE),
+                    box = box(type),
+                    delivery = when {
+                        type != Telephony.Sms.MESSAGE_TYPE_SENT -> Delivery.NONE
+                        status == Telephony.Sms.STATUS_COMPLETE -> Delivery.DELIVERED
+                        status == Telephony.Sms.STATUS_PENDING -> Delivery.PENDING
+                        status == Telephony.Sms.STATUS_FAILED -> Delivery.FAILED
+                        else -> Delivery.NONE
+                    },
+                    read = c.int(Telephony.Sms.READ, 1) == 1,
+                    subscriptionId = c.int(Telephony.Sms.SUBSCRIPTION_ID, -1),
+                )
+            }
+        }
+        out += loadMms(threadId, limit)
+        out.sortByDescending { it.date }
+        return if (out.size > limit) out.subList(0, limit).toList() else out
+    }
+
+    private fun loadMms(threadId: Long, limit: Int): List<Message> {
+        val out = ArrayList<Message>()
+        resolver.safeQuery(
+            Telephony.Mms.CONTENT_URI,
+            arrayOf(Telephony.Mms._ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ, Telephony.Mms.SUBSCRIPTION_ID, Telephony.Mms.SUBJECT),
+            "${Telephony.Mms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Mms.DATE} DESC",
+        )?.use { c ->
+            var n = 0
+            while (n < limit && c.moveToNext()) {
+                n++
+                val id = c.long(Telephony.Mms._ID)
+                val parts = mmsParts(id)
+                val boxMms = c.int(Telephony.Mms.MESSAGE_BOX)
+                out += Message(
+                    id = id,
+                    threadId = threadId,
+                    address = mmsSender(id).orEmpty(),
+                    body = parts.filter { it.contentType == "text/plain" }.joinToString("\n") { it.text.orEmpty() },
+                    // Les dates MMS sont en secondes, celles des SMS en millisecondes.
+                    date = c.long(Telephony.Mms.DATE) * 1000L,
+                    box = when (boxMms) {
+                        Telephony.Mms.MESSAGE_BOX_INBOX -> Box.RECEIVED
+                        Telephony.Mms.MESSAGE_BOX_SENT -> Box.SENT
+                        Telephony.Mms.MESSAGE_BOX_OUTBOX -> Box.SENDING
+                        Telephony.Mms.MESSAGE_BOX_FAILED -> Box.FAILED
+                        else -> Box.RECEIVED
+                    },
+                    delivery = Delivery.NONE,
+                    read = c.int(Telephony.Mms.READ, 1) == 1,
+                    subscriptionId = c.int(Telephony.Mms.SUBSCRIPTION_ID, -1),
+                    isMms = true,
+                    parts = parts.filter { it.contentType != "application/smil" && it.contentType != "text/plain" },
+                    subject = c.str(Telephony.Mms.SUBJECT)?.takeIf { it.isNotBlank() },
+                )
+            }
+        }
+        return out
+    }
+
+    private fun mmsParts(mmsId: Long): List<MmsPart> =
+        resolver.safeQuery(
+            Uri.parse("content://mms/part"), arrayOf("_id", "ct", "text"),
+            "mid = ?", arrayOf(mmsId.toString()), null,
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.long("_id")
+                    add(MmsPart(id, c.str("ct").orEmpty(), c.str("text"), Uri.parse("content://mms/part/$id")))
+                }
+            }
+        }.orEmpty()
+
+    private fun mmsSender(mmsId: Long): String? =
+        resolver.safeQuery(Uri.parse("content://mms/$mmsId/addr"), arrayOf("address", "type"), "type = 137", null, null)
+            ?.use { c -> if (c.moveToFirst()) c.str("address") else null }
+
+    /** Recherche dans le texte des SMS accessibles (CDC 12). */
+    suspend fun search(query: String, limit: Int = 60): List<Message> = withContext(Dispatchers.IO) {
+        if (!canRead() || query.isBlank()) return@withContext emptyList()
+        resolver.safeQuery(
+            Telephony.Sms.CONTENT_URI,
+            arrayOf(Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE),
+            "${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'",
+            arrayOf("%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"),
+            "${Telephony.Sms.DATE} DESC",
+        )?.use { c ->
+            buildList {
+                while (size < limit && c.moveToNext()) {
+                    add(
+                        Message(
+                            id = c.long(Telephony.Sms._ID), threadId = c.long(Telephony.Sms.THREAD_ID),
+                            address = c.str(Telephony.Sms.ADDRESS).orEmpty(), body = c.str(Telephony.Sms.BODY).orEmpty(),
+                            date = c.long(Telephony.Sms.DATE), box = box(c.int(Telephony.Sms.TYPE)),
+                            delivery = Delivery.NONE, read = true, subscriptionId = -1,
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+    }
+
+    /** Messages échangés avec ces numéros, pour l'historique unifié (CDC 11). */
+    suspend fun forNumbers(numbers: Collection<String>, limit: Int = 300): List<Message> = withContext(Dispatchers.IO) {
+        if (!canRead()) return@withContext emptyList()
+        val keys = numbers.map { PhoneNumbers.key(it) }.filter { it.length >= 3 }.distinct()
+        if (keys.isEmpty()) return@withContext emptyList()
+        resolver.safeQuery(
+            Telephony.Sms.CONTENT_URI,
+            arrayOf(Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE),
+            keys.joinToString(" OR ") { "${Telephony.Sms.ADDRESS} LIKE ?" },
+            keys.map { "%$it" }.toTypedArray(),
+            "${Telephony.Sms.DATE} DESC",
+        )?.use { c ->
+            buildList {
+                while (size < limit && c.moveToNext()) {
+                    val addr = c.str(Telephony.Sms.ADDRESS).orEmpty()
+                    if (PhoneNumbers.key(addr) !in keys) continue
+                    add(
+                        Message(
+                            id = c.long(Telephony.Sms._ID), threadId = c.long(Telephony.Sms.THREAD_ID),
+                            address = addr, body = c.str(Telephony.Sms.BODY).orEmpty(),
+                            date = c.long(Telephony.Sms.DATE), box = box(c.int(Telephony.Sms.TYPE)),
+                            delivery = Delivery.NONE, read = true, subscriptionId = -1,
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+    }
+
+    // --- Écritures : réservées à l'application SMS par défaut (CDC 2). ---
+
+    suspend fun markRead(threadId: Long) = withContext(Dispatchers.IO) {
+        if (!isDefault()) return@withContext
+        runCatching {
+            val v = ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) }
+            resolver.update(Telephony.Sms.CONTENT_URI, v, "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0", arrayOf(threadId.toString()))
+            val vm = ContentValues().apply { put(Telephony.Mms.READ, 1); put(Telephony.Mms.SEEN, 1) }
+            resolver.update(Telephony.Mms.CONTENT_URI, vm, "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.READ} = 0", arrayOf(threadId.toString()))
+        }
+    }
+
+    suspend fun markAllRead() = withContext(Dispatchers.IO) {
+        if (!isDefault()) return@withContext
+        runCatching {
+            val v = ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) }
+            resolver.update(Telephony.Sms.CONTENT_URI, v, "${Telephony.Sms.READ} = 0", null)
+            val vm = ContentValues().apply { put(Telephony.Mms.READ, 1); put(Telephony.Mms.SEEN, 1) }
+            resolver.update(Telephony.Mms.CONTENT_URI, vm, "${Telephony.Mms.READ} = 0", null)
+        }
+    }
+
+    /** Suppression définitive de conversations (CDC 6). */
+    suspend fun deleteThreads(ids: Collection<Long>): Int = withContext(Dispatchers.IO) {
+        if (!isDefault()) return@withContext 0
+        val n = ids.sumOf { id ->
+            runCatching { resolver.delete(ContentUris.withAppendedId(Telephony.Threads.CONTENT_URI, id), null, null) }.getOrDefault(0)
+        }
+        db.threadMeta().delete(ids.toList())
+        ids.forEach { db.drafts().delete(it.toString()) }
+        n
+    }
+
+    suspend fun deleteMessage(message: Message): Boolean = withContext(Dispatchers.IO) {
+        isDefault() && runCatching { resolver.delete(message.uri, null, null) > 0 }.getOrDefault(false)
+    }
+
+    /** Enregistre un SMS reçu dans la base système ; retourne son URI. */
+    fun insertIncoming(address: String, body: String, date: Long, dateSent: Long, subscriptionId: Int): Uri? =
+        runCatching {
+            resolver.insert(Telephony.Sms.Inbox.CONTENT_URI, ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, address)
+                put(Telephony.Sms.BODY, body)
+                put(Telephony.Sms.DATE, date)
+                put(Telephony.Sms.DATE_SENT, dateSent)
+                put(Telephony.Sms.READ, 0)
+                put(Telephony.Sms.SEEN, 0)
+                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+                if (subscriptionId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subscriptionId)
+            })
+        }.getOrNull()
+
+    /** Enregistre un SMS sortant en « boîte d'envoi » avant l'envoi réel. */
+    fun insertOutgoing(address: String, body: String, subscriptionId: Int): Uri? =
+        runCatching {
+            resolver.insert(Telephony.Sms.CONTENT_URI, ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, address)
+                put(Telephony.Sms.BODY, body)
+                put(Telephony.Sms.DATE, System.currentTimeMillis())
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.SEEN, 1)
+                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX)
+                put(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE)
+                if (subscriptionId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subscriptionId)
+            })
+        }.getOrNull()
+
+    fun updateMessage(uri: Uri, values: ContentValues) {
+        runCatching { resolver.update(uri, values, null, null) }
+    }
+
+    fun threadIdOf(uri: Uri): Long =
+        resolver.safeQuery(uri, arrayOf(Telephony.Sms.THREAD_ID))?.use { c -> if (c.moveToFirst()) c.long(Telephony.Sms.THREAD_ID) else 0L } ?: 0L
+
+    /** Insertion brute pour la restauration d'une sauvegarde (CDC 16.1). */
+    fun insertRaw(values: ContentValues): Boolean =
+        runCatching { resolver.insert(Telephony.Sms.CONTENT_URI, values) != null }.getOrDefault(false)
+
+    // --- Données propres à Finday ---
+
+    private suspend fun meta(threadId: Long) = db.threadMeta().get(threadId) ?: ThreadMeta(threadId)
+
+    suspend fun setPinned(ids: Collection<Long>, pinned: Boolean) = ids.forEach {
+        db.threadMeta().upsert(meta(it).copy(pinned = pinned, pinnedAt = if (pinned) System.currentTimeMillis() else 0L))
+    }
+
+    suspend fun setArchived(ids: Collection<Long>, archived: Boolean) = ids.forEach {
+        db.threadMeta().upsert(meta(it).copy(archived = archived))
+    }
+
+    suspend fun setSpam(ids: Collection<Long>, spam: Boolean) = ids.forEach {
+        db.threadMeta().upsert(meta(it).copy(spam = spam))
+    }
+
+    /** Correction de la catégorie d'un expéditeur par l'utilisateur (CDC 6). */
+    suspend fun setCategory(address: String, category: Category) =
+        db.senderCategories().upsert(SenderCategory(PhoneNumbers.key(address), category.key))
+
+    suspend fun resetCategories() = db.senderCategories().clear()
+
+    /** Brouillons conservés pendant la navigation (CDC 7), chiffrés (CDC 17). */
+    suspend fun saveDraft(key: String, text: String) {
+        if (text.isBlank()) db.drafts().delete(key)
+        else db.drafts().upsert(Draft(key, Vault.encrypt(text), System.currentTimeMillis()))
+    }
+
+    suspend fun draft(key: String): String? = db.drafts().get(key)?.let { Vault.decrypt(it.cipherText) }
+
+    suspend fun deleteDraft(key: String) = db.drafts().delete(key)
+}

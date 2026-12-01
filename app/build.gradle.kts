@@ -1,0 +1,112 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+}
+
+android {
+    namespace = "com.finday.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.finday.app"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    signingConfigs {
+        // Clé de test versionnée : chaque construction de la CI garde la même
+        // signature, ce qui permet d'installer une version par-dessus la
+        // précédente sans désinstaller (et sans perdre les réglages).
+        create("test") {
+            storeFile = file("test.p12")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "finday"
+            keyPassword = "android"
+        }
+        // Clé de publication : fournie par les secrets de la CI, jamais versionnée.
+        val fichier = System.getenv("FINDAY_KEYSTORE_FILE")
+        if (!fichier.isNullOrBlank()) {
+            create("publication") {
+                storeFile = file(fichier)
+                storePassword = System.getenv("FINDAY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FINDAY_KEY_ALIAS")
+                keyPassword = System.getenv("FINDAY_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            signingConfig = signingConfigs.getByName("test")
+            // Volontairement non débogable : en mode débogage, Compose
+            // désactive des optimisations et le défilement saccade sur les
+            // téléphones d'entrée de gamme (CDC 19), ce qui fausse les essais.
+            isDebuggable = false
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("publication") ?: signingConfigs.getByName("test")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+ksp {
+    arg("room.generateKotlin", "true")
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.navigation.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.animation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.profileinstaller)
+    implementation(libs.coil.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
+}

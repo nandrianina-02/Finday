@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bleu propre à Finday (CDC 14.2) : distinct du bleu de Facebook. -->
+    <color name="finday_bleu">#1E6FE8</color>
+    <color name="finday_fond">#F5F8FD</color>
+    <color name="finday_fond_sombre">#0F1722</color>
+    <color name="finday_appel">#101826</color>
+    <color name="ic_launcher_background">#1E6FE8</color>
+</resources>

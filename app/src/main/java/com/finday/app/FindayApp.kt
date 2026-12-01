@@ -1,0 +1,139 @@
+package com.finday.app
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import com.finday.app.core.db.FindayDatabase
+import com.finday.app.core.log.Journal
+import com.finday.app.core.prefs.Preferences
+import com.finday.app.data.block.BlockRepository
+import com.finday.app.data.calls.CallLogRepository
+import com.finday.app.data.contacts.ContactsRepository
+import com.finday.app.data.sim.SimRepository
+import com.finday.app.data.sms.SmsRepository
+import com.finday.app.data.sms.SmsSender
+import com.finday.app.sms.MessageNotifier
+import com.finday.app.telecom.CallNotifier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Assemblage des dépendances, sans bibliothèque d'injection : l'application
+ * reste légère (CDC 19) et chaque dépôt est créé une seule fois.
+ */
+class AppContainer(val context: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val prefs = Preferences(context)
+    val db = FindayDatabase.create(context)
+    val sims = SimRepository(context)
+    val contacts = ContactsRepository(context, scope)
+    val calls = CallLogRepository(context, contacts)
+    val blocks = BlockRepository(context, db)
+    val sms = SmsRepository(context, db, contacts, blocks, prefs, scope)
+    val smsSender = SmsSender(context, sms)
+    val messageNotifier = MessageNotifier(context)
+    val callNotifier = CallNotifier(context)
+}
+
+class FindayApp : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        Journal.init(this)
+        container = AppContainer(this)
+        createChannels()
+        publishShortcuts()
+    }
+
+    /**
+     * Canaux séparés (CDC 13) : l'utilisateur règle son, vibration et
+     * priorité de chacun dans Android, indépendamment des autres.
+     */
+    private fun createChannels() {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        val sonMessage = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val attributsMessage = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val canaux = listOf(
+            NotificationChannel(Channels.MESSAGES, getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(sonMessage, attributsMessage)
+                enableVibration(true)
+            },
+            NotificationChannel(Channels.CODES, getString(R.string.channel_codes), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(sonMessage, attributsMessage)
+                // Un code n'a pas à apparaître en clair sur l'écran verrouillé.
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            },
+            NotificationChannel(Channels.MISSED_CALLS, getString(R.string.channel_missed_calls), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(Channels.INCOMING_CALLS, getString(R.string.channel_incoming_calls), NotificationManager.IMPORTANCE_HIGH).apply {
+                // La sonnerie est jouée par l'interface d'appel, pas par la notification.
+                setSound(null, null)
+                enableVibration(false)
+            },
+            NotificationChannel(Channels.ONGOING_CALLS, getString(R.string.channel_ongoing_calls), NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+            },
+            NotificationChannel(Channels.SENDING, getString(R.string.channel_sending), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(Channels.BACKUP, getString(R.string.channel_backup), NotificationManager.IMPORTANCE_LOW),
+        )
+        nm.createNotificationChannels(canaux)
+    }
+
+    /** Raccourcis de l'icône (CDC 3 : actions rapides). */
+    private fun publishShortcuts() {
+        fun raccourci(id: String, label: Int, action: String, icon: Int) =
+            ShortcutInfoCompat.Builder(this, id)
+                .setShortLabel(getString(label))
+                .setIcon(IconCompat.createWithResource(this, icon))
+                .setIntent(Intent(this, MainActivity::class.java).setAction(action))
+                .build()
+        runCatching {
+            ShortcutManagerCompat.setDynamicShortcuts(
+                this,
+                listOf(
+                    raccourci("ecrire", R.string.shortcut_compose, MainActivity.ACTION_COMPOSE, R.drawable.ic_shortcut_message),
+                    raccourci("clavier", R.string.shortcut_dial, MainActivity.ACTION_DIALPAD, R.drawable.ic_shortcut_dialpad),
+                    raccourci("contact", R.string.shortcut_contact, MainActivity.ACTION_NEW_CONTACT, R.drawable.ic_shortcut_contact),
+                ),
+            )
+        }
+    }
+}
+
+object Channels {
+    const val MESSAGES = "messages"
+    const val CODES = "codes"
+    const val MISSED_CALLS = "appels_manques"
+    const val INCOMING_CALLS = "appels_entrants"
+    const val ONGOING_CALLS = "appels_en_cours"
+    const val SENDING = "envoi"
+    const val BACKUP = "sauvegarde"
+}
+
+/** Identifiants de notification réservés, pour ne pas se chevaucher entre fonctions. */
+object NotificationIds {
+    const val MISSED_CALLS = 2
+    const val INCOMING_CALL = 3
+    const val ONGOING_CALL = 4
+    const val BACKUP = 5
+    const val SEND_FAILED = 6
+    const val USSD = 7
+
+    /** Une notification par conversation. */
+    fun conversation(threadId: Long): Int = 10_000 + (threadId % 1_000_000).toInt()
+}
+
+val Context.app: AppContainer get() = (applicationContext as FindayApp).container

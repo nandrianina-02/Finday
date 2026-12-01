@@ -1,0 +1,98 @@
+# Finday n'est jamais construite sur un poste local : chaque envoi lance les
+# tests et produit une version de test (com.finday.app.test), téléchargeable
+# dans les artefacts de l'exécution.
+name: Android
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version-de-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Tests et version de test
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
+      - name: Rapport des tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-tests
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Taille de l'APK
+        run: ls -l app/build/outputs/apk/debug/*.apk | awk '{printf "APK de test : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Version de test
+        uses: actions/upload-artifact@v4
+        with:
+          name: finday-test-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  # Version optimisée (R8), signée avec la clé de publication si les secrets
+  # du dépôt la fournissent, sinon avec la clé de test. Sert aussi à mesurer
+  # le poids réel de l'APK (cible CDC 19 : moins de 25 Mo).
+  version-publiee:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Clé de publication
+        env:
+          CLE_BASE64: ${{ secrets.FINDAY_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CLE_BASE64" ]; then
+            echo "$CLE_BASE64" | base64 -d > "$RUNNER_TEMP/publication.p12"
+            echo "FINDAY_KEYSTORE_FILE=$RUNNER_TEMP/publication.p12" >> "$GITHUB_ENV"
+          else
+            echo "Pas de clé de publication : signature avec la clé de test." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Version optimisée
+        env:
+          FINDAY_KEYSTORE_PASSWORD: ${{ secrets.FINDAY_KEYSTORE_PASSWORD }}
+          FINDAY_KEY_ALIAS: ${{ secrets.FINDAY_KEY_ALIAS }}
+          FINDAY_KEY_PASSWORD: ${{ secrets.FINDAY_KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace testReleaseUnitTest assembleRelease
+
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/publication.p12"
+
+      - name: Taille de l'APK
+        run: ls -l app/build/outputs/apk/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: APK optimisée
+        uses: actions/upload-artifact@v4
+        with:
+          name: finday-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
