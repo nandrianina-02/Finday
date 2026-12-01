@@ -29,6 +29,8 @@ object Perms {
     val BLUETOOTH: Array<String> =
         if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
 
+    // Nom JVM distinct : un vararg et un tableau ont la même signature compilée.
+    @JvmName("grantedAll")
     fun granted(context: Context, vararg perms: String): Boolean =
         perms.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
