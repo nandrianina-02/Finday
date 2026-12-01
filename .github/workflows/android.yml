@@ -38,7 +38,8 @@ jobs:
           if-no-files-found: ignore
 
       - name: Taille de l'APK
-        run: ls -l app/build/outputs/apk/debug/*.apk | awk '{printf "APK de test : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          ls -l app/build/outputs/apk/debug/*.apk | awk '{printf "APK de test : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Version de test
         uses: actions/upload-artifact@v4
@@ -88,7 +89,8 @@ jobs:
         run: rm -f "$RUNNER_TEMP/publication.p12"
 
       - name: Taille de l'APK
-        run: ls -l app/build/outputs/apk/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          ls -l app/build/outputs/apk/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: APK optimisée
         uses: actions/upload-artifact@v4
