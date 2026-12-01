@@ -13,6 +13,7 @@ import com.finday.app.core.prefs.Preferences
 import com.finday.app.core.security.Vault
 import com.finday.app.core.system.Perms
 import com.finday.app.core.system.Roles
+import com.finday.app.core.system.Foreground
 import com.finday.app.core.util.Categorizer
 import com.finday.app.core.util.Category
 import com.finday.app.core.util.PhoneNumbers
@@ -153,7 +154,7 @@ class SmsRepository(
      * Null tant que l'accès aux SMS n'est pas accordé.
      */
     val conversations: StateFlow<List<Conversation>?> = combine(
-        resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI),
+        combine(resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI), Foreground.tick) { _, _ -> },
         contacts.index,
         locales,
         prefs.settings,
@@ -281,8 +282,7 @@ class SmsRepository(
      * [limit] pour ouvrir vite les très longues conversations (CDC 20).
      */
     fun observeMessages(threadId: Long, limit: Int): Flow<List<Message>?> =
-        resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI)
-            .map { loadMessages(threadId, limit) }
+        combine(resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI), Foreground.tick) { _, _ -> loadMessages(threadId, limit) }
             .flowOn(Dispatchers.IO)
 
     private fun box(type: Int): Box = when (type) {

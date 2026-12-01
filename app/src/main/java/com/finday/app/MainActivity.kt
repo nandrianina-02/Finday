@@ -89,6 +89,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         app.sims.refresh()
+        com.finday.app.core.system.Foreground.resumed()
     }
 
     override fun onDestroy() {

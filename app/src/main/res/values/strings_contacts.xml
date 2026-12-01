@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Répertoire (CDC 10) -->
+    <string name="contact_search_hint">Rechercher un contact</string>
+    <string name="contact_favorites">Favoris</string>
+    <string name="contact_count">%1$d contact(s)</string>
+    <string name="contact_add">Ajouter</string>
+    <string name="contact_empty_title">Aucun contact</string>
+    <string name="contact_empty_text">Ajoutez un contact ou importez un fichier VCF.</string>
+    <string name="contact_no_result">Aucun résultat pour « %1$s »</string>
+    <string name="contact_import">Importer un fichier VCF</string>
+    <string name="contact_export_all">Exporter tous les contacts</string>
+    <string name="contact_export_selected">Exporter en VCF</string>
+    <string name="contact_duplicates">Doublons</string>
+    <string name="contact_blocked">Numéros bloqués</string>
+    <string name="contact_import_progress">Importation : %1$d sur %2$d</string>
+    <string name="contact_import_done">%1$d contact(s) importé(s) sur %2$d</string>
+    <string name="contact_import_empty">Aucun contact lisible dans ce fichier.</string>
+    <string name="contact_export_done">Export terminé</string>
+    <string name="contact_export_failed">L\'export a échoué.</string>
+    <string name="contact_deleted">%1$d contact(s) supprimé(s)</string>
+    <string name="contact_index">Index des initiales</string>
+    <string name="contact_export_file">contacts.vcf</string>
+
+    <!-- Fiche contact (CDC 11) -->
+    <string name="contact_not_found">Ce contact n\'existe plus</string>
+    <string name="contact_not_found_text">Il a peut-être été supprimé depuis une autre application.</string>
+    <string name="contact_action_favorite">Favori</string>
+    <string name="contact_action_edit">Modifier</string>
+    <string name="contact_numbers">Numéros</string>
+    <string name="contact_emails">E-mails</string>
+    <string name="contact_addresses">Adresses</string>
+    <string name="contact_note">Note</string>
+    <string name="contact_accounts">Origine</string>
+    <string name="contact_synced_with">Synchronisé avec %1$s : géré dans les paramètres d\'Android</string>
+    <string name="contact_device_only">Enregistré sur cet appareil</string>
+    <string name="contact_history">Historique</string>
+    <string name="contact_history_empty">Aucun appel ni message avec ce contact.</string>
+    <string name="contact_history_more">Tout afficher (%1$d)</string>
+    <string name="contact_filter_all">Tout</string>
+    <string name="contact_filter_calls">Appels</string>
+    <string name="contact_filter_missed">Manqués</string>
+    <string name="contact_filter_sms_in">SMS reçus</string>
+    <string name="contact_filter_sms_out">SMS envoyés</string>
+    <string name="contact_call_incoming">Appel entrant</string>
+    <string name="contact_call_outgoing">Appel sortant</string>
+    <string name="contact_call_missed">Appel manqué</string>
+    <string name="contact_call_rejected">Appel rejeté</string>
+    <string name="contact_call_blocked">Appel bloqué</string>
+    <string name="contact_call_voicemail">Messagerie vocale</string>
+    <string name="contact_sms_received">SMS reçu</string>
+    <string name="contact_sms_sent">SMS envoyé</string>
+    <string name="contact_block">Bloquer ce contact</string>
+    <string name="contact_blocked_done">Numéros du contact bloqués</string>
+    <string name="contact_delete">Supprimer le contact</string>
+    <string name="contact_choose_number">Choisir un numéro</string>
+    <string name="contact_send_message">Envoyer un message</string>
+
+    <!-- Éditeur (CDC 10) -->
+    <string name="contact_new">Nouveau contact</string>
+    <string name="contact_edit">Modifier le contact</string>
+    <string name="contact_given_name">Prénom</string>
+    <string name="contact_family_name">Nom</string>
+    <string name="contact_phone">Téléphone</string>
+    <string name="contact_email">E-mail</string>
+    <string name="contact_organization">Organisation</string>
+    <string name="contact_job_title">Poste</string>
+    <string name="contact_address">Adresse</string>
+    <string name="contact_note_field">Note</string>
+    <string name="contact_add_phone">Ajouter un numéro</string>
+    <string name="contact_add_email">Ajouter un e-mail</string>
+    <string name="contact_add_address">Ajouter une adresse</string>
+    <string name="contact_remove">Retirer</string>
+    <string name="contact_type">Type</string>
+    <string name="contact_type_mobile">Mobile</string>
+    <string name="contact_type_home">Domicile</string>
+    <string name="contact_type_work">Travail</string>
+    <string name="contact_type_other">Autre</string>
+    <string name="contact_edit_photo">Modifier la photo</string>
+    <string name="contact_edit_photo_hint">La photo se modifie dans l\'éditeur de contacts d\'Android.</string>
+    <string name="contact_discard_title">Abandonner les modifications ?</string>
+    <string name="contact_discard_text">Les changements non enregistrés seront perdus.</string>
+    <string name="contact_discard">Abandonner</string>
+    <string name="contact_save_failed">Enregistrement impossible.</string>
+    <string name="contact_write_needed">Finday a besoin de l\'accès en écriture aux contacts pour cette action.</string>
+
+    <!-- Doublons (CDC 10) -->
+    <string name="contact_duplicates_empty">Aucun doublon détecté</string>
+    <string name="contact_duplicates_empty_text">Finday compare les numéros et les noms de votre répertoire.</string>
+    <string name="contact_duplicates_intro">%1$d groupe(s) de fiches semblables</string>
+    <string name="contact_merge">Fusionner</string>
+    <string name="contact_merge_title">Fusionner ces fiches ?</string>
+    <string name="contact_merge_text">Android regroupe ces fiches en un seul contact. Aucune information n\'est effacée.</string>
+    <string name="contact_merge_done">Fiches fusionnées</string>
+    <string name="contact_merge_failed">Fusion impossible</string>
+</resources>

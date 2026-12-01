@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.provider.CallLog
 import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Foreground
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.core.util.changes
 import com.finday.app.core.util.int
@@ -80,13 +81,13 @@ class CallLogRepository(
      * les historiques volumineux (CDC 20).
      */
     fun observe(limit: Int = 500): Flow<List<CallEntry>?> =
-        combine(resolver.changes(CallLog.Calls.CONTENT_URI), contacts.index) { _, _ -> query(limit) }
+        combine(resolver.changes(CallLog.Calls.CONTENT_URI), contacts.index, Foreground.tick) { _, _, _ -> query(limit) }
             .flowOn(Dispatchers.IO)
 
     fun observeGroups(limit: Int = 500): Flow<List<CallGroup>?> = observe(limit).map { it?.let(::group) }
 
     /** Nombre d'appels manqués non consultés, pour la pastille de l'onglet. */
-    fun observeNewMissed(): Flow<Int> = resolver.changes(CallLog.Calls.CONTENT_URI).map {
+    fun observeNewMissed(): Flow<Int> = combine(resolver.changes(CallLog.Calls.CONTENT_URI), Foreground.tick) { _, _ -> }.map {
         if (!canRead()) 0 else resolver.safeQuery(
             CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID),
             "${CallLog.Calls.TYPE} = ? AND ${CallLog.Calls.NEW} = 1",

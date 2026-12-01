@@ -74,3 +74,17 @@ object Roles {
     fun hasTelephony(context: Context): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 }
+
+/**
+ * Signal émis à chaque retour au premier plan : une autorisation ou un rôle
+ * a pu être accordé dans Android entre-temps, sans changement des données.
+ * Les dépôts le combinent à l'observation des fournisseurs pour se relire.
+ */
+object Foreground {
+    private val _tick = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val tick: kotlinx.coroutines.flow.StateFlow<Int> = _tick
+
+    fun resumed() {
+        _tick.value = _tick.value + 1
+    }
+}

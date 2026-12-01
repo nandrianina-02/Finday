@@ -21,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import com.finday.app.core.system.Foreground
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -105,8 +107,7 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
     fun canWrite() = Perms.granted(context, Perms.CONTACTS)
 
     /** Tous les contacts visibles, triés par nom, avec leurs numéros. */
-    val contacts: StateFlow<List<Contact>?> = resolver.changes(Contacts.CONTENT_URI)
-        .map { loadAll() }
+    val contacts: StateFlow<List<Contact>?> = combine(resolver.changes(Contacts.CONTENT_URI), Foreground.tick) { _, _ -> loadAll() }
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.Eagerly, null)
 
