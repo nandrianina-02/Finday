@@ -191,7 +191,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     TextButton(onClick = { suivant() }) { Text(stringResource(R.string.onb_later)) }
                 }
                 Spacer(Modifier.weight(1f))
-                val (libelle, action): Pair<String, () -> Unit> = when (etape) {
+                val choix: Pair<String, () -> Unit> = when (etape) {
                     0 -> stringResource(R.string.onb_start) to { suivant() }
                     1 -> if (smsParDefaut) {
                         stringResource(R.string.onb_continue) to { suivant() }
@@ -210,6 +210,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     }
                     else -> stringResource(R.string.onb_finish) to { terminer(container, onDone) }
                 }
+                val (libelle, action) = choix
                 Button(onClick = action) { Text(libelle) }
             }
         }
