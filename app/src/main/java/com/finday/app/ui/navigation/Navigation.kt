@@ -13,6 +13,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -154,17 +158,105 @@ sealed interface DeepLink {
     data object NewContact : DeepLink
 }
 
-// Transitions : un léger glissement et un fondu, courts (220 à 300 ms).
-private const val DUREE = 280
-private fun entree(): EnterTransition =
-    fadeIn(tween(DUREE)) + slideInHorizontally(tween(DUREE, easing = FastOutSlowInEasing)) { it / 8 }
-private fun sortie(): ExitTransition = fadeOut(tween(DUREE / 2))
-private fun retourEntree(): EnterTransition = fadeIn(tween(DUREE))
-private fun retourSortie(): ExitTransition =
-    fadeOut(tween(DUREE / 2)) + slideOutHorizontally(tween(DUREE, easing = FastOutSlowInEasing)) { it / 8 }
+/*
+ * Animations d'entrée et de sortie des pages, choisies selon la nature de
+ * chaque page (CDC 14.2 : animations discrètes). Toutes restent entre 150 et
+ * 400 ms, sans rebond : un mouvement qui traîne fait paraître l'application
+ * lente sur les téléphones d'entrée de gamme.
+ *
+ * - Onglets : fondu enchaîné, avec une légère dérive dans le sens de
+ *   l'onglet choisi (gauche ou droite).
+ * - Pages de détail (discussion, fiche, réglage) : la page arrive de la
+ *   droite, celle d'en dessous recule un peu et s'assombrit ; le retour
+ *   rejoue le mouvement à l'envers.
+ * - Formulaires de création (nouveau message, contact) : montée depuis le
+ *   bas, comme une feuille posée sur la page, qui reste visible en retrait.
+ * - Recherche : descend légèrement du haut, là où se trouvait le champ.
+ * - Clavier téléphonique : monte depuis le bas, plus franchement.
+ * - Fin de l'accueil : fondu avec un léger zoom arrière vers les messages.
+ */
+private enum class Motion { TAB, PUSH, MODAL, SEARCH, KEYPAD, ROOT }
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.entreTabs(): Boolean =
-    initialState.destination.route in Routes.tabs && targetState.destination.route in Routes.tabs
+private fun motionOf(route: String?): Motion = when {
+    route == null -> Motion.PUSH
+    route in Routes.tabs -> Motion.TAB
+    route == Routes.SEARCH -> Motion.SEARCH
+    route.startsWith("dialer") -> Motion.KEYPAD
+    route.startsWith("compose") || route.startsWith("contact_edit") -> Motion.MODAL
+    route == Routes.ONBOARDING -> Motion.ROOT
+    else -> Motion.PUSH
+}
+
+// Décélération marquée à l'arrivée, accélération franche au départ.
+private val arrivee = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val depart = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
+private fun <T> douce(ms: Int, delay: Int = 0): FiniteAnimationSpec<T> = tween(ms, delay, arrivee)
+private fun <T> vive(ms: Int, delay: Int = 0): FiniteAnimationSpec<T> = tween(ms, delay, depart)
+
+private val AnimatedContentTransitionScope<NavBackStackEntry>.cible: Motion get() = motionOf(targetState.destination.route)
+private val AnimatedContentTransitionScope<NavBackStackEntry>.source: Motion get() = motionOf(initialState.destination.route)
+
+/** Sens de déplacement entre deux onglets : 1 vers la droite, -1 vers la gauche. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sens(): Int {
+    val a = Routes.tabs.indexOf(initialState.destination.route)
+    val b = Routes.tabs.indexOf(targetState.destination.route)
+    return if (a < 0 || b < 0) 0 else b.compareTo(a)
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.ongletEntre(): EnterTransition {
+    val s = sens()
+    return fadeIn(douce(220, 80)) + slideInHorizontally(douce(300)) { s * it / 24 }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.ongletSort(): ExitTransition {
+    val s = sens()
+    return fadeOut(vive(90)) + slideOutHorizontally(vive(160)) { -s * it / 24 }
+}
+
+/** Page qui arrive (navigation vers l'avant). */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.entree(): EnterTransition = when (cible) {
+    Motion.TAB -> if (source == Motion.ROOT) {
+        fadeIn(douce(380)) + scaleIn(douce(380), initialScale = 1.05f)
+    } else {
+        ongletEntre()
+    }
+    Motion.PUSH -> slideInHorizontally(douce(340)) { it / 4 } + fadeIn(douce(220, 30))
+    Motion.MODAL -> slideInVertically(douce(360)) { it / 6 } + fadeIn(douce(240))
+    Motion.SEARCH -> slideInVertically(douce(280)) { -it / 28 } + fadeIn(douce(220))
+    Motion.KEYPAD -> slideInVertically(douce(340)) { it / 3 } + fadeIn(douce(260))
+    Motion.ROOT -> fadeIn(douce(300))
+}
+
+/** Page qui s'efface sous la nouvelle (navigation vers l'avant). */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sortie(): ExitTransition = when (cible) {
+    Motion.TAB -> if (source == Motion.ROOT) fadeOut(vive(200)) else ongletSort()
+    Motion.PUSH -> slideOutHorizontally(douce(340)) { -it / 10 } + fadeOut(douce(300), targetAlpha = 0.35f)
+    Motion.MODAL -> scaleOut(douce(360), targetScale = 0.95f) + fadeOut(douce(300), targetAlpha = 0.5f)
+    Motion.SEARCH -> fadeOut(vive(160))
+    Motion.KEYPAD -> fadeOut(douce(300), targetAlpha = 0.5f)
+    Motion.ROOT -> fadeOut(vive(200))
+}
+
+/** Page qui réapparaît quand on revient en arrière. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.retourEntree(): EnterTransition = when (source) {
+    Motion.TAB -> ongletEntre()
+    Motion.PUSH -> slideInHorizontally(douce(320)) { -it / 10 } + fadeIn(douce(280), initialAlpha = 0.35f)
+    Motion.MODAL -> scaleIn(douce(320), initialScale = 0.95f) + fadeIn(douce(280), initialAlpha = 0.5f)
+    Motion.SEARCH -> fadeIn(douce(220, 60))
+    Motion.KEYPAD -> fadeIn(douce(260), initialAlpha = 0.5f)
+    Motion.ROOT -> fadeIn(douce(300))
+}
+
+/** Page qu'on quitte en revenant en arrière : elle repart par où elle est venue. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.retourSortie(): ExitTransition = when (source) {
+    Motion.TAB -> ongletSort()
+    Motion.PUSH -> slideOutHorizontally(vive(260)) { it / 4 } + fadeOut(vive(200, 60))
+    Motion.MODAL -> slideOutVertically(vive(260)) { it / 6 } + fadeOut(vive(220, 40))
+    Motion.SEARCH -> slideOutVertically(vive(200)) { -it / 28 } + fadeOut(vive(160))
+    Motion.KEYPAD -> slideOutVertically(vive(260)) { it / 3 } + fadeOut(vive(220, 40))
+    Motion.ROOT -> fadeOut(vive(200))
+}
 
 private data class Tab(val route: String, val label: Int, val icon: ImageVector, val iconSelected: ImageVector)
 
@@ -249,10 +341,10 @@ fun FindayNavHost(
                 navController = controller,
                 startDestination = if (startOnboarding) Routes.ONBOARDING else Routes.MESSAGES,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                enterTransition = { if (entreTabs()) fadeIn(tween(200)) else entree() },
-                exitTransition = { if (entreTabs()) fadeOut(tween(120)) else sortie() },
-                popEnterTransition = { if (entreTabs()) fadeIn(tween(200)) else retourEntree() },
-                popExitTransition = { if (entreTabs()) fadeOut(tween(120)) else retourSortie() },
+                enterTransition = { entree() },
+                exitTransition = { sortie() },
+                popEnterTransition = { retourEntree() },
+                popExitTransition = { retourSortie() },
             ) {
                 composable(Routes.ONBOARDING) {
                     OnboardingScreen(onDone = {
@@ -295,8 +387,6 @@ fun FindayNavHost(
                 composable(
                     Routes.DIALER,
                     arguments = listOf(navArgument("number") { type = NavType.StringType; defaultValue = "" }),
-                    enterTransition = { slideInVertically(tween(DUREE, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(DUREE)) },
-                    popExitTransition = { slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(200)) },
                 ) { e ->
                     DialerScreen(number = e.arguments?.getString("number")?.takeIf { it.isNotEmpty() })
                 }

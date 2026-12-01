@@ -18,5 +18,15 @@
         <item name="android:windowBackground">@color/finday_appel</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Finday.Call</item>
+    </style>
+
+    <style name="Animation.Finday.Call" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/appel_entree</item>
+        <item name="android:activityOpenExitAnimation">@anim/immobile</item>
+        <item name="android:activityCloseEnterAnimation">@anim/immobile</item>
+        <item name="android:activityCloseExitAnimation">@anim/appel_sortie</item>
+        <item name="android:taskOpenEnterAnimation">@anim/appel_entree</item>
+        <item name="android:taskCloseExitAnimation">@anim/appel_sortie</item>
     </style>
 </resources>
