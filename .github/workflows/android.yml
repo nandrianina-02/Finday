@@ -14,6 +14,8 @@ concurrency:
 jobs:
   version-de-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -63,6 +65,20 @@ jobs:
           name: finday-test-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Lien direct et permanent vers l'APK, sans compte GitHub ni archive zip
+      # (un téléphone ne sait pas installer l'APK contenu dans l'artefact).
+      - name: Publication de la version de test
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/finday-test.apk"
+          gh release delete test --yes --cleanup-tag || true
+          gh release create test "$RUNNER_TEMP/finday-test.apk" --target "$GITHUB_SHA" \
+            --title "Finday, version de test" --prerelease \
+            --notes "Version de test construite depuis ${GITHUB_SHA::7}. Installer finday-test.apk sur le téléphone."
+          echo "Lien direct : https://github.com/${GITHUB_REPOSITORY}/releases/download/test/finday-test.apk" >> "$GITHUB_STEP_SUMMARY"
 
   # Version optimisée (R8), signée avec la clé de publication si les secrets
   # du dépôt la fournissent, sinon avec la clé de test. Sert aussi à mesurer
