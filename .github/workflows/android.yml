@@ -31,7 +31,7 @@ jobs:
       - name: Tests et version de test
         run: |
           set -o pipefail
-          gradle --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle --no-daemon testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # Les erreurs de compilation remontées en annotations : elles se lisent
       # par l'API publique de GitHub, sans ouvrir le journal complet.
@@ -59,6 +59,19 @@ jobs:
         run: |
           ls -l app/build/outputs/apk/debug/*.apk | awk '{printf "APK de test : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
+      # Version optimisée (R8) construite à chaque envoi : une règle de
+      # réduction manquante se voit tout de suite, pas le jour de la publication.
+      - name: Taille de la version optimisée
+        run: |
+          ls -l app/build/outputs/apk/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Version optimisée
+        uses: actions/upload-artifact@v4
+        with:
+          name: finday-apk-optimisee
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
       - name: Version de test
         uses: actions/upload-artifact@v4
         with:
@@ -75,7 +88,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/finday-test.apk"
           gh release delete test --yes --cleanup-tag || true
-          gh release create test "$RUNNER_TEMP/finday-test.apk" --target "$GITHUB_SHA" \
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/finday.apk"
+          gh release create test "$RUNNER_TEMP/finday-test.apk" "$RUNNER_TEMP/finday.apk" --target "$GITHUB_SHA" \
             --title "Finday, version de test" --prerelease \
             --notes "Version de test construite depuis ${GITHUB_SHA::7}. Installer finday-test.apk sur le téléphone."
           echo "Lien direct : https://github.com/${GITHUB_REPOSITORY}/releases/download/test/finday-test.apk" >> "$GITHUB_STEP_SUMMARY"
