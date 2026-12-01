@@ -1,7 +1,307 @@
 package com.finday.app.ui.messages
 
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-// Ébauche provisoire : remplacée par l'implémentation complète.
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finday.app.R
+import com.finday.app.app
+import com.finday.app.core.prefs.Settings
+import com.finday.app.core.system.Roles
+import com.finday.app.core.ui.Avatar
+import com.finday.app.core.ui.ListDivider
+import com.finday.app.core.ui.SectionHeader
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.data.contacts.Contact
+import com.finday.app.data.sms.SendResult
+import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.navigation.Routes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Destinataire proposé : un numéro précis d'un contact, ou une conversation récente. */
+private data class Suggestion(val name: String, val number: String, val label: String?, val photoUri: String?)
+
+/**
+ * Nouveau message (CDC 3, 7). Par défaut, choisir un destinataire ouvre sa
+ * conversation ; le mode « plusieurs destinataires » envoie le même texte à
+ * chacun, en SMS individuels : il n'existe pas de groupe en SMS.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ComposeScreen(to: String?, body: String?) { Text("Nouveau message") }
+fun ComposeScreen(to: String?, body: String?) {
+    val context = LocalContext.current
+    val c = context.app
+    val nav = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val initiaux = remember(to) { to.orEmpty().split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } }
+    var plusieurs by rememberSaveable { mutableStateOf(initiaux.size > 1) }
+    val destinataires = remember { mutableStateListOf<String>().apply { if (initiaux.size > 1) addAll(initiaux) } }
+    var recherche by rememberSaveable { mutableStateOf("") }
+    var champ by remember { mutableStateOf(TextFieldValue(body.orEmpty())) }
+    var clavierNumerique by rememberSaveable { mutableStateOf(false) }
+    val contacts by c.contacts.contacts.collectAsStateWithLifecycle()
+    val conversations by c.sms.conversations.collectAsStateWithLifecycle()
+    val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
+    val focus = remember { FocusRequester() }
+    var resultats by remember { mutableStateOf<List<Contact>>(emptyList()) }
+
+    fun ouvrir(numero: String, texte: String) {
+        nav.controller.navigate("conversation/0?address=${Uri.encode(numero)}&body=${Uri.encode(texte)}") {
+            popUpTo(Routes.COMPOSE) { inclusive = true }
+        }
+    }
+
+    fun choisir(numero: String) {
+        val n = numero.trim()
+        if (n.isEmpty()) return
+        if (plusieurs) {
+            if (destinataires.none { PhoneNumbers.same(it, n) }) destinataires += n
+            recherche = ""
+        } else {
+            ouvrir(n, champ.text)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (initiaux.size == 1) ouvrir(initiaux.first(), body.orEmpty()) else runCatching { focus.requestFocus() }
+    }
+    LaunchedEffect(recherche, contacts) {
+        delay(120)
+        resultats = if (recherche.isBlank()) {
+            contacts.orEmpty().filter { it.phones.isNotEmpty() }
+        } else {
+            c.contacts.search(recherche).filter { it.phones.isNotEmpty() }
+        }
+    }
+
+    val recents = remember(conversations, recherche) {
+        if (recherche.isNotBlank()) {
+            emptyList()
+        } else {
+            conversations.orEmpty()
+                .filter { !it.isGroup && !it.spam && PhoneNumbers.isDialable(it.address) }
+                .take(6)
+                .map { Suggestion(it.title, it.address, null, it.photoUri) }
+        }
+    }
+    val suggestions = remember(resultats) {
+        resultats.flatMap { ct ->
+            ct.phones.map { p -> Suggestion(ct.name, p.number, c.contacts.typeLabel(p.type, p.label), ct.photoUri) }
+        }
+    }
+    val saisieNumero = recherche.trim().takeIf { q -> PhoneNumbers.isDialable(q) && q.count { it.isDigit() } >= 3 }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.msg_new_message)) },
+                navigationIcon = {
+                    IconButton(onClick = { nav.back() }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { plusieurs = !plusieurs }) {
+                        Icon(
+                            Icons.Outlined.GroupAdd,
+                            stringResource(R.string.msg_several_recipients),
+                            tint = if (plusieurs) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (plusieurs && destinataires.isNotEmpty()) {
+                if (!Roles.isDefaultSms(context)) {
+                    ComposerNotice(stringResource(R.string.msg_not_default_compose))
+                } else {
+                    Composer(
+                        value = champ,
+                        onValueChange = { champ = it },
+                        onSend = {
+                            val texte = champ.text.trim()
+                            val dest = destinataires.toList()
+                            if (texte.isNotEmpty()) {
+                                scope.launch {
+                                    when (c.smsSender.send(dest, texte, settings.smsSubscriptionId)) {
+                                        SendResult.Queued -> {
+                                            champ = TextFieldValue("")
+                                            if (dest.size == 1) ouvrir(dest.first(), "") else nav.back()
+                                        }
+                                        SendResult.NoPermission -> snackbar.showSnackbar(context.getString(R.string.msg_send_no_permission))
+                                        else -> snackbar.showSnackbar(context.getString(R.string.msg_send_failed))
+                                    }
+                                }
+                            }
+                        },
+                        segments = remember(champ.text) { if (champ.text.length > 60) c.smsSender.segmentCount(champ.text) else 1 },
+                        simLabel = null,
+                        onSimClick = null,
+                        onQuickReplies = {},
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.msg_to),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(12.dp))
+                FlowRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    destinataires.forEach { d ->
+                        InputChip(
+                            selected = false,
+                            onClick = { destinataires.remove(d) },
+                            label = { Text(nomDe(d, contacts), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.msg_remove_recipient), Modifier.size(InputChipDefaults.IconSize)) },
+                        )
+                    }
+                    BasicTextField(
+                        value = recherche,
+                        onValueChange = { recherche = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (clavierNumerique) KeyboardType.Phone else KeyboardType.Text,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { saisieNumero?.let { choisir(it) } }),
+                        modifier = Modifier.padding(vertical = 12.dp).width(160.dp).focusRequester(focus),
+                        decorationBox = { inner ->
+                            if (recherche.isEmpty() && destinataires.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.msg_to_hint),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        },
+                    )
+                }
+                IconButton(onClick = { clavierNumerique = !clavierNumerique }) {
+                    Icon(Icons.Rounded.Dialpad, stringResource(R.string.msg_numeric_keyboard))
+                }
+            }
+            ListDivider()
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                if (saisieNumero != null) {
+                    item(key = "saisie") {
+                        SuggestionRow(
+                            Suggestion(context.getString(R.string.msg_send_to, PhoneNumbers.pretty(saisieNumero)), saisieNumero, null, null),
+                            showNumber = false,
+                        ) { choisir(saisieNumero) }
+                    }
+                }
+                if (recents.isNotEmpty()) {
+                    item(key = "titre-recents") { SectionHeader(stringResource(R.string.msg_recent)) }
+                    items(recents) { s -> SuggestionRow(s) { choisir(s.number) } }
+                }
+                if (suggestions.isNotEmpty()) {
+                    item(key = "titre-contacts") { SectionHeader(stringResource(R.string.nav_contacts)) }
+                    items(suggestions) { s -> SuggestionRow(s) { choisir(s.number) } }
+                }
+            }
+        }
+    }
+}
+
+private fun nomDe(numero: String, contacts: List<Contact>?): String =
+    contacts.orEmpty().firstOrNull { ct -> ct.phones.any { PhoneNumbers.same(it.number, numero) } }?.name
+        ?: PhoneNumbers.pretty(numero)
+
+@Composable
+private fun SuggestionRow(s: Suggestion, showNumber: Boolean = true, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(name = s.name, key = s.number, photoUri = s.photoUri, size = 40.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (showNumber) {
+                Text(
+                    listOfNotNull(s.label, PhoneNumbers.pretty(s.number)).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

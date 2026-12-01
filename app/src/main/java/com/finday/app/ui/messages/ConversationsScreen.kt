@@ -1,10 +1,696 @@
 package com.finday.app.ui.messages
 
+import android.content.res.Resources
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MarkChatRead
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-// Ébauche provisoire : remplacée par l'implémentation complète.
-@Composable
-fun ConversationsScreen() { Text("Messages") }
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finday.app.AppContainer
+import com.finday.app.R
+import com.finday.app.app
+import com.finday.app.core.prefs.Settings
+import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
+import com.finday.app.core.ui.ConfirmDialog
+import com.finday.app.core.ui.EmptyState
+import com.finday.app.core.ui.FullScreenLoader
+import com.finday.app.core.ui.InfoBanner
+import com.finday.app.core.ui.PermissionRequest
+import com.finday.app.core.ui.SearchPill
+import com.finday.app.core.ui.rememberPermissionState
+import com.finday.app.core.util.Category
+import com.finday.app.data.sms.Conversation
+import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.navigation.SettingsSections
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
+private enum class Filtre { AUCUN, NON_LUS, INCONNUS, SPAM }
+
+/** Onglet Messages : liste des conversations (CDC 6, 14.1). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArchivedScreen() { Text("Archives") }
+fun ConversationsScreen() {
+    val context = LocalContext.current
+    val c = context.app
+    val nav = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val perm = rememberPermissionState(Perms.SMS_READ) { ok -> if (ok) refreshSmsProvider(context) }
+    val all by c.sms.conversations.collectAsStateWithLifecycle()
+    val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
+    var categorie by rememberSaveable { mutableStateOf<String?>(null) }
+    var filtre by rememberSaveable { mutableStateOf(Filtre.AUCUN) }
+    var selection by remember { mutableStateOf(emptySet<Long>()) }
+    var parDefaut by remember { mutableStateOf(Roles.isDefaultSms(context)) }
+    var bandeauFerme by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var confirmerSuppression by remember { mutableStateOf<Set<Long>?>(null) }
+    var dialogueCategorie by remember { mutableStateOf<Conversation?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    var cascade by remember { mutableStateOf(true) }
+
+    LifecycleResumeEffect(Unit) {
+        parDefaut = Roles.isDefaultSms(context)
+        onPauseOrDispose { }
+    }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        parDefaut = Roles.isDefaultSms(context)
+        if (parDefaut) refreshSmsProvider(context)
+    }
+    LaunchedEffect(all != null) {
+        if (all != null) {
+            delay(600)
+            cascade = false
+        }
+    }
+    // Une conversation supprimée entre-temps sort de la sélection.
+    LaunchedEffect(all) {
+        val ids = all.orEmpty().map { it.threadId }.toSet()
+        if (!ids.containsAll(selection)) selection = selection.intersect(ids)
+    }
+    BackHandler(selection.isNotEmpty()) { selection = emptySet() }
+
+    val cat = Category.of(categorie)
+    val visibles = remember(all, cat, filtre) {
+        all.orEmpty().filter { v ->
+            !v.archived &&
+                (if (filtre == Filtre.SPAM) v.spam else !v.spam) &&
+                (cat == null || v.category == cat) &&
+                (filtre != Filtre.NON_LUS || v.unread > 0) &&
+                (filtre != Filtre.INCONNUS || v.isUnknown)
+        }
+    }
+    val archivees = remember(all) { all.orEmpty().count { it.archived && !it.spam } }
+    val choisies = all.orEmpty().filter { it.threadId in selection }
+    val actions = remember(c, scope, snackbar) { SelectionActions(c, scope, snackbar, context.resources) }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            AnimatedContent(
+                targetState = selection.isEmpty(),
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "barre",
+            ) { normale ->
+                if (normale) {
+                    Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                        Row(
+                            Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SearchPill(
+                                hint = stringResource(R.string.msg_search_hint),
+                                onClick = { nav.search() },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box {
+                                IconButton(onClick = { menu = true }) {
+                                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more))
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_mark_all_read)) },
+                                        leadingIcon = { Icon(Icons.Outlined.MarkChatRead, null) },
+                                        enabled = parDefaut,
+                                        onClick = {
+                                            menu = false
+                                            scope.launch { c.sms.markAllRead() }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_archives)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Archive, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.archived()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_blocked_numbers)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Block, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.blocked()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_settings)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Sms, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.settings(SettingsSections.MESSAGES)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        FiltersRow(
+                            category = cat,
+                            filtre = filtre,
+                            onCategory = {
+                                categorie = it?.key
+                                if (filtre == Filtre.SPAM) filtre = Filtre.AUCUN
+                            },
+                            onFiltre = { filtre = if (filtre == it) Filtre.AUCUN else it },
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                } else {
+                    SelectionBar(
+                        count = selection.size,
+                        allPinned = choisies.isNotEmpty() && choisies.all { it.pinned },
+                        allSpam = choisies.isNotEmpty() && choisies.all { it.spam },
+                        archived = false,
+                        canCategorize = choisies.size == 1 && !choisies.first().isGroup,
+                        canBlock = choisies.any { !it.isGroup && it.address.isNotBlank() },
+                        onClose = { selection = emptySet() },
+                        onPin = {
+                            actions.pin(choisies)
+                            selection = emptySet()
+                        },
+                        onArchive = {
+                            actions.archive(selection, true)
+                            selection = emptySet()
+                        },
+                        onMarkRead = {
+                            actions.markRead(selection)
+                            selection = emptySet()
+                        },
+                        onDelete = {
+                            if (!Roles.isDefaultSms(context)) {
+                                scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
+                            } else if (settings.confirmDelete) {
+                                confirmerSuppression = selection
+                            } else {
+                                actions.delete(selection)
+                                selection = emptySet()
+                            }
+                        },
+                        onBlock = {
+                            actions.block(choisies)
+                            selection = emptySet()
+                        },
+                        onSpam = {
+                            actions.spam(selection, !choisies.all { it.spam })
+                            selection = emptySet()
+                        },
+                        onCategory = { dialogueCategorie = choisies.firstOrNull() },
+                        onSelectAll = { selection = visibles.map { it.threadId }.toSet() },
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            val etendu by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+            AnimatedVisibility(
+                visible = selection.isEmpty() && perm.granted,
+                enter = scaleIn(tween(200), initialScale = 0.85f) + fadeIn(tween(200)),
+                exit = scaleOut(tween(150), targetScale = 0.85f) + fadeOut(tween(150)),
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = { nav.compose() },
+                    expanded = etendu,
+                    icon = { Icon(Icons.Rounded.Edit, null) },
+                    text = { Text(stringResource(R.string.msg_compose)) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        },
+    ) { padding ->
+        when {
+            !perm.granted -> PermissionRequest(
+                icon = Icons.Outlined.Sms,
+                title = stringResource(R.string.perm_sms_title),
+                text = stringResource(R.string.perm_sms_text),
+                state = perm,
+                modifier = Modifier.padding(padding),
+            )
+            all == null -> FullScreenLoader(Modifier.padding(padding))
+            else -> LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 96.dp),
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                item(key = "bandeau") {
+                    InfoBanner(
+                        visible = !parDefaut && !bandeauFerme,
+                        icon = Icons.Outlined.Sms,
+                        title = stringResource(R.string.role_sms_title),
+                        text = stringResource(R.string.role_sms_text),
+                        actionLabel = stringResource(R.string.role_sms_action),
+                        onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
+                        onDismiss = { bandeauFerme = true },
+                    )
+                }
+                if (archivees > 0 && filtre == Filtre.AUCUN && cat == null) {
+                    item(key = "archives") { ArchivesRow(archivees) { nav.archived() } }
+                }
+                if (visibles.isEmpty()) {
+                    item(key = "vide") {
+                        val filtreActif = cat != null || filtre != Filtre.AUCUN
+                        EmptyState(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            title = stringResource(if (filtreActif) R.string.msg_empty_filter_title else R.string.msg_empty_title),
+                            text = stringResource(if (filtreActif) R.string.msg_empty_filter_text else R.string.msg_empty_text),
+                        )
+                    }
+                }
+                conversationItems(
+                    list = visibles,
+                    selected = selection,
+                    play = cascade,
+                    swipeIcon = Icons.Outlined.Archive,
+                    swipeLabel = context.getString(R.string.msg_archive),
+                    onSwipe = { v -> actions.archive(setOf(v.threadId), true) },
+                    onClick = { v ->
+                        if (selection.isNotEmpty()) {
+                            selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
+                        } else {
+                            nav.conversation(v.threadId)
+                        }
+                    },
+                    onLongClick = { v ->
+                        selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
+                    },
+                )
+            }
+        }
+    }
+
+    confirmerSuppression?.let { ids ->
+        ConfirmDialog(
+            title = stringResource(R.string.common_confirm_delete_title),
+            text = stringResource(R.string.common_confirm_delete_text),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = {
+                actions.delete(ids)
+                selection = emptySet()
+            },
+            onDismiss = { confirmerSuppression = null },
+        )
+    }
+    dialogueCategorie?.let { v ->
+        CategoryDialog(
+            current = v.category,
+            onPick = { choix ->
+                scope.launch { c.sms.setCategory(v.address, choix) }
+                selection = emptySet()
+            },
+            onDismiss = { dialogueCategorie = null },
+        )
+    }
+}
+
+/** Archives : conversations mises de côté, que l'on peut ressortir (CDC 6). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ArchivedScreen() {
+    val context = LocalContext.current
+    val c = context.app
+    val nav = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val all by c.sms.conversations.collectAsStateWithLifecycle()
+    val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
+    var selection by remember { mutableStateOf(emptySet<Long>()) }
+    var confirmerSuppression by remember { mutableStateOf<Set<Long>?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val actions = remember(c, scope, snackbar) { SelectionActions(c, scope, snackbar, context.resources) }
+    val archivees = remember(all) { all.orEmpty().filter { it.archived && !it.spam } }
+    val choisies = archivees.filter { it.threadId in selection }
+    BackHandler(selection.isNotEmpty()) { selection = emptySet() }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            AnimatedContent(
+                targetState = selection.isEmpty(),
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "barre",
+            ) { normale ->
+                if (normale) {
+                    TopAppBar(
+                        title = { Text(stringResource(R.string.msg_archives)) },
+                        navigationIcon = {
+                            IconButton(onClick = { nav.back() }) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                            }
+                        },
+                    )
+                } else {
+                    SelectionBar(
+                        count = selection.size,
+                        allPinned = choisies.isNotEmpty() && choisies.all { it.pinned },
+                        allSpam = false,
+                        archived = true,
+                        canCategorize = false,
+                        canBlock = false,
+                        onClose = { selection = emptySet() },
+                        onPin = {
+                            actions.pin(choisies)
+                            selection = emptySet()
+                        },
+                        onArchive = {
+                            actions.archive(selection, false)
+                            selection = emptySet()
+                        },
+                        onMarkRead = {
+                            actions.markRead(selection)
+                            selection = emptySet()
+                        },
+                        onDelete = {
+                            if (!Roles.isDefaultSms(context)) {
+                                scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
+                            } else if (settings.confirmDelete) {
+                                confirmerSuppression = selection
+                            } else {
+                                actions.delete(selection)
+                                selection = emptySet()
+                            }
+                        },
+                        onBlock = {},
+                        onSpam = {},
+                        onCategory = {},
+                        onSelectAll = { selection = archivees.map { it.threadId }.toSet() },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        when {
+            all == null -> FullScreenLoader(Modifier.padding(padding))
+            archivees.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding)) {
+                EmptyState(
+                    icon = Icons.Outlined.Archive,
+                    title = stringResource(R.string.msg_archives_empty_title),
+                    text = stringResource(R.string.msg_archives_empty_text),
+                )
+            }
+            else -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                conversationItems(
+                    list = archivees,
+                    selected = selection,
+                    play = false,
+                    swipeIcon = Icons.Outlined.Unarchive,
+                    swipeLabel = context.getString(R.string.msg_unarchive),
+                    onSwipe = { v -> actions.archive(setOf(v.threadId), false) },
+                    onClick = { v ->
+                        if (selection.isNotEmpty()) {
+                            selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
+                        } else {
+                            nav.conversation(v.threadId)
+                        }
+                    },
+                    onLongClick = { v ->
+                        selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
+                    },
+                )
+            }
+        }
+    }
+
+    confirmerSuppression?.let { ids ->
+        ConfirmDialog(
+            title = stringResource(R.string.common_confirm_delete_title),
+            text = stringResource(R.string.common_confirm_delete_text),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = {
+                actions.delete(ids)
+                selection = emptySet()
+            },
+            onDismiss = { confirmerSuppression = null },
+        )
+    }
+}
+
+/** Puces de catégories et de filtres (CDC 6, 12). */
+@Composable
+private fun FiltersRow(
+    category: Category?,
+    filtre: Filtre,
+    onCategory: (Category?) -> Unit,
+    onFiltre: (Filtre) -> Unit,
+) {
+    val filtres = listOf(
+        Filtre.NON_LUS to R.string.msg_filter_unread,
+        Filtre.INCONNUS to R.string.msg_filter_unknown,
+        Filtre.SPAM to R.string.msg_filter_spam,
+    )
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        item {
+            FilterChip(
+                selected = category == null && filtre != Filtre.SPAM,
+                onClick = { onCategory(null) },
+                label = { Text(stringResource(R.string.msg_filter_all)) },
+            )
+        }
+        items(Category.entries) { cat ->
+            FilterChip(
+                selected = category == cat,
+                onClick = { onCategory(if (category == cat) null else cat) },
+                label = { Text(categoryLabel(cat)) },
+            )
+        }
+        item { VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp)) }
+        items(filtres) { paire ->
+            val f = paire.first
+            FilterChip(
+                selected = filtre == f,
+                onClick = { onFiltre(f) },
+                label = { Text(stringResource(paire.second)) },
+                leadingIcon = if (filtre == f) {
+                    { Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+/** Barre d'actions de la sélection multiple. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionBar(
+    count: Int,
+    allPinned: Boolean,
+    allSpam: Boolean,
+    archived: Boolean,
+    canCategorize: Boolean,
+    canBlock: Boolean,
+    onClose: () -> Unit,
+    onPin: () -> Unit,
+    onArchive: () -> Unit,
+    onMarkRead: () -> Unit,
+    onDelete: () -> Unit,
+    onBlock: () -> Unit,
+    onSpam: () -> Unit,
+    onCategory: () -> Unit,
+    onSelectAll: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        navigationIcon = {
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
+        },
+        title = { Text(stringResource(R.string.common_selected, count)) },
+        actions = {
+            IconButton(onClick = onPin) {
+                Icon(Icons.Outlined.PushPin, stringResource(if (allPinned) R.string.msg_unpin else R.string.msg_pin))
+            }
+            IconButton(onClick = onArchive) {
+                Icon(
+                    if (archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                    stringResource(if (archived) R.string.msg_unarchive else R.string.msg_archive),
+                )
+            }
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete)) }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.msg_mark_read)) },
+                        onClick = {
+                            menu = false
+                            onMarkRead()
+                        },
+                    )
+                    if (canBlock) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.common_block)) },
+                            onClick = {
+                                menu = false
+                                onBlock()
+                            },
+                        )
+                    }
+                    if (!archived) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (allSpam) R.string.msg_not_spam else R.string.msg_report_spam)) },
+                            onClick = {
+                                menu = false
+                                onSpam()
+                            },
+                        )
+                    }
+                    if (canCategorize) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.msg_change_category)) },
+                            onClick = {
+                                menu = false
+                                onCategory()
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_select_all)) },
+                        onClick = {
+                            menu = false
+                            onSelectAll()
+                        },
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** Actions de sélection, communes à la liste et aux archives. */
+private class SelectionActions(
+    private val c: AppContainer,
+    private val scope: CoroutineScope,
+    private val snackbar: SnackbarHostState,
+    private val res: Resources,
+) {
+    fun pin(list: List<Conversation>) {
+        val epingler = !list.all { it.pinned }
+        scope.launch { c.sms.setPinned(list.map { it.threadId }, epingler) }
+    }
+
+    /** Archivage annulable depuis la barre d'information. */
+    fun archive(ids: Set<Long>, archive: Boolean) {
+        scope.launch {
+            c.sms.setArchived(ids, archive)
+            val texte = res.getQuantityString(
+                if (archive) R.plurals.msg_archived_count else R.plurals.msg_unarchived_count,
+                ids.size,
+                ids.size,
+            )
+            val r = snackbar.showSnackbar(texte, actionLabel = res.getString(R.string.msg_undo))
+            if (r == SnackbarResult.ActionPerformed) c.sms.setArchived(ids, !archive)
+        }
+    }
+
+    fun markRead(ids: Set<Long>) {
+        scope.launch {
+            ids.forEach {
+                c.sms.markRead(it)
+                c.messageNotifier.cancel(it)
+            }
+        }
+    }
+
+    fun delete(ids: Set<Long>) {
+        scope.launch {
+            c.sms.deleteThreads(ids)
+            ids.forEach { c.messageNotifier.cancel(it) }
+            snackbar.showSnackbar(res.getQuantityString(R.plurals.msg_deleted_count, ids.size, ids.size))
+        }
+    }
+
+    fun block(list: List<Conversation>) {
+        scope.launch {
+            val numeros = list.filter { !it.isGroup && it.address.isNotBlank() }
+            numeros.forEach { c.blocks.block(it.address) }
+            c.sms.setSpam(numeros.map { it.threadId }, true)
+            snackbar.showSnackbar(res.getString(R.string.msg_blocked_done))
+        }
+    }
+
+    fun spam(ids: Set<Long>, spam: Boolean) {
+        scope.launch {
+            c.sms.setSpam(ids, spam)
+            snackbar.showSnackbar(res.getString(if (spam) R.string.msg_spam_done else R.string.msg_not_spam_done))
+        }
+    }
+}

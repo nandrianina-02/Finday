@@ -1,7 +1,581 @@
 package com.finday.app.ui.messages
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-// Ébauche provisoire : remplacée par l'implémentation complète.
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.finday.app.R
+import com.finday.app.app
+import com.finday.app.core.prefs.Settings
+import com.finday.app.core.system.Roles
+import com.finday.app.core.ui.Actions
+import com.finday.app.core.ui.Avatar
+import com.finday.app.core.ui.AvatarKind
+import com.finday.app.core.ui.ConfirmDialog
+import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.InfoBanner
+import com.finday.app.core.ui.SimPickerDialog
+import com.finday.app.core.ui.rememberCallLauncher
+import com.finday.app.core.util.Categorizer
+import com.finday.app.core.util.Dates
+import com.finday.app.core.util.LinkSpan
+import com.finday.app.core.util.LinkType
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.data.sms.Box as BoiteMessage
+import com.finday.app.data.sms.Message
+import com.finday.app.sms.MessageNotifier
+import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.navigation.SettingsSections
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/** Écran de discussion (CDC 7). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversationScreen(threadId: Long, address: String?, body: String?) { Text("Discussion") }
+fun ConversationScreen(threadId: Long, address: String?, body: String?) {
+    val context = LocalContext.current
+    val c = context.app
+    val nav = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val appeler = rememberCallLauncher()
+    val vm: ConversationViewModel = viewModel(key = "conversation-$threadId-${address.orEmpty()}") {
+        ConversationViewModel(c, threadId, address, body)
+    }
+    val messages by vm.messages.collectAsStateWithLifecycle()
+    val conv by vm.conversation.collectAsStateWithLifecycle()
+    val adresses by vm.addresses.collectAsStateWithLifecycle()
+    val tid by vm.threadId.collectAsStateWithLifecycle()
+    val texte by vm.text.collectAsStateWithLifecycle()
+    val bloque by vm.blocked.collectAsStateWithLifecycle()
+    val index by c.contacts.index.collectAsStateWithLifecycle()
+    val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
+    val sims by c.sims.sims.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+
+    var champ by remember { mutableStateOf(TextFieldValue(texte, TextRange(texte.length))) }
+    // Le texte peut changer hors du champ : brouillon chargé, envoi, réponse rapide.
+    LaunchedEffect(texte) {
+        if (texte != champ.text) champ = TextFieldValue(texte, TextRange(texte.length))
+    }
+
+    var parDefaut by remember { mutableStateOf(Roles.isDefaultSms(context)) }
+    LifecycleResumeEffect(Unit) {
+        parDefaut = Roles.isDefaultSms(context)
+        onPauseOrDispose { }
+    }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        parDefaut = Roles.isDefaultSms(context)
+    }
+
+    var menu by remember { mutableStateOf(false) }
+    var reponses by remember { mutableStateOf(false) }
+    var choixSim by remember { mutableStateOf(false) }
+    var simManuelle by rememberSaveable { mutableStateOf<Int?>(null) }
+    var details by remember { mutableStateOf<Message?>(null) }
+    var aSupprimer by remember { mutableStateOf<Message?>(null) }
+    var supprimerConversation by remember { mutableStateOf(false) }
+    var categorie by remember { mutableStateOf(false) }
+    var lienNumero by remember { mutableStateOf<String?>(null) }
+    var bandeauInconnuFerme by rememberSaveable { mutableStateOf(false) }
+
+    val premiere = adresses.firstOrNull().orEmpty()
+    val contact = if (adresses.size == 1) index.find(premiere) else null
+    val titre = conv?.title ?: contact?.name ?: adresses.joinToString(", ") { PhoneNumbers.pretty(it) }
+    val categorieActuelle = conv?.category
+        ?: Categorizer.categorize(premiere, messages?.firstOrNull { !it.isOutgoing }?.body, contact != null)
+    val enCartes = adresses.size == 1 && Categorizer.showsAsCards(categorieActuelle)
+    val peutRepondre = adresses.any { PhoneNumbers.isDialable(it) }
+    val inconnu = adresses.size == 1 && contact == null && PhoneNumbers.isDialable(premiere)
+    val kind = when {
+        adresses.size > 1 -> AvatarKind.GROUP
+        PhoneNumbers.isShortCode(premiere) -> AvatarKind.SERVICE
+        else -> AvatarKind.PERSON
+    }
+
+    // SIM d'envoi (CDC 9) : choix manuel, sinon SIM préférée, sinon celle des derniers messages reçus.
+    val derniereSimRecue = messages?.firstOrNull { !it.isOutgoing && it.subscriptionId >= 0 }?.subscriptionId
+    val simEnvoi: Int = simManuelle
+        ?: settings.smsSubscriptionId.takeIf { s -> sims.any { it.subscriptionId == s } }
+        ?: derniereSimRecue?.takeIf { s -> sims.any { it.subscriptionId == s } }
+        ?: -1
+    val libelleSim = if (sims.size > 1) {
+        val sim = c.sims.bySubscription(simEnvoi) ?: c.sims.bySubscription(c.sims.defaultSmsSubscriptionId())
+        sim?.let { context.getString(R.string.sim_slot, it.slotIndex + 1) } ?: context.getString(R.string.sim_choose)
+    } else {
+        null
+    }
+
+    // Conversation visible : lue, et pas de notification pour elle tant qu'elle reste affichée.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val etat by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
+    val visible = etat.isAtLeast(Lifecycle.State.RESUMED)
+    val dernierMessage = messages?.firstOrNull()?.key
+    LaunchedEffect(visible, tid, dernierMessage) {
+        if (visible && tid > 0) {
+            MessageNotifier.activeThreadId = tid
+            vm.markRead()
+        }
+    }
+    DisposableEffect(visible, tid) {
+        onDispose { if (MessageNotifier.activeThreadId == tid) MessageNotifier.activeThreadId = 0L }
+    }
+
+    // Nouveau message : on descend s'il on était déjà en bas de la discussion.
+    LaunchedEffect(dernierMessage) {
+        if (dernierMessage != null && listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
+    }
+    // Arrivée en haut : page suivante de messages plus anciens.
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 5
+        }.distinctUntilChanged().collect { enHaut -> if (enHaut) vm.loadMore() }
+    }
+    LaunchedEffect(Unit) {
+        vm.events.collect { e ->
+            val res = when (e) {
+                ConversationEvent.SEND_FAILED -> R.string.msg_send_failed
+                ConversationEvent.NO_PERMISSION -> R.string.msg_send_no_permission
+                ConversationEvent.RETRY_FAILED -> R.string.msg_send_failed
+                ConversationEvent.DELETE_FAILED -> R.string.msg_delete_needs_role
+            }
+            snackbar.showSnackbar(context.getString(res))
+        }
+    }
+
+    val aujourdhui = stringResource(R.string.common_today)
+    val hier = stringResource(R.string.common_yesterday)
+    val elements: List<ChatItem> = remember(messages, aujourdhui, hier) { buildItems(messages.orEmpty(), aujourdhui, hier) }
+
+    val surLien: (LinkSpan) -> Unit = { s ->
+        when (s.type) {
+            LinkType.URL -> Actions.openUrl(context, s.value)
+            LinkType.EMAIL -> Actions.email(context, s.value)
+            LinkType.USSD -> nav.dialer(s.value)
+            LinkType.PHONE -> lienNumero = s.value
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = { nav.back() }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                    }
+                },
+                title = {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = adresses.size == 1) {
+                                when {
+                                    contact != null -> nav.contact(contact.id)
+                                    PhoneNumbers.isDialable(premiere) -> nav.editContact(number = premiere)
+                                }
+                            }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(name = titre, key = premiere, photoUri = contact?.photoUri, size = 38.dp, kind = kind)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(titre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (contact != null && adresses.size == 1) {
+                                Text(
+                                    PhoneNumbers.pretty(premiere),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                },
+                actions = {
+                    if (adresses.size == 1 && PhoneNumbers.isDialable(premiere)) {
+                        IconButton(onClick = { appeler(premiere) }) {
+                            Icon(Icons.Outlined.Call, stringResource(R.string.common_call))
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (inconnu) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.common_add_contact)) },
+                                    leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) },
+                                    onClick = {
+                                        menu = false
+                                        nav.editContact(number = premiere)
+                                    },
+                                )
+                            }
+                            if (adresses.size == 1) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (bloque) R.string.common_unblock else R.string.common_block)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Block, null) },
+                                    onClick = {
+                                        menu = false
+                                        vm.toggleBlock()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.msg_change_category)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Category, null) },
+                                    onClick = {
+                                        menu = false
+                                        categorie = true
+                                    },
+                                )
+                            }
+                            if (tid > 0) {
+                                val archivee = conv?.archived == true
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (archivee) R.string.msg_unarchive else R.string.msg_archive)) },
+                                    leadingIcon = { Icon(if (archivee) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
+                                    onClick = {
+                                        menu = false
+                                        vm.setArchived(!archivee)
+                                        if (!archivee) nav.back()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.msg_delete_conversation)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                                    onClick = {
+                                        menu = false
+                                        if (!parDefaut) {
+                                            scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
+                                        } else if (settings.confirmDelete) {
+                                            supprimerConversation = true
+                                        } else {
+                                            vm.deleteConversation { nav.back() }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            when {
+                !peutRepondre && adresses.isNotEmpty() -> ComposerNotice(stringResource(R.string.msg_cannot_reply))
+                !parDefaut -> ComposerNotice(
+                    text = stringResource(R.string.msg_not_default_compose),
+                    action = stringResource(R.string.role_sms_action),
+                    onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
+                )
+                else -> Composer(
+                    value = champ,
+                    onValueChange = {
+                        champ = it
+                        vm.text.value = it.text
+                    },
+                    onSend = { vm.send(simEnvoi) },
+                    segments = remember(champ.text) {
+                        if (champ.text.length > 60) c.smsSender.segmentCount(champ.text) else 1
+                    },
+                    simLabel = libelleSim,
+                    onSimClick = if (sims.size > 1) ({ choixSim = true }) else null,
+                    onQuickReplies = { reponses = true },
+                )
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            InfoBanner(
+                visible = inconnu && !bandeauInconnuFerme && (messages?.isNotEmpty() == true),
+                icon = Icons.Outlined.PersonAdd,
+                title = stringResource(R.string.msg_unknown_title),
+                text = stringResource(R.string.msg_unknown_text),
+                actionLabel = stringResource(R.string.common_add_contact),
+                onAction = { nav.editContact(number = premiere) },
+                onDismiss = { bandeauInconnuFerme = true },
+            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    messages == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
+                    elements.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(R.string.msg_conversation_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    else -> LazyColumn(
+                        state = listState,
+                        reverseLayout = true,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(elements, key = { it.key }, contentType = { if (it is DayItem) 0 else 1 }) { el ->
+                            when (el) {
+                                is DayItem -> DayHeader(el.label, Modifier.animateItem())
+                                is MsgItem -> MessageItem(
+                                    item = el,
+                                    asCard = enCartes,
+                                    simLabel = if (sims.size > 1 && el.message.subscriptionId >= 0) {
+                                        c.sims.bySubscription(el.message.subscriptionId)?.let { "SIM ${it.slotIndex + 1}" }
+                                    } else {
+                                        null
+                                    },
+                                    onLink = surLien,
+                                    onRetry = { vm.retry(el.message) },
+                                    onCopy = { Actions.copy(context, el.message.body) },
+                                    onCopyCode = { code -> Actions.copy(context, code, sensitive = true) },
+                                    onShare = { Actions.shareText(context, el.message.body) },
+                                    onDelete = if (parDefaut) {
+                                        {
+                                            if (settings.confirmDelete) aSupprimer = el.message else vm.deleteMessage(el.message)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onDetails = { details = el.message },
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (reponses) {
+        QuickRepliesSheet(
+            onPick = { t ->
+                reponses = false
+                val actuel = vm.text.value
+                vm.text.value = if (actuel.isBlank()) t else "$actuel $t"
+            },
+            onManage = {
+                reponses = false
+                nav.settings(SettingsSections.QUICK_REPLIES)
+            },
+            onDismiss = { reponses = false },
+        )
+    }
+    if (choixSim) {
+        SimPickerDialog(
+            sims = sims,
+            onPick = { sim, retenir ->
+                choixSim = false
+                simManuelle = sim.subscriptionId
+                if (retenir) scope.launch { c.prefs.setSmsSubscriptionId(sim.subscriptionId) }
+            },
+            onDismiss = { choixSim = false },
+        )
+    }
+    details?.let { m ->
+        MessageDetailsDialog(
+            m = m,
+            simLabel = c.sims.shortLabel(c.sims.bySubscription(m.subscriptionId)),
+            onDismiss = { details = null },
+        )
+    }
+    aSupprimer?.let { m ->
+        ConfirmDialog(
+            title = stringResource(R.string.msg_delete_message_title),
+            text = stringResource(R.string.common_confirm_delete_text),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = { vm.deleteMessage(m) },
+            onDismiss = { aSupprimer = null },
+        )
+    }
+    if (supprimerConversation) {
+        ConfirmDialog(
+            title = stringResource(R.string.common_confirm_delete_title),
+            text = stringResource(R.string.common_confirm_delete_text),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = { vm.deleteConversation { nav.back() } },
+            onDismiss = { supprimerConversation = false },
+        )
+    }
+    if (categorie) {
+        CategoryDialog(current = categorieActuelle, onPick = { vm.setCategory(it) }, onDismiss = { categorie = false })
+    }
+    lienNumero?.let { n ->
+        PhoneLinkDialog(
+            number = n,
+            onCall = {
+                lienNumero = null
+                appeler(n)
+            },
+            onMessage = {
+                lienNumero = null
+                nav.conversationWith(n)
+            },
+            onCopy = {
+                lienNumero = null
+                Actions.copy(context, n)
+            },
+            onDismiss = { lienNumero = null },
+        )
+    }
+}
+
+/**
+ * Construit la liste affichée (du plus récent au plus ancien, la liste étant
+ * inversée) : regroupe les messages proches du même côté et insère un
+ * séparateur au-dessus du premier message de chaque journée.
+ */
+private fun buildItems(list: List<Message>, today: String, yesterday: String): List<ChatItem> {
+    fun proches(a: Message, b: Message) =
+        a.isOutgoing == b.isOutgoing &&
+            abs(a.date - b.date) < 3 * 60_000L &&
+            Dates.sameDay(a.date, b.date) &&
+            a.box != BoiteMessage.FAILED && b.box != BoiteMessage.FAILED
+    val out = ArrayList<ChatItem>(list.size + 16)
+    list.forEachIndexed { i, m ->
+        val plusRecent = list.getOrNull(i - 1)
+        val plusAncien = list.getOrNull(i + 1)
+        out += MsgItem(
+            message = m,
+            olderSame = plusAncien != null && proches(plusAncien, m),
+            newerSame = plusRecent != null && proches(m, plusRecent),
+        )
+        if (plusAncien == null || !Dates.sameDay(plusAncien.date, m.date)) {
+            out += DayItem(Dates.day(m.date, today = today, yesterday = yesterday), "j" + Dates.dayOf(m.date))
+        }
+    }
+    return out
+}
+
+/** Détails d'un message : date complète, sens, SIM, état réel (CDC 9). */
+@Composable
+private fun MessageDetailsDialog(m: Message, simLabel: String?, onDismiss: () -> Unit) {
+    val lignes = buildList {
+        add(stringResource(if (m.isOutgoing) R.string.msg_detail_to else R.string.msg_detail_from, PhoneNumbers.pretty(m.address)))
+        add(stringResource(if (m.isOutgoing) R.string.msg_detail_sent_at else R.string.msg_detail_received_at, Dates.full(m.date)))
+        if (simLabel != null) add(simLabel)
+        add(
+            stringResource(
+                when {
+                    m.isMms -> R.string.msg_detail_type_mms
+                    else -> R.string.msg_detail_type_sms
+                },
+            ),
+        )
+        when (m.box) {
+            BoiteMessage.SENDING -> add(stringResource(R.string.msg_status_sending))
+            BoiteMessage.FAILED -> add(stringResource(R.string.msg_status_failed))
+            else -> Unit
+        }
+        if (m.delivery == com.finday.app.data.sms.Delivery.DELIVERED) add(stringResource(R.string.msg_status_delivered))
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.msg_details)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                lignes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
+    )
+}
+
+/** Numéro trouvé dans un message : appeler, écrire ou copier. */
+@Composable
+private fun PhoneLinkDialog(
+    number: String,
+    onCall: () -> Unit,
+    onMessage: () -> Unit,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(PhoneNumbers.pretty(number)) },
+        text = {
+            Column {
+                listOf(
+                    Triple(Icons.Outlined.Call, R.string.common_call, onCall),
+                    Triple(Icons.Outlined.Sms, R.string.common_message, onMessage),
+                    Triple(Icons.Outlined.ContentCopy, R.string.common_copy, onCopy),
+                ).forEach { (icone, libelle, action) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(icone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(16.dp))
+                        Text(stringResource(libelle), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}

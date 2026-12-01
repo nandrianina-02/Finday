@@ -1,0 +1,369 @@
+package com.finday.app.ui.messages
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.ContactPage
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.finday.app.R
+import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.util.Dates
+import com.finday.app.core.util.LinkSpan
+import com.finday.app.core.util.Links
+import com.finday.app.core.util.Otp
+import com.finday.app.data.sms.Box as BoiteMessage
+import com.finday.app.data.sms.Delivery
+import com.finday.app.data.sms.Message
+import com.finday.app.data.sms.MmsPart
+
+/** Élément de la liste d'une discussion : séparateur de journée ou message. */
+internal sealed interface ChatItem {
+    val key: String
+}
+
+internal data class DayItem(val label: String, override val key: String) : ChatItem
+
+internal data class MsgItem(
+    val message: Message,
+    /** Le message précédent (plus ancien) vient du même côté, peu avant : bulles resserrées. */
+    val olderSame: Boolean,
+    val newerSame: Boolean,
+) : ChatItem {
+    override val key: String get() = message.key
+}
+
+/** Séparateur de journée (CDC 7). */
+@Composable
+internal fun DayHeader(label: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Texte d'un message avec ses liens, numéros, adresses et codes USSD
+ * cliquables (CDC 7).
+ */
+@Composable
+internal fun LinkText(
+    text: String,
+    color: Color,
+    linkColor: Color,
+    style: TextStyle,
+    onLink: (LinkSpan) -> Unit,
+) {
+    val courant by rememberUpdatedState(onLink)
+    val annote = remember(text, linkColor) {
+        val spans = Links.find(text)
+        buildAnnotatedString {
+            append(text)
+            spans.forEach { s ->
+                addLink(
+                    LinkAnnotation.Clickable(
+                        tag = s.type.name,
+                        styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)),
+                        linkInteractionListener = LinkInteractionListener { courant(s) },
+                    ),
+                    s.start,
+                    s.end,
+                )
+            }
+        }
+    }
+    Text(annote, style = style, color = color)
+}
+
+/**
+ * Un message de la discussion : bulle pour une conversation entre personnes,
+ * carte pleine largeur pour un message de service (CDC 6). La forme des
+ * bulles est propre à Finday : coins de 18 dp, le coin côté expéditeur réduit
+ * en bas de groupe, sans pointe (CDC 14.3).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MessageItem(
+    item: MsgItem,
+    asCard: Boolean,
+    simLabel: String?,
+    onLink: (LinkSpan) -> Unit,
+    onRetry: () -> Unit,
+    onCopy: () -> Unit,
+    onCopyCode: (String) -> Unit,
+    onShare: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onDetails: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val m = item.message
+    val sortant = m.isOutgoing
+    val couleurs = FindayTheme.colors
+    val scheme = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    val code = remember(m.body, sortant) { if (sortant) null else Otp.extract(m.body) }
+    val largeurMax = (LocalConfiguration.current.screenWidthDp * 0.8f).dp
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = if (item.olderSame) 2.dp else 8.dp),
+        horizontalAlignment = if (sortant) Alignment.End else Alignment.Start,
+    ) {
+        Box {
+            if (asCard && !sortant) {
+                val forme = RoundedCornerShape(14.dp)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(forme)
+                        .background(couleurs.serviceCard)
+                        .border(0.8.dp, couleurs.serviceCardBorder, forme)
+                        .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    m.subject?.let {
+                        Text(it, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                        Spacer(Modifier.size(4.dp))
+                    }
+                    MmsParts(m.parts)
+                    if (m.body.isNotBlank()) {
+                        LinkText(m.body, scheme.onSurface, scheme.primary, MaterialTheme.typography.bodyLarge, onLink)
+                    }
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        listOfNotNull(simLabel, Dates.time(m.date)).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = couleurs.bubbleMeta,
+                    )
+                }
+            } else {
+                val grand = 18.dp
+                val serre = 6.dp
+                val pointe = 4.dp
+                val forme = if (sortant) {
+                    RoundedCornerShape(
+                        topStart = grand,
+                        topEnd = if (item.olderSame) serre else grand,
+                        bottomEnd = if (item.newerSame) serre else pointe,
+                        bottomStart = grand,
+                    )
+                } else {
+                    RoundedCornerShape(
+                        topStart = if (item.olderSame) serre else grand,
+                        topEnd = grand,
+                        bottomEnd = grand,
+                        bottomStart = if (item.newerSame) serre else pointe,
+                    )
+                }
+                val fond = if (sortant) couleurs.bubbleSent else couleurs.bubbleReceived
+                val texte = if (sortant) couleurs.onBubbleSent else couleurs.onBubbleReceived
+                Column(
+                    Modifier
+                        .widthIn(max = largeurMax)
+                        .clip(forme)
+                        .background(fond)
+                        .then(if (!sortant && !couleurs.isDark) Modifier.border(0.6.dp, couleurs.serviceCardBorder, forme) else Modifier)
+                        .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    m.subject?.let {
+                        Text(it, style = MaterialTheme.typography.titleSmall, color = texte)
+                    }
+                    MmsParts(m.parts)
+                    if (m.body.isNotBlank()) {
+                        LinkText(m.body, texte, scheme.primary, MaterialTheme.typography.bodyLarge, onLink)
+                    }
+                    Row(
+                        Modifier.align(Alignment.End).padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (simLabel != null) {
+                            Text(simLabel, style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                        }
+                        Text(Dates.time(m.date), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                        when {
+                            m.box == BoiteMessage.SENDING -> Icon(
+                                Icons.Rounded.Schedule,
+                                stringResource(R.string.msg_status_sending),
+                                tint = couleurs.bubbleMeta,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            // Accusé de remise affiché seulement s'il a été fourni par l'opérateur (CDC 9).
+                            m.delivery == Delivery.DELIVERED -> Text(
+                                stringResource(R.string.msg_status_delivered),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = couleurs.bubbleMeta,
+                            )
+                            m.delivery == Delivery.FAILED -> Text(
+                                stringResource(R.string.msg_status_not_delivered),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (m.body.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_copy)) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                        onClick = {
+                            menu = false
+                            onCopy()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_share)) },
+                        leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                        onClick = {
+                            menu = false
+                            onShare()
+                        },
+                    )
+                }
+                if (onDelete != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_delete)) },
+                        leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                        onClick = {
+                            menu = false
+                            onDelete()
+                        },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.msg_details)) },
+                    leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                    onClick = {
+                        menu = false
+                        onDetails()
+                    },
+                )
+            }
+        }
+
+        if (m.box == BoiteMessage.FAILED) {
+            Row(
+                Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onRetry)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.msg_failed_retry), style = MaterialTheme.typography.labelMedium, color = scheme.error)
+            }
+        }
+
+        // Code à usage unique : copié sans être affiché ailleurs ni journalisé (CDC 7, 17).
+        if (code != null) {
+            AssistChip(
+                onClick = { onCopyCode(code) },
+                label = { Text(stringResource(R.string.msg_copy_code)) },
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/** Pièces jointes d'un MMS : images en vignette, autres médias sur une ligne (CDC 8). */
+@Composable
+private fun MmsParts(parts: List<MmsPart>) {
+    if (parts.isEmpty()) return
+    Column(Modifier.padding(bottom = 4.dp)) {
+        parts.forEach { p ->
+            if (p.isImage) {
+                AsyncImage(
+                    model = p.uri,
+                    contentDescription = stringResource(R.string.msg_part_image),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(vertical = 2.dp)
+                        .width(220.dp)
+                        .heightIn(min = 120.dp, max = 260.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            } else {
+                val (icone, libelle) = when {
+                    p.isVideo -> Icons.Outlined.Movie to R.string.msg_part_video
+                    p.isAudio -> Icons.Outlined.AudioFile to R.string.msg_part_audio
+                    p.isVcard -> Icons.Outlined.ContactPage to R.string.msg_part_contact
+                    else -> Icons.Outlined.AttachFile to R.string.msg_part_file
+                }
+                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(libelle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

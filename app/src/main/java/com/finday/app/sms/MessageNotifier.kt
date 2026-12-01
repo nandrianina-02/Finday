@@ -1,8 +1,220 @@
 package com.finday.app.sms
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
-// Ébauche provisoire : remplacée par l'implémentation complète.
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
+import com.finday.app.Channels
+import com.finday.app.MainActivity
+import com.finday.app.NotificationIds
+import com.finday.app.R
+import com.finday.app.app
+import com.finday.app.core.util.Otp
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.data.sms.Box
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Notifications de messages (CDC 13) : une par conversation, au style
+ * « messagerie » d'Android, avec réponse directe, marquage comme lu et copie
+ * du code à usage unique. Le texte n'apparaît ni sur l'écran verrouillé ni
+ * dans l'aperçu si l'utilisateur l'a choisi (CDC 17).
+ */
 class MessageNotifier(private val context: Context) {
-    fun notifySendFailed(uri: Uri) {}
+
+    private val nm = NotificationManagerCompat.from(context)
+
+    private fun canPost(): Boolean =
+        (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            nm.areNotificationsEnabled()
+
+    private fun couleur(): Int = ContextCompat.getColor(context, R.color.finday_bleu)
+
+    private fun ouvrir(threadId: Long): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            requestCode(threadId, 0),
+            MainActivity.threadIntent(context, threadId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun action(action: String, threadId: Long, k: Int, mutable: Boolean, extras: Intent.() -> Unit = {}): PendingIntent {
+        val i = Intent(context, MessageActionReceiver::class.java)
+            .setAction(action)
+            .putExtra(EXTRA_THREAD, threadId)
+            .apply(extras)
+        val drapeau = if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(context, requestCode(threadId, k), i, PendingIntent.FLAG_UPDATE_CURRENT or drapeau)
+    }
+
+    /** Version publique, sans contenu, affichée sur l'écran verrouillé. */
+    private fun versionPublique(channel: String) =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(couleur())
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.msg_notif_new_message))
+            .build()
+
+    /**
+     * Notifie les messages non lus d'une conversation. Rien n'est affiché si
+     * l'utilisateur est déjà en train de la lire.
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun notifyIncoming(threadId: Long, address: String) {
+        if (threadId > 0 && threadId == activeThreadId) return
+        if (!canPost()) return
+        val c = context.app
+        val reglages = c.prefs.current()
+        val contact = c.contacts.lookup(address)
+        val nom = contact?.name ?: PhoneNumbers.pretty(address)
+        val nonLus = withContext(Dispatchers.IO) {
+            if (threadId > 0) c.sms.loadMessages(threadId, 12).orEmpty() else emptyList()
+        }.filter { it.box == Box.RECEIVED && !it.read }.take(6).reversed()
+        val dernier = nonLus.lastOrNull()
+        val code = Otp.extract(dernier?.body)
+        val masque = context.getString(R.string.msg_notif_new_message)
+        val mms = context.getString(R.string.msg_preview_attachment)
+
+        val expediteur = Person.Builder().setName(nom).setKey(PhoneNumbers.key(address)).build()
+        val moi = Person.Builder().setName(context.getString(R.string.msg_notif_me)).build()
+        val style = NotificationCompat.MessagingStyle(moi)
+        if (nonLus.isEmpty()) {
+            style.addMessage(masque, System.currentTimeMillis(), expediteur)
+        } else {
+            nonLus.forEach { m ->
+                val texte = when {
+                    !reglages.notificationPreview -> masque
+                    m.body.isBlank() -> mms
+                    else -> m.body
+                }
+                style.addMessage(texte, m.date, expediteur)
+            }
+        }
+
+        val canal = if (code != null) Channels.CODES else Channels.MESSAGES
+        val b = NotificationCompat.Builder(context, canal)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(couleur())
+            .setStyle(style)
+            .setContentTitle(nom)
+            .setContentText(if (reglages.notificationPreview) dernier?.body ?: masque else masque)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(ouvrir(threadId))
+            .setWhen(dernier?.date ?: System.currentTimeMillis())
+            .setShowWhen(true)
+            .setNumber(nonLus.size)
+            .setVisibility(if (reglages.showOnLockScreen) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(versionPublique(canal))
+
+        if (PhoneNumbers.isDialable(address)) {
+            val saisie = RemoteInput.Builder(KEY_REPLY)
+                .setLabel(context.getString(R.string.msg_notif_reply_hint))
+                .build()
+            val repondre = action(ACTION_REPLY, threadId, 1, mutable = true) { putExtra(EXTRA_ADDRESS, address) }
+            b.addAction(
+                NotificationCompat.Action.Builder(0, context.getString(R.string.msg_notif_reply), repondre)
+                    .addRemoteInput(saisie)
+                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                    .setShowsUserInterface(false)
+                    .setAllowGeneratedReplies(true)
+                    .build(),
+            )
+        }
+        if (threadId > 0) {
+            b.addAction(
+                NotificationCompat.Action.Builder(0, context.getString(R.string.msg_mark_read), action(ACTION_MARK_READ, threadId, 2, mutable = false))
+                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+                    .setShowsUserInterface(false)
+                    .build(),
+            )
+        }
+        if (code != null && reglages.otpInNotification) {
+            b.addAction(
+                NotificationCompat.Action.Builder(
+                    0,
+                    context.getString(R.string.msg_copy_code),
+                    action(ACTION_COPY_CODE, threadId, 3, mutable = false) { putExtra(EXTRA_CODE, code) },
+                ).setShowsUserInterface(false).build(),
+            )
+        }
+        nm.notify(NotificationIds.conversation(threadId), b.build())
+    }
+
+    /** Échec d'envoi signalé par Android ou l'opérateur (CDC 7). */
+    @SuppressLint("MissingPermission")
+    fun notifySendFailed(uri: Uri) {
+        if (!canPost()) return
+        val threadId = runCatching { context.app.sms.threadIdOf(uri) }.getOrDefault(0L)
+        if (threadId > 0 && threadId == activeThreadId) return
+        val n = NotificationCompat.Builder(context, Channels.SENDING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(couleur())
+            .setContentTitle(context.getString(R.string.msg_notif_failed_title))
+            .setContentText(context.getString(R.string.msg_notif_failed_text))
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setAutoCancel(true)
+            .setContentIntent(ouvrir(threadId))
+            .build()
+        nm.notify(NotificationIds.SEND_FAILED, n)
+    }
+
+    /**
+     * MMS reçu : le téléchargement n'est pas encore pris en charge par Finday.
+     * On le dit, plutôt que de laisser croire à un message vide (CDC 22).
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun notifyMms(address: String?) {
+        if (!canPost()) return
+        val nom = address?.let { a -> context.app.contacts.lookup(a)?.name ?: PhoneNumbers.pretty(a) }
+        val ouverture = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            PendingIntent.getActivity(context, 8, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        val texte = context.getString(R.string.msg_notif_mms_text)
+        val n = NotificationCompat.Builder(context, Channels.MESSAGES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(couleur())
+            .setContentTitle(if (nom != null) context.getString(R.string.msg_notif_mms_from, nom) else context.getString(R.string.msg_notif_mms_title))
+            .setContentText(texte)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texte))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .apply { ouverture?.let { setContentIntent(it) } }
+            .build()
+        nm.notify(NOTIFICATION_MMS, n)
+    }
+
+    fun cancel(threadId: Long) {
+        nm.cancel(NotificationIds.conversation(threadId))
+    }
+
+    companion object {
+        const val ACTION_REPLY = "com.finday.app.action.REPLY"
+        const val ACTION_MARK_READ = "com.finday.app.action.MARK_READ"
+        const val ACTION_COPY_CODE = "com.finday.app.action.COPY_CODE"
+        const val EXTRA_THREAD = "thread_id"
+        const val EXTRA_ADDRESS = "address"
+        const val EXTRA_CODE = "code"
+        const val KEY_REPLY = "reponse"
+        private const val NOTIFICATION_MMS = 8
+
+        /** Conversation affichée à l'écran : ses messages ne sont pas notifiés. */
+        @Volatile
+        var activeThreadId: Long = 0L
+
+        private fun requestCode(threadId: Long, k: Int): Int = ((threadId % 100_000L) * 4 + k).toInt()
+    }
 }
