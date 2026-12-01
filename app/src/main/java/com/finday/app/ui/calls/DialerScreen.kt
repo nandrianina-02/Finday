@@ -402,7 +402,7 @@ fun DialerScreen(number: String?) {
                     maxLines = 1,
                     modifier = Modifier.height(20.dp),
                 )
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
@@ -461,7 +461,7 @@ fun DialerScreen(number: String?) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.common_call), Modifier.size(30.dp)) }
                 }
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                         @Suppress("DEPRECATION")
                         Icon(
                             Icons.Rounded.Backspace,

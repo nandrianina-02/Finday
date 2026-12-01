@@ -387,7 +387,7 @@ fun ContactsScreen() {
             }
         },
         floatingActionButton = {
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = perm.granted && !selectionActive,
                 enter = scaleIn(tween(200), initialScale = 0.85f) + fadeIn(tween(200)),
                 exit = scaleOut(tween(150), targetScale = 0.85f) + fadeOut(tween(150)),
@@ -547,7 +547,7 @@ private fun ContactRow(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Avatar(name = contact.name, key = contact.avatarKey(), photoUri = contact.photoUri, size = 42.dp)
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = selected,
                 enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.7f),
                 exit = fadeOut(tween(120)),

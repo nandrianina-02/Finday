@@ -304,7 +304,7 @@ fun InfoBanner(
     onAction: () -> Unit,
     onDismiss: (() -> Unit)? = null,
 ) {
-    AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+    androidx.compose.animation.AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
             shape = RoundedCornerShape(16.dp),

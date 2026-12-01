@@ -208,7 +208,7 @@ fun FindayNavHost(
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = barreVisible,
                     enter = slideInVertically(tween(220)) { it } + fadeIn(tween(220)),
                     exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(180)),

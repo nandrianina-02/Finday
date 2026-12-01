@@ -183,7 +183,7 @@ internal fun BackupSection() {
             )
         }
         item {
-            AnimatedVisibility(occupe, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            androidx.compose.animation.AnimatedVisibility(occupe, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,

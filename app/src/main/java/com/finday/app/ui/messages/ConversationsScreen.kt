@@ -276,7 +276,7 @@ fun ConversationsScreen() {
         },
         floatingActionButton = {
             val etendu by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = selection.isEmpty() && perm.granted,
                 enter = scaleIn(tween(200), initialScale = 0.85f) + fadeIn(tween(200)),
                 exit = scaleOut(tween(150), targetScale = 0.85f) + fadeOut(tween(150)),
