@@ -39,6 +39,7 @@ class AppContainer(val context: Context) {
     val blocks = BlockRepository(context, db)
     val sms = SmsRepository(context, db, contacts, blocks, prefs, scope)
     val smsSender = SmsSender(context, sms)
+    val mms = com.finday.app.data.mms.MmsRepository(context, prefs, sims)
     val messageNotifier = MessageNotifier(context)
     val callNotifier = CallNotifier(context)
 }

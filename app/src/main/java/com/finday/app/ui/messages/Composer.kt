@@ -29,7 +29,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.rounded.Close
+import com.finday.app.data.mms.Attachment
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,17 +80,58 @@ internal fun Composer(
     onSimClick: (() -> Unit)?,
     onQuickReplies: () -> Unit,
     modifier: Modifier = Modifier,
+    attachments: List<Attachment> = emptyList(),
+    onAttach: (() -> Unit)? = null,
+    onRemoveAttachment: (Attachment) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val actif = value.text.isNotBlank()
+    val actif = value.text.isNotBlank() || attachments.isNotEmpty()
     val echelle by animateFloatAsState(if (actif) 1f else 0.88f, tween(180), label = "echelle")
     val fondEnvoi by animateColorAsState(if (actif) scheme.primary else scheme.surfaceContainerHighest, tween(180), label = "fond")
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .background(scheme.background)
             .windowInsetsPadding(basEcran())
             .padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+    // Vignettes des photos jointes : le message partira en MMS (CDC 8).
+    androidx.compose.animation.AnimatedVisibility(attachments.isNotEmpty()) {
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        ) {
+            items(attachments, key = { it.uri.toString() }) { a ->
+                Box {
+                    coil.compose.AsyncImage(
+                        model = a.uri,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(scheme.inverseSurface.copy(alpha = 0.8f))
+                            .clickable { onRemoveAttachment(a) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Rounded.Close,
+                            stringResource(R.string.msg_attach_remove),
+                            tint = scheme.inverseOnSurface,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
     ) {
         Row(
@@ -101,6 +145,11 @@ internal fun Composer(
         ) {
             IconButton(onClick = onQuickReplies) {
                 Icon(Icons.Outlined.Bolt, stringResource(R.string.msg_quick_replies), tint = scheme.onSurfaceVariant)
+            }
+            if (onAttach != null) {
+                IconButton(onClick = onAttach, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.msg_attach), tint = scheme.onSurfaceVariant)
+                }
             }
             Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 if (value.text.isEmpty()) {
@@ -161,6 +210,7 @@ internal fun Composer(
             )
         }
     }
+}
 }
 
 /** Remplace la saisie quand on ne peut pas répondre (expéditeur alphanumérique). */

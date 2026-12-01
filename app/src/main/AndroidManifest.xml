@@ -175,6 +175,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".sms.MmsResultReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".sms.MessageActionReceiver"
             android:exported="false" />
 

@@ -173,26 +173,34 @@ class MessageNotifier(private val context: Context) {
     }
 
     /**
-     * MMS reçu : le téléchargement n'est pas encore pris en charge par Finday.
-     * On le dit, plutôt que de laisser croire à un message vide (CDC 22).
+     * MMS dont le téléchargement a échoué : la discussion permet de réessayer
+     * (CDC 8). On rappelle que les MMS passent par les données mobiles.
      */
     @SuppressLint("MissingPermission")
-    suspend fun notifyMms(address: String?) {
+    suspend fun notifyMmsFailed(notificationId: Long) {
         if (!canPost()) return
-        val nom = address?.let { a -> context.app.contacts.lookup(a)?.name ?: PhoneNumbers.pretty(a) }
-        val ouverture = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 8, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val c = context.app
+        val thread = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.query(
+                    Uri.parse("content://mms/$notificationId"), arrayOf("thread_id"), null, null, null,
+                )?.use { if (it.moveToFirst()) it.getLong(0) else 0L }
+            }.getOrNull() ?: 0L
         }
-        val texte = context.getString(R.string.msg_notif_mms_text)
+        val address = if (thread > 0) c.sms.addressesOf(thread).firstOrNull() else null
+        val nom = address?.let { a -> c.contacts.lookup(a)?.name ?: PhoneNumbers.pretty(a) }
+        val texte = context.getString(
+            if (c.mms.mobileDataEnabled()) R.string.msg_mms_failed_text else R.string.msg_mms_failed_no_data,
+        )
         val n = NotificationCompat.Builder(context, Channels.MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(couleur())
-            .setContentTitle(if (nom != null) context.getString(R.string.msg_notif_mms_from, nom) else context.getString(R.string.msg_notif_mms_title))
+            .setContentTitle(if (nom != null) context.getString(R.string.msg_mms_failed_from, nom) else context.getString(R.string.msg_mms_failed_title))
             .setContentText(texte)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texte))
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
             .setAutoCancel(true)
-            .apply { ouverture?.let { setContentIntent(it) } }
+            .setContentIntent(ouvrir(thread))
             .build()
         nm.notify(NOTIFICATION_MMS, n)
     }

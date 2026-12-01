@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.finday.app.data.mms.Attachment
 
 internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED }
 
@@ -44,6 +45,20 @@ internal class ConversationViewModel(
     val addresses: StateFlow<List<String>> = _addresses
 
     private val limit = MutableStateFlow(PAGE)
+
+    private val _attachments = MutableStateFlow<List<Attachment>>(emptyList())
+    /** Photos jointes : présentes, le message part en MMS (CDC 8). */
+    val attachments: StateFlow<List<Attachment>> = _attachments
+
+    fun addAttachment(uri: android.net.Uri, mimeType: String) {
+        if (_attachments.value.none { it.uri == uri } && _attachments.value.size < 5) {
+            _attachments.value = _attachments.value + Attachment(uri, mimeType)
+        }
+    }
+
+    fun removeAttachment(a: Attachment) {
+        _attachments.value = _attachments.value - a
+    }
 
     /** Texte en cours de saisie, conservé comme brouillon (CDC 7). */
     val text = MutableStateFlow(bodyArg.orEmpty())
@@ -96,11 +111,15 @@ internal class ConversationViewModel(
     fun send(subscriptionId: Int) {
         val corps = text.value.trim()
         val dest = _addresses.value
-        if (corps.isEmpty() || dest.isEmpty()) return
+        val pieces = _attachments.value
+        if (corps.isEmpty() && pieces.isEmpty() || dest.isEmpty()) return
         text.value = ""
+        _attachments.value = emptyList()
         c.scope.launch {
             c.sms.deleteDraft(draftKey())
-            when (c.smsSender.send(dest, corps, subscriptionId)) {
+            val resultat = if (pieces.isNotEmpty()) c.mms.send(dest, corps, pieces, subscriptionId)
+            else c.smsSender.send(dest, corps, subscriptionId)
+            when (resultat) {
                 SendResult.Queued -> Unit
                 SendResult.NoPermission -> _events.emit(ConversationEvent.NO_PERMISSION)
                 else -> _events.emit(ConversationEvent.SEND_FAILED)

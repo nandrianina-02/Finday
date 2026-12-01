@@ -65,6 +65,11 @@ data class Message(
     val isMms: Boolean = false,
     val parts: List<MmsPart> = emptyList(),
     val subject: String? = null,
+    /** Avis de MMS pas encore téléchargé (CDC 8) : le contenu reste sur le serveur de l'opérateur. */
+    val mmsPending: Boolean = false,
+    val mmsSize: Long = 0L,
+    /** Expiration de l'avis côté opérateur, en millisecondes ; 0 si inconnue. */
+    val mmsExpiry: Long = 0L,
 ) {
     /** Clé stable pour les listes : un SMS et un MMS peuvent partager un identifiant. */
     val key: String get() = (if (isMms) "m" else "s") + id
@@ -340,19 +345,23 @@ class SmsRepository(
         val out = ArrayList<Message>()
         resolver.safeQuery(
             Telephony.Mms.CONTENT_URI,
-            arrayOf(Telephony.Mms._ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ, Telephony.Mms.SUBSCRIPTION_ID, Telephony.Mms.SUBJECT),
+            arrayOf(
+                Telephony.Mms._ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ, Telephony.Mms.SUBSCRIPTION_ID,
+                Telephony.Mms.SUBJECT, Telephony.Mms.MESSAGE_TYPE, Telephony.Mms.MESSAGE_SIZE, Telephony.Mms.EXPIRY,
+            ),
             "${Telephony.Mms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Mms.DATE} DESC",
         )?.use { c ->
             var n = 0
             while (n < limit && c.moveToNext()) {
                 n++
                 val id = c.long(Telephony.Mms._ID)
-                val parts = mmsParts(id)
+                val avis = c.int(Telephony.Mms.MESSAGE_TYPE) == 0x82
+                val parts = if (avis) emptyList() else mmsParts(id)
                 val boxMms = c.int(Telephony.Mms.MESSAGE_BOX)
                 out += Message(
                     id = id,
                     threadId = threadId,
-                    address = mmsSender(id).orEmpty(),
+                    address = (if (boxMms == Telephony.Mms.MESSAGE_BOX_INBOX) mmsSender(id) else mmsRecipient(id)).orEmpty(),
                     body = parts.filter { it.contentType == "text/plain" }.joinToString("\n") { it.text.orEmpty() },
                     // Les dates MMS sont en secondes, celles des SMS en millisecondes.
                     date = c.long(Telephony.Mms.DATE) * 1000L,
@@ -369,6 +378,9 @@ class SmsRepository(
                     isMms = true,
                     parts = parts.filter { it.contentType != "application/smil" && it.contentType != "text/plain" },
                     subject = c.str(Telephony.Mms.SUBJECT)?.takeIf { it.isNotBlank() },
+                    mmsPending = avis,
+                    mmsSize = c.long(Telephony.Mms.MESSAGE_SIZE),
+                    mmsExpiry = c.long(Telephony.Mms.EXPIRY) * 1000L,
                 )
             }
         }
@@ -390,6 +402,10 @@ class SmsRepository(
 
     private fun mmsSender(mmsId: Long): String? =
         resolver.safeQuery(Uri.parse("content://mms/$mmsId/addr"), arrayOf("address", "type"), "type = 137", null, null)
+            ?.use { c -> if (c.moveToFirst()) c.str("address") else null }
+
+    private fun mmsRecipient(mmsId: Long): String? =
+        resolver.safeQuery(Uri.parse("content://mms/$mmsId/addr"), arrayOf("address", "type"), "type = 151", null, null)
             ?.use { c -> if (c.moveToFirst()) c.str("address") else null }
 
     /** Recherche dans le texte des SMS accessibles (CDC 12). */

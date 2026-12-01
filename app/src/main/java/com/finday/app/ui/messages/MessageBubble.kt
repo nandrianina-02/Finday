@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import com.finday.app.R
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.util.Dates
@@ -182,7 +183,7 @@ internal fun MessageItem(
                         Text(it, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
                         Spacer(Modifier.size(4.dp))
                     }
-                    MmsParts(m.parts)
+                    if (m.mmsPending) MmsPendingRow(m, scheme.onSurface) else MmsParts(m.parts)
                     if (m.body.isNotBlank()) {
                         LinkText(m.body, scheme.onSurface, scheme.primary, MaterialTheme.typography.bodyLarge, onLink)
                     }
@@ -226,7 +227,7 @@ internal fun MessageItem(
                     m.subject?.let {
                         Text(it, style = MaterialTheme.typography.titleSmall, color = texte)
                     }
-                    MmsParts(m.parts)
+                    if (m.mmsPending) MmsPendingRow(m, texte) else MmsParts(m.parts)
                     if (m.body.isNotBlank()) {
                         LinkText(m.body, texte, scheme.primary, MaterialTheme.typography.bodyLarge, onLink)
                     }
@@ -332,6 +333,10 @@ internal fun MessageItem(
 @Composable
 private fun MmsParts(parts: List<MmsPart>) {
     if (parts.isEmpty()) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Toucher une pièce l'ouvre dans l'application adaptée (galerie, lecteur).
+    val ouvrir: (MmsPart) -> Unit = { p -> scope.launch { openMmsPart(context, p) } }
     Column(Modifier.padding(bottom = 4.dp)) {
         parts.forEach { p ->
             if (p.isImage) {
@@ -343,7 +348,8 @@ private fun MmsParts(parts: List<MmsPart>) {
                         .padding(vertical = 2.dp)
                         .width(220.dp)
                         .heightIn(min = 120.dp, max = 260.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { ouvrir(p) },
                 )
             } else {
                 val (icone, libelle) = when {
@@ -352,7 +358,7 @@ private fun MmsParts(parts: List<MmsPart>) {
                     p.isVcard -> Icons.Outlined.ContactPage to R.string.msg_part_contact
                     else -> Icons.Outlined.AttachFile to R.string.msg_part_file
                 }
-                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clickable { ouvrir(p) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(icone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(

@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.result.PickVisualMediaRequest
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
@@ -104,6 +105,11 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
     val appeler = rememberCallLauncher()
     val vm: ConversationViewModel = viewModel(key = "conversation-$threadId-${address.orEmpty()}") {
         ConversationViewModel(c, threadId, address, body)
+    }
+    val pieces by vm.attachments.collectAsStateWithLifecycle()
+    // Sélecteur de photos du système : aucune autorisation de stockage à demander (CDC 8).
+    val choixPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.addAttachment(uri, context.contentResolver.getType(uri) ?: "image/jpeg")
     }
     val messages by vm.messages.collectAsStateWithLifecycle()
     val conv by vm.conversation.collectAsStateWithLifecycle()
@@ -335,6 +341,13 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
                     onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
                 )
                 else -> Composer(
+                    attachments = pieces,
+                    onAttach = {
+                        runCatching {
+                            choixPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    },
+                    onRemoveAttachment = { vm.removeAttachment(it) },
                     value = champ,
                     onValueChange = {
                         champ = it

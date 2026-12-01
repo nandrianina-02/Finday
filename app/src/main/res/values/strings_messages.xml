@@ -103,7 +103,22 @@
     <string name="msg_notif_reply_hint">Votre réponse</string>
     <string name="msg_notif_failed_title">Échec de l\'envoi</string>
     <string name="msg_notif_failed_text">Un message n\'a pas pu être envoyé. Touchez pour réessayer.</string>
-    <string name="msg_notif_mms_title">MMS reçu</string>
-    <string name="msg_notif_mms_from">MMS reçu de %1$s</string>
-    <string name="msg_notif_mms_text">La réception des MMS arrive dans une prochaine version de Finday.</string>
+    <!-- MMS (CDC 8) -->
+    <string name="msg_mms_failed_title">MMS non téléchargé</string>
+    <string name="msg_mms_failed_from">MMS de %1$s non téléchargé</string>
+    <string name="msg_mms_failed_text">Ouvrez la conversation pour réessayer.</string>
+    <string name="msg_mms_failed_no_data">Les MMS passent par les données mobiles : activez-les, puis ouvrez la conversation pour réessayer.</string>
+    <string name="msg_mms_pending">MMS à télécharger</string>
+    <string name="msg_mms_pending_size">MMS à télécharger · %1$s</string>
+    <string name="msg_mms_download">Télécharger</string>
+    <string name="msg_mms_downloading">Téléchargement</string>
+    <string name="msg_mms_download_failed">Échec du téléchargement</string>
+    <string name="msg_mms_expired">Ce MMS a expiré sur le serveur de l\'opérateur.</string>
+    <string name="msg_mms_needs_data">Les MMS utilisent les données mobiles.</string>
+    <string name="msg_attach">Joindre une photo</string>
+    <string name="msg_attach_remove">Retirer la pièce jointe</string>
+    <string name="msg_mms_too_big">Image trop lourde pour un MMS, même réduite.</string>
+    <string name="msg_mms_send_failed">Le MMS n\'a pas pu être envoyé.</string>
+    <string name="msg_open_attachment">Ouvrir</string>
+    <string name="msg_mms_label">MMS</string>
 </resources>
