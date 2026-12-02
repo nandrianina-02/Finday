@@ -117,4 +117,13 @@
     <string name="msg_mms_send_failed">Tsy lasa ny MMS.</string>
     <string name="msg_open_attachment">Sokafy</string>
     <string name="msg_mms_label">MMS</string>
+    <string name="msg_pane_empty_title">Tsy misy resaka misokatra</string>
+    <string name="msg_pane_empty_text">Misafidiana resaka ao amin\'ny lisitra.</string>
+    <!-- Pièces jointes et partage (CDC 7, 8) -->
+    <string name="msg_attach_media">Sary na horonantsary</string>
+    <string name="msg_attach_file">Rakitra</string>
+    <string name="msg_attach_contact">Mpifandray</string>
+    <string name="msg_attach_failed">Tsy afaka ampidirina ity singa ity.</string>
+    <string name="msg_mms_too_big_size">Lehibe loatra ho an\'ny MMS ilay rakitra : %1$s farafahabetsany amin\'ny opérateur-nao.</string>
+    <string name="msg_share_pending">Rakitra %1$d halefa : fidio ny handray.</string>
 </resources>

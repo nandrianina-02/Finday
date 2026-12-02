@@ -51,12 +51,18 @@ class FindayApp : Application() {
 
     // Notifications et canaux suivent la langue choisie dans Finday, y compris
     // avant Android 13 où le système ne gère pas la langue par application (CDC 15).
+    // Avant le premier déverrouillage (réception d'un SMS après redémarrage,
+    // CDC 19), le stockage de l'application est inaccessible : lire la langue
+    // choisie ferait planter le démarrage. La langue du système sert alors.
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(com.finday.app.core.system.Language.wrap(base))
+        val deverrouille = base.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false
+        super.attachBaseContext(if (deverrouille) com.finday.app.core.system.Language.wrap(base) else base)
     }
 
     override fun onCreate() {
         super.onCreate()
+        // Journal.init lit et écrit dans filesDir, indisponible avant le premier
+        // déverrouillage ; ses écritures sont protégées par runCatching.
         Journal.init(this)
         container = AppContainer(this)
         createChannels()

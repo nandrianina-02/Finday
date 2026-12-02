@@ -80,6 +80,7 @@ internal fun BackupSection() {
     var avecSms by remember { mutableStateOf(true) }
     var avecAppels by remember { mutableStateOf(true) }
     var avecReglages by remember { mutableStateOf(true) }
+    var avecMms by remember { mutableStateOf(true) }
     var motDePasse by remember { mutableStateOf("") }
     var voirMotDePasse by remember { mutableStateOf(false) }
     var etape by remember { mutableStateOf<BackupStep?>(null) }
@@ -97,6 +98,8 @@ internal fun BackupSection() {
     val msgSmsRole = stringResource(R.string.backup_restore_sms_role)
     val msgAppelsPerm = stringResource(R.string.backup_restore_calls_perm)
     val msgReglages = stringResource(R.string.backup_restore_settings_done)
+    val msgMmsExport = stringResource(R.string.backup_export_mms_done)
+    val msgMmsRestaure = stringResource(R.string.backup_restore_mms_done)
 
     fun message(e: Throwable): String = when (e) {
         is BackupException.NotABackup -> msgNotBackup
@@ -110,10 +113,11 @@ internal fun BackupSection() {
         scope.launch {
             etape = BackupStep.READING_SMS
             runCatching {
-                manager.export(uri, BackupOptions(avecSms, avecAppels, avecReglages), motDePasse.ifEmpty { null }) { etape = it }
+                manager.export(uri, BackupOptions(avecSms, avecAppels, avecReglages, avecMms), motDePasse.ifEmpty { null }) { etape = it }
             }.onSuccess { r ->
                 compteRendu = buildString {
                     append(String.format(msgExport, r.sms, r.calls))
+                    if (r.mms > 0) append("\n").append(String.format(msgMmsExport, r.mms))
                     if (r.smsSkipped) append("\n").append(msgSmsSautes)
                     if (r.callsSkipped) append("\n").append(msgAppelsSautes)
                 }
@@ -146,6 +150,9 @@ internal fun BackupSection() {
                         .onSuccess { rep ->
                             compteRendu = buildString {
                                 append(String.format(msgRestaure, rep.smsAdded, rep.callsAdded, rep.smsDuplicates + rep.callsDuplicates))
+                                if (rep.mmsAdded > 0 || rep.mmsDuplicates > 0) {
+                                    append("\n").append(String.format(msgMmsRestaure, rep.mmsAdded, rep.mmsDuplicates))
+                                }
                                 if (rep.smsNeedsRole) append("\n").append(msgSmsRole)
                                 if (rep.callsNeedPermission) append("\n").append(msgAppelsPerm)
                                 if (rep.settingsRestored) append("\n").append(msgReglages)
@@ -196,6 +203,18 @@ internal fun BackupSection() {
         }
         item { SectionHeader(stringResource(R.string.backup_export_section)) }
         item { CheckRow(stringResource(R.string.backup_include_sms), avecSms, !occupe) { avecSms = it } }
+        item { CheckRow(stringResource(R.string.backup_include_mms), avecMms, !occupe) { avecMms = it } }
+        if (avecMms) {
+            item {
+                // Les photos et vidéos des MMS pèsent bien plus que le texte des SMS.
+                Text(
+                    stringResource(R.string.backup_include_mms_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                )
+            }
+        }
         item { CheckRow(stringResource(R.string.backup_include_calls), avecAppels, !occupe) { avecAppels = it } }
         item { CheckRow(stringResource(R.string.backup_include_settings), avecReglages, !occupe) { avecReglages = it } }
         item {
@@ -232,7 +251,7 @@ internal fun BackupSection() {
                 title = stringResource(R.string.backup_export),
                 subtitle = stringResource(R.string.backup_export_text),
                 icon = Icons.Outlined.SaveAlt,
-                enabled = !occupe && (avecSms || avecAppels || avecReglages),
+                enabled = !occupe && (avecSms || avecMms || avecAppels || avecReglages),
                 onClick = { exporter.launch("finday-${LocalDate.now()}.fdy") },
             )
         }
@@ -271,6 +290,8 @@ internal fun BackupSection() {
 private fun stepLabel(step: BackupStep?): String = stringResource(
     when (step) {
         BackupStep.READING_SMS, null -> R.string.backup_step_reading_sms
+        BackupStep.READING_MMS -> R.string.backup_step_reading_mms
+        BackupStep.RESTORING_MMS -> R.string.backup_step_restoring_mms
         BackupStep.READING_CALLS -> R.string.backup_step_reading_calls
         BackupStep.ENCRYPTING -> R.string.backup_step_encrypting
         BackupStep.WRITING -> R.string.backup_step_writing
@@ -308,6 +329,7 @@ private fun RestoreDialog(
     var avecSms by remember { mutableStateOf(true) }
     var avecAppels by remember { mutableStateOf(true) }
     var avecReglages by remember { mutableStateOf(true) }
+    var avecMms by remember { mutableStateOf(true) }
     var confirmeRemplacement by remember { mutableStateOf(false) }
 
     if (confirmeRemplacement) {
@@ -318,7 +340,7 @@ private fun RestoreDialog(
             confirmButton = {
                 TextButton(onClick = {
                     confirmeRemplacement = false
-                    onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages))
+                    onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages, avecMms))
                 }) { Text(stringResource(R.string.backup_replace), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmeRemplacement = false }) { Text(stringResource(R.string.common_cancel)) } },
@@ -362,6 +384,9 @@ private fun RestoreDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (summary.mms != 0) {
+                    RestoreCheck(stringResource(R.string.backup_include_mms), avecMms) { avecMms = it }
+                }
                 RestoreCheck(stringResource(R.string.backup_include_calls), avecAppels) { avecAppels = it }
                 RestoreCheck(stringResource(R.string.backup_include_settings), avecReglages) { avecReglages = it }
                 Spacer(Modifier.padding(top = 4.dp))
@@ -375,12 +400,12 @@ private fun RestoreDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = (!summary.encrypted || motDePasse.isNotEmpty()) && (avecSms || avecAppels || avecReglages),
+                enabled = (!summary.encrypted || motDePasse.isNotEmpty()) && (avecSms || avecMms || avecAppels || avecReglages),
                 onClick = {
                     if (mode == RestoreMode.REPLACE) {
                         confirmeRemplacement = true
                     } else {
-                        onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages))
+                        onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages, avecMms))
                     }
                 },
             ) { Text(stringResource(R.string.backup_restore_action)) }

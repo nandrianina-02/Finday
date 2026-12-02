@@ -127,6 +127,7 @@ class CallNotifier(private val context: Context) {
      * Android 12 pour lancer une activité).
      */
     fun notifyMissed(number: String?, name: String?, count: Int) {
+        com.finday.app.widget.FindayWidget.refresh(context, 500)
         val n = count.coerceAtLeast(1)
         val qui = if (number.isNullOrBlank()) context.getString(R.string.common_private_number) else name ?: PhoneNumbers.pretty(number)
         val b = NotificationCompat.Builder(context, Channels.MISSED_CALLS)
@@ -155,5 +156,9 @@ class CallNotifier(private val context: Context) {
         post(NotificationIds.MISSED_CALLS, b.build())
     }
 
-    fun cancelMissed() = nm.cancel(NotificationIds.MISSED_CALLS)
+    fun cancelMissed() {
+        nm.cancel(NotificationIds.MISSED_CALLS)
+        // Journal consulté : le widget retire les appels manqués (CDC 19).
+        com.finday.app.widget.FindayWidget.refresh(context, 1_500)
+    }
 }

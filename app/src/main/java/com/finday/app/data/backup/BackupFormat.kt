@@ -37,7 +37,8 @@ import javax.crypto.spec.SecretKeySpec
 
 @Serializable
 data class BackupFile(
-    val version: Int = 1,
+    /** 1 : SMS, appels, réglages ; 2 : MMS en plus. Un fichier 1 se relit tel quel. */
+    val version: Int = 2,
     val createdAt: Long,
     /** Modèle de l'appareil seulement : aucun identifiant matériel. */
     val device: String,
@@ -45,7 +46,50 @@ data class BackupFile(
     val calls: List<BackupCall> = emptyList(),
     val settings: Map<String, String> = emptyMap(),
     val finday: BackupFinday? = null,
+    val mms: List<BackupMms> = emptyList(),
 )
+
+/** Adresse d'un MMS avec son rôle : 137 expéditeur, 151 destinataire, 130 copie. */
+@Serializable
+data class BackupMmsAddress(val address: String, val type: Int)
+
+/**
+ * Pièce d'un MMS. Le texte et la présentation SMIL sont gardés en clair ;
+ * les médias sont encodés en base64 dans [data].
+ */
+@Serializable
+data class BackupMmsPart(
+    val contentType: String,
+    val name: String? = null,
+    val contentLocation: String? = null,
+    val contentId: String? = null,
+    val charset: Int = 0,
+    val text: String? = null,
+    val data: String? = null,
+)
+
+/** MMS téléchargé ou envoyé (CDC 16.1) ; les avis non téléchargés ne sont pas sauvegardés. */
+@Serializable
+data class BackupMms(
+    /** Boîte du fournisseur Telephony.Mms (1 reçu, 2 envoyé...). */
+    val box: Int,
+    /** Date en millisecondes. */
+    val date: Long,
+    val read: Boolean = true,
+    val subject: String? = null,
+    /** Type de PDU d'origine (132 reçu, 128 envoyé). */
+    val messageType: Int = 132,
+    val addresses: List<BackupMmsAddress> = emptyList(),
+    val parts: List<BackupMmsPart> = emptyList(),
+) {
+    /**
+     * Clé de doublon : date, premier interlocuteur, nombre de pièces et
+     * texte. Elle se calcule aussi sur un MMS déjà présent sans relire ses
+     * médias, ce qui garde la restauration rapide.
+     */
+    fun dedupKey(firstAddressKey: String): String =
+        "$date|$firstAddressKey|${parts.size}|${parts.mapNotNull { it.text }.joinToString("|").hashCode()}"
+}
 
 @Serializable
 data class BackupSms(

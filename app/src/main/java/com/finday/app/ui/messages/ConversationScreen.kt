@@ -67,7 +67,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.activity.result.PickVisualMediaRequest
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
@@ -97,20 +96,26 @@ import kotlin.math.abs
 /** Écran de discussion (CDC 7). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversationScreen(threadId: Long, address: String?, body: String?) {
+fun ConversationScreen(
+    threadId: Long,
+    address: String?,
+    body: String?,
+    /** Affichée dans la colonne de droite d'un grand écran, à côté de la liste (CDC 14.2). */
+    embedded: Boolean = false,
+    onClose: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val c = context.app
     val nav = LocalNavigator.current
+    val quitter: () -> Unit = { if (embedded) onClose?.invoke() else nav.back() }
     val scope = rememberCoroutineScope()
     val appeler = rememberCallLauncher()
     val vm: ConversationViewModel = viewModel(key = "conversation-$threadId-${address.orEmpty()}") {
         ConversationViewModel(c, threadId, address, body)
     }
     val pieces by vm.attachments.collectAsStateWithLifecycle()
-    // Sélecteur de photos du système : aucune autorisation de stockage à demander (CDC 8).
-    val choixPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.addAttachment(uri, context.contentResolver.getType(uri) ?: "image/jpeg")
-    }
+    // Photos, vidéos, fichiers et contacts joints : le message part en MMS (CDC 8).
+    val joindre = rememberAttachActions { vm.addAttachment(it) }
     val messages by vm.messages.collectAsStateWithLifecycle()
     val conv by vm.conversation.collectAsStateWithLifecycle()
     val adresses by vm.addresses.collectAsStateWithLifecycle()
@@ -209,8 +214,16 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
                 ConversationEvent.NO_PERMISSION -> R.string.msg_send_no_permission
                 ConversationEvent.RETRY_FAILED -> R.string.msg_send_failed
                 ConversationEvent.DELETE_FAILED -> R.string.msg_delete_needs_role
+                ConversationEvent.ATTACH_FAILED -> R.string.msg_attach_failed
+                ConversationEvent.TOO_BIG -> R.string.msg_mms_too_big_size
             }
-            snackbar.showSnackbar(context.getString(res))
+            val texte = if (e == ConversationEvent.TOO_BIG) {
+                // La limite vient de l'opérateur : on l'indique pour que l'utilisateur sache quoi retirer.
+                context.getString(res, android.text.format.Formatter.formatShortFileSize(context, c.mms.maxSize(settings.smsSubscriptionId).toLong()))
+            } else {
+                context.getString(res)
+            }
+            snackbar.showSnackbar(texte)
         }
     }
 
@@ -232,8 +245,10 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = { nav.back() }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                    if (!embedded) {
+                        IconButton(onClick = { nav.back() }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                        }
                     }
                 },
                 title = {
@@ -309,7 +324,7 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
                                     onClick = {
                                         menu = false
                                         vm.setArchived(!archivee)
-                                        if (!archivee) nav.back()
+                                        if (!archivee) quitter()
                                     },
                                 )
                                 DropdownMenuItem(
@@ -322,7 +337,7 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
                                         } else if (settings.confirmDelete) {
                                             supprimerConversation = true
                                         } else {
-                                            vm.deleteConversation { nav.back() }
+                                            vm.deleteConversation { quitter() }
                                         }
                                     },
                                 )
@@ -342,11 +357,7 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
                 )
                 else -> Composer(
                     attachments = pieces,
-                    onAttach = {
-                        runCatching {
-                            choixPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                    },
+                    attach = joindre,
                     onRemoveAttachment = { vm.removeAttachment(it) },
                     value = champ,
                     onValueChange = {
@@ -470,7 +481,7 @@ fun ConversationScreen(threadId: Long, address: String?, body: String?) {
             title = stringResource(R.string.common_confirm_delete_title),
             text = stringResource(R.string.common_confirm_delete_text),
             confirmLabel = stringResource(R.string.common_delete),
-            onConfirm = { vm.deleteConversation { nav.back() } },
+            onConfirm = { vm.deleteConversation { quitter() } },
             onDismiss = { supprimerConversation = false },
         )
     }

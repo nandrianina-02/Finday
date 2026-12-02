@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aperçu du widget dans le sélecteur, avant Android 12. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="56dp"
+    android:viewportWidth="250"
+    android:viewportHeight="56">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16,0H234A16,16 0,0 1,250 16V40A16,16 0,0 1,234 56H16A16,16 0,0 1,0 40V16A16,16 0,0 1,16 0Z" />
+    <path
+        android:fillColor="#1E6FE8"
+        android:pathData="M20,16h16a4,4 0,0 1,4 4v10a4,4 0,0 1,-4 4h-9l-6,5v-5a4,4 0,0 1,-5 -4v-10a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#1C2430"
+        android:pathData="M50,18h40v6h-40z" />
+    <path
+        android:fillColor="#8A95A6"
+        android:pathData="M50,30h70v5h-70z" />
+    <path
+        android:fillColor="#E6ECF5"
+        android:pathData="M142,28a16,16 0,1 1,32 0a16,16 0,1 1,-32 0z" />
+    <path
+        android:fillColor="#E6ECF5"
+        android:pathData="M180,28a16,16 0,1 1,32 0a16,16 0,1 1,-32 0z" />
+    <path
+        android:fillColor="#E6ECF5"
+        android:pathData="M218,28a14,14 0,1 1,28 0a14,14 0,1 1,-28 0z" />
+</vector>

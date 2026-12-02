@@ -22,8 +22,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.finday.app.data.mms.Attachment
+import com.finday.app.data.mms.MmsRepository
+import com.finday.app.data.mms.PendingShare
 
-internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED }
+internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED }
 
 /**
  * État d'une discussion. Les messages sont chargés par pages de 300 : une
@@ -50,9 +52,13 @@ internal class ConversationViewModel(
     /** Photos jointes : présentes, le message part en MMS (CDC 8). */
     val attachments: StateFlow<List<Attachment>> = _attachments
 
-    fun addAttachment(uri: android.net.Uri, mimeType: String) {
-        if (_attachments.value.none { it.uri == uri } && _attachments.value.size < 5) {
-            _attachments.value = _attachments.value + Attachment(uri, mimeType)
+    fun addAttachment(a: Attachment?) {
+        if (a == null) {
+            _events.tryEmit(ConversationEvent.ATTACH_FAILED)
+            return
+        }
+        if (_attachments.value.none { it.uri == a.uri } && _attachments.value.size < 5) {
+            _attachments.value = _attachments.value + a
         }
     }
 
@@ -70,6 +76,11 @@ internal class ConversationViewModel(
     val events: SharedFlow<ConversationEvent> = _events
 
     private var pret = false
+
+    init {
+        // Photos ou vidéos partagées depuis une autre application (CDC 7).
+        PendingShare.take().takeIf { it.isNotEmpty() }?.let { _attachments.value = it }
+    }
 
     val messages: StateFlow<List<Message>?> = combine(_thread, limit) { t, l -> t to l }
         .flatMapLatest { (t, l) -> if (t <= 0L) flowOf<List<Message>?>(emptyList()) else c.sms.observeMessages(t, l) }
@@ -122,6 +133,12 @@ internal class ConversationViewModel(
             when (resultat) {
                 SendResult.Queued -> Unit
                 SendResult.NoPermission -> _events.emit(ConversationEvent.NO_PERMISSION)
+                SendResult.Failed(MmsRepository.ECHEC_TAILLE) -> {
+                    // On rend les pièces pour que l'utilisateur en retire une.
+                    _attachments.value = pieces
+                    if (text.value.isEmpty()) text.value = corps
+                    _events.emit(ConversationEvent.TOO_BIG)
+                }
                 else -> _events.emit(ConversationEvent.SEND_FAILED)
             }
             if (_thread.value <= 0) {

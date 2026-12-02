@@ -121,4 +121,13 @@
     <string name="msg_mms_send_failed">Le MMS n\'a pas pu être envoyé.</string>
     <string name="msg_open_attachment">Ouvrir</string>
     <string name="msg_mms_label">MMS</string>
+    <string name="msg_pane_empty_title">Aucune conversation ouverte</string>
+    <string name="msg_pane_empty_text">Choisissez une conversation dans la liste.</string>
+    <!-- Pièces jointes et partage (CDC 7, 8) -->
+    <string name="msg_attach_media">Photo ou vidéo</string>
+    <string name="msg_attach_file">Fichier</string>
+    <string name="msg_attach_contact">Contact</string>
+    <string name="msg_attach_failed">Impossible de joindre cet élément.</string>
+    <string name="msg_mms_too_big_size">Pièce trop lourde pour un MMS : %1$s au plus chez votre opérateur.</string>
+    <string name="msg_share_pending">%1$d pièce(s) à envoyer : choisissez le destinataire.</string>
 </resources>

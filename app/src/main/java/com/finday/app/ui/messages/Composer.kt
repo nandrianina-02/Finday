@@ -45,6 +45,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +83,7 @@ internal fun Composer(
     onQuickReplies: () -> Unit,
     modifier: Modifier = Modifier,
     attachments: List<Attachment> = emptyList(),
-    onAttach: (() -> Unit)? = null,
+    attach: AttachActions? = null,
     onRemoveAttachment: (Attachment) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -103,12 +105,7 @@ internal fun Composer(
         ) {
             items(attachments, key = { it.uri.toString() }) { a ->
                 Box {
-                    coil.compose.AsyncImage(
-                        model = a.uri,
-                        contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
-                    )
+                    AttachmentThumb(a)
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
@@ -146,9 +143,13 @@ internal fun Composer(
             IconButton(onClick = onQuickReplies) {
                 Icon(Icons.Outlined.Bolt, stringResource(R.string.msg_quick_replies), tint = scheme.onSurfaceVariant)
             }
-            if (onAttach != null) {
-                IconButton(onClick = onAttach, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.msg_attach), tint = scheme.onSurfaceVariant)
+            if (attach != null) {
+                Box {
+                    var menuPieces by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menuPieces = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.msg_attach), tint = scheme.onSurfaceVariant)
+                    }
+                    AttachMenu(expanded = menuPieces, onDismiss = { menuPieces = false }, actions = attach)
                 }
             }
             Box(Modifier.weight(1f).padding(vertical = 12.dp)) {

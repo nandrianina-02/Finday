@@ -75,4 +75,18 @@
     <string name="channel_ongoing_calls">Ongoing call</string>
     <string name="channel_sending">Message sending</string>
     <string name="channel_backup">Backup</string>
+    <!-- Home screen widget (CDC 19) -->
+    <string name="widget_description">Unread messages, missed calls and Finday shortcuts</string>
+    <string name="widget_no_unread">No unread messages</string>
+    <plurals name="widget_unread">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
+    <plurals name="widget_missed">
+        <item quantity="one">%1$d missed call</item>
+        <item quantity="other">%1$d missed calls</item>
+    </plurals>
+
+    <!-- Reception before first unlock (CDC 19) -->
+    <string name="locked_message_text">Unlock your phone to read it.</string>
 </resources>

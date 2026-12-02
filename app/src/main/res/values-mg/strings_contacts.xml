@@ -73,8 +73,6 @@
     <string name="contact_type_home">Trano</string>
     <string name="contact_type_work">Asa</string>
     <string name="contact_type_other">Hafa</string>
-    <string name="contact_edit_photo">Hanova ny sary</string>
-    <string name="contact_edit_photo_hint">Ao amin\'ny fanovana mpifandray an\'ny Android no anovana ny sary.</string>
     <string name="contact_discard_title">Hanafoana ny fanovana ve?</string>
     <string name="contact_discard_text">Ho very ny fanovana tsy voatahiry.</string>
     <string name="contact_discard">Hanafoana</string>
@@ -89,4 +87,37 @@
     <string name="contact_merge_text">Atambatry ny Android ho mpifandray iray ireo. Tsy misy vaovao voafafa.</string>
     <string name="contact_merge_done">Voatambatra</string>
     <string name="contact_merge_failed">Tsy afaka natambatra</string>
+
+    <!-- Photo et groupes (CDC 10) -->
+    <string name="contact_photo_add">Hampiditra sary</string>
+    <string name="contact_photo_change">Hanova ny sary</string>
+    <string name="contact_photo_choose">Hisafidy sary</string>
+    <string name="contact_photo_remove">Esory ny sary</string>
+    <string name="contact_photo_failed">Tsy voatahiry ny sary.</string>
+    <string name="contact_groups">Vondrona</string>
+    <string name="contact_groups_empty">Tsy misy vondrona</string>
+    <string name="contact_groups_empty_text">Mamorona vondrona raha handefa hafatra amin\'ny mpifandray maromaro indray mandeha.</string>
+    <string name="contact_group_new">Vondrona vaovao</string>
+    <string name="contact_group_name">Anaran\'ny vondrona</string>
+    <string name="contact_group_write">Handefa hafatra amin\'ny vondrona</string>
+    <string name="contact_group_rename">Hanova anarana</string>
+    <string name="contact_group_delete">Hamafa ny vondrona</string>
+    <string name="contact_group_delete_text">Ho voafafa ny vondrona « %1$s ». Mijanona ao amin\'ny lisitrao ireo mpifandray ao aminy.</string>
+    <string name="contact_group_add_members">Hanampy</string>
+    <string name="contact_group_no_members">Tsy misy mpikambana ity vondrona ity</string>
+    <string name="contact_group_remove_member">Esory amin\'ny vondrona i %1$s</string>
+    <string name="contact_group_pick_hint">Fidio ireo mpifandray</string>
+    <string name="contact_group_create_empty">Hamorona foana</string>
+    <string name="contact_group_add_count">Hanampy (%1$d)</string>
+    <string name="contact_group_unsupported_title">Tsy azo atao ny vondrona</string>
+    <string name="contact_group_unsupported_text">Kaonty iray (Google, mpanamboatra) no tompon\'ny vondrona. Tsy manana kaonty mpifandray mandray vondrona ity finday ity : ampio kaonty ao amin\'ny fandrindrana Android raha hamorona.</string>
+    <string name="contact_pick_one">Misafidiana mpifandray</string>
+    <plurals name="contact_group_members">
+        <item quantity="one">Mpikambana %1$d</item>
+        <item quantity="other">Mpikambana %1$d</item>
+    </plurals>
+    <plurals name="contact_group_refused">
+        <item quantity="one">Mpifandray %1$d tsy tafiditra : tsy voatahiry ao amin\'ny kaontin\'ny vondrona.</item>
+        <item quantity="other">Mpifandray %1$d tsy tafiditra : tsy voatahiry ao amin\'ny kaontin\'ny vondrona.</item>
+    </plurals>
 </resources>

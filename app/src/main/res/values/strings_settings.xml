@@ -292,4 +292,11 @@
     <string name="lock_unlock">Déverrouiller</string>
     <string name="lock_prompt_title">Déverrouiller Finday</string>
     <string name="lock_prompt_subtitle">Empreinte, visage ou code du téléphone</string>
+    <!-- Sauvegarde des MMS (CDC 16.1) -->
+    <string name="backup_include_mms">MMS</string>
+    <string name="backup_include_mms_hint">Les photos et vidéos des MMS peuvent alourdir nettement le fichier.</string>
+    <string name="backup_export_mms_done">%1$d MMS sauvegardés.</string>
+    <string name="backup_restore_mms_done">%1$d MMS restaurés, %2$d déjà présents.</string>
+    <string name="backup_step_reading_mms">Lecture des MMS</string>
+    <string name="backup_step_restoring_mms">Restauration des MMS</string>
 </resources>

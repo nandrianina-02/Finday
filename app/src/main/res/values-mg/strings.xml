@@ -75,4 +75,18 @@
     <string name="channel_ongoing_calls">Antso mandeha</string>
     <string name="channel_sending">Fandefasana hafatra</string>
     <string name="channel_backup">Tahiry</string>
+    <!-- Widget eo amin'ny efijery fandraisana (CDC 19) -->
+    <string name="widget_description">Hafatra tsy voavaky, antso tsy voaray ary hitsin-dalana Finday</string>
+    <string name="widget_no_unread">Tsy misy hafatra tsy voavaky</string>
+    <plurals name="widget_unread">
+        <item quantity="one">Hafatra tsy voavaky %1$d</item>
+        <item quantity="other">Hafatra tsy voavaky %1$d</item>
+    </plurals>
+    <plurals name="widget_missed">
+        <item quantity="one">Antso tsy voaray %1$d</item>
+        <item quantity="other">Antso tsy voaray %1$d</item>
+    </plurals>
+
+    <!-- Fandraisana alohan'ny famohana voalohany (CDC 19) -->
+    <string name="locked_message_text">Vohay ny finday hamakiana azy.</string>
 </resources>

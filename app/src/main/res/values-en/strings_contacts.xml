@@ -73,8 +73,6 @@
     <string name="contact_type_home">Home</string>
     <string name="contact_type_work">Work</string>
     <string name="contact_type_other">Other</string>
-    <string name="contact_edit_photo">Change photo</string>
-    <string name="contact_edit_photo_hint">The photo is changed in the Android contacts editor.</string>
     <string name="contact_discard_title">Discard changes?</string>
     <string name="contact_discard_text">Unsaved changes will be lost.</string>
     <string name="contact_discard">Discard</string>
@@ -89,4 +87,37 @@
     <string name="contact_merge_text">Android combines these entries into one contact. No information is deleted.</string>
     <string name="contact_merge_done">Contacts merged</string>
     <string name="contact_merge_failed">Couldn\'t merge</string>
+
+    <!-- Photo et groupes (CDC 10) -->
+    <string name="contact_photo_add">Add photo</string>
+    <string name="contact_photo_change">Change photo</string>
+    <string name="contact_photo_choose">Choose a photo</string>
+    <string name="contact_photo_remove">Remove photo</string>
+    <string name="contact_photo_failed">The photo could not be saved.</string>
+    <string name="contact_groups">Groups</string>
+    <string name="contact_groups_empty">No groups</string>
+    <string name="contact_groups_empty_text">Create a group to text several contacts at once.</string>
+    <string name="contact_group_new">New group</string>
+    <string name="contact_group_name">Group name</string>
+    <string name="contact_group_write">Message the group</string>
+    <string name="contact_group_rename">Rename</string>
+    <string name="contact_group_delete">Delete group</string>
+    <string name="contact_group_delete_text">The group “%1$s” will be deleted. Its contacts stay in your address book.</string>
+    <string name="contact_group_add_members">Add</string>
+    <string name="contact_group_no_members">This group has no members</string>
+    <string name="contact_group_remove_member">Remove %1$s from the group</string>
+    <string name="contact_group_pick_hint">Choose contacts</string>
+    <string name="contact_group_create_empty">Create empty</string>
+    <string name="contact_group_add_count">Add (%1$d)</string>
+    <string name="contact_group_unsupported_title">Groups unavailable</string>
+    <string name="contact_group_unsupported_text">A group belongs to an account (Google, manufacturer). This phone has no contacts account that supports groups: add an account in Android settings to create one.</string>
+    <string name="contact_pick_one">Choose a contact</string>
+    <plurals name="contact_group_members">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <plurals name="contact_group_refused">
+        <item quantity="one">%1$d contact could not be added: it is not saved in the group\'s account.</item>
+        <item quantity="other">%1$d contacts could not be added: they are not saved in the group\'s account.</item>
+    </plurals>
 </resources>

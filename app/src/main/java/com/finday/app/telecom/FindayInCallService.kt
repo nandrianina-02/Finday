@@ -66,6 +66,9 @@ class FindayInCallService : InCallService() {
         CallManager.remove(call)
         Journal.event("appel", "fin")
         update()
+        // Le système écrit l'appel dans le journal juste après : le widget
+        // (appels manqués) est mis à jour avec un léger délai (CDC 19).
+        com.finday.app.widget.FindayWidget.refresh(this, 2_000)
     }
 
     @Deprecated("Remplacé par onCallEndpointChanged en API 34, encore appelé.")

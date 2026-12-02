@@ -207,6 +207,9 @@ class MessageNotifier(private val context: Context) {
 
     fun cancel(threadId: Long) {
         nm.cancel(NotificationIds.conversation(threadId))
+        // Conversation ouverte ou marquée lue : le compteur du widget baisse (CDC 19).
+        // Petit délai pour laisser la base enregistrer la lecture.
+        com.finday.app.widget.FindayWidget.refresh(context, 1_500)
     }
 
     companion object {

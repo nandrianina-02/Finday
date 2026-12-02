@@ -76,8 +76,6 @@
     <string name="contact_type_home">Domicile</string>
     <string name="contact_type_work">Travail</string>
     <string name="contact_type_other">Autre</string>
-    <string name="contact_edit_photo">Modifier la photo</string>
-    <string name="contact_edit_photo_hint">La photo se modifie dans l\'éditeur de contacts d\'Android.</string>
     <string name="contact_discard_title">Abandonner les modifications ?</string>
     <string name="contact_discard_text">Les changements non enregistrés seront perdus.</string>
     <string name="contact_discard">Abandonner</string>
@@ -93,4 +91,37 @@
     <string name="contact_merge_text">Android regroupe ces fiches en un seul contact. Aucune information n\'est effacée.</string>
     <string name="contact_merge_done">Fiches fusionnées</string>
     <string name="contact_merge_failed">Fusion impossible</string>
+
+    <!-- Photo et groupes (CDC 10) -->
+    <string name="contact_photo_add">Ajouter une photo</string>
+    <string name="contact_photo_change">Changer la photo</string>
+    <string name="contact_photo_choose">Choisir une photo</string>
+    <string name="contact_photo_remove">Retirer la photo</string>
+    <string name="contact_photo_failed">La photo n\'a pas pu être enregistrée.</string>
+    <string name="contact_groups">Groupes</string>
+    <string name="contact_groups_empty">Aucun groupe</string>
+    <string name="contact_groups_empty_text">Créez un groupe pour écrire à plusieurs contacts d\'un coup.</string>
+    <string name="contact_group_new">Nouveau groupe</string>
+    <string name="contact_group_name">Nom du groupe</string>
+    <string name="contact_group_write">Écrire au groupe</string>
+    <string name="contact_group_rename">Renommer</string>
+    <string name="contact_group_delete">Supprimer le groupe</string>
+    <string name="contact_group_delete_text">Le groupe « %1$s » sera supprimé. Ses contacts restent dans votre répertoire.</string>
+    <string name="contact_group_add_members">Ajouter</string>
+    <string name="contact_group_no_members">Ce groupe n\'a aucun membre</string>
+    <string name="contact_group_remove_member">Retirer %1$s du groupe</string>
+    <string name="contact_group_pick_hint">Choisissez les contacts</string>
+    <string name="contact_group_create_empty">Créer vide</string>
+    <string name="contact_group_add_count">Ajouter (%1$d)</string>
+    <string name="contact_group_unsupported_title">Groupes indisponibles</string>
+    <string name="contact_group_unsupported_text">Un groupe appartient à un compte (Google, fabricant). Ce téléphone n\'a aucun compte de contacts qui accepte les groupes : ajoutez un compte dans les paramètres d\'Android pour en créer.</string>
+    <string name="contact_pick_one">Choisissez un contact</string>
+    <plurals name="contact_group_members">
+        <item quantity="one">%1$d membre</item>
+        <item quantity="other">%1$d membres</item>
+    </plurals>
+    <plurals name="contact_group_refused">
+        <item quantity="one">%1$d contact n\'a pas pu être ajouté : il n\'est pas enregistré dans le compte du groupe.</item>
+        <item quantity="other">%1$d contacts n\'ont pas pu être ajoutés : ils ne sont pas enregistrés dans le compte du groupe.</item>
+    </plurals>
 </resources>

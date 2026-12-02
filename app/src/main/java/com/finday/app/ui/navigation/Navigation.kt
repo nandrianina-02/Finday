@@ -1,5 +1,13 @@
 package com.finday.app.ui.navigation
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
@@ -296,12 +304,15 @@ fun FindayNavHost(
         onDeepLinkHandled()
     }
 
+    // Grand écran (tablette, pliable ouvert) : rail latéral au lieu de la barre du bas (CDC 14.2).
+    val large = LocalConfiguration.current.screenWidthDp >= 600
+
     CompositionLocalProvider(LocalNavigator provides navigator) {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = barreVisible,
+                    visible = barreVisible && !large,
                     enter = slideInVertically(tween(220)) { it } + fadeIn(tween(220)),
                     exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(180)),
                 ) {
@@ -337,10 +348,49 @@ fun FindayNavHost(
                 }
             },
         ) { padding ->
+          Row(Modifier.fillMaxSize().padding(padding)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = barreVisible && large,
+                enter = slideInHorizontally(tween(220)) { -it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(180)) { -it } + fadeOut(tween(180)),
+            ) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Spacer(Modifier.weight(1f))
+                    onglets.forEach { t ->
+                        val selected = route == t.route
+                        val compteur = when (t.route) {
+                            Routes.MESSAGES -> nonLus
+                            Routes.CALLS -> manques
+                            else -> 0
+                        }
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { if (!selected) navigator.tab(t.route) },
+                            icon = {
+                                BadgedBox(badge = {
+                                    if (compteur > 0) Badge(
+                                        containerColor = if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    ) { Text(if (compteur > 99) "99+" else compteur.toString()) }
+                                }) {
+                                    Icon(if (selected) t.iconSelected else t.icon, contentDescription = null)
+                                }
+                            },
+                            label = { Text(stringResource(t.label)) },
+                            colors = NavigationRailItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+            }
             NavHost(
                 navController = controller,
                 startDestination = if (startOnboarding) Routes.ONBOARDING else Routes.MESSAGES,
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 enterTransition = { entree() },
                 exitTransition = { sortie() },
                 popEnterTransition = { retourEntree() },
@@ -417,6 +467,7 @@ fun FindayNavHost(
                     arguments = listOf(navArgument("section") { type = NavType.StringType }),
                 ) { e -> SettingsSectionScreen(section = e.arguments?.getString("section").orEmpty()) }
             }
+          }
         }
     }
 }

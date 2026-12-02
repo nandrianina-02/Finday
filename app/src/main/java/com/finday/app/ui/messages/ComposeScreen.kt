@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.activity.compose.BackHandler
+import com.finday.app.data.mms.MmsRepository
+import com.finday.app.data.mms.PendingShare
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -100,6 +104,19 @@ fun ComposeScreen(to: String?, body: String?) {
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     val focus = remember { FocusRequester() }
     var resultats by remember { mutableStateOf<List<Contact>>(emptyList()) }
+    // Pièces partagées depuis une autre application ou jointes ici (CDC 7, 8) :
+    // la conversation choisie les reprend, ou l'envoi groupé les emporte.
+    val pieces by PendingShare.attachments.collectAsStateWithLifecycle()
+    val joindre = rememberAttachActions { a ->
+        if (a != null) PendingShare.set((PendingShare.attachments.value + a).distinctBy { it.uri }.take(5))
+        else scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_attach_failed)) }
+    }
+
+    fun quitter() {
+        PendingShare.clear()
+        nav.back()
+    }
+    BackHandler { quitter() }
 
     fun ouvrir(numero: String, texte: String) {
         nav.controller.navigate("conversation/0?address=${Uri.encode(numero)}&body=${Uri.encode(texte)}") {
@@ -153,7 +170,7 @@ fun ComposeScreen(to: String?, body: String?) {
             TopAppBar(
                 title = { Text(stringResource(R.string.msg_new_message)) },
                 navigationIcon = {
-                    IconButton(onClick = { nav.back() }) {
+                    IconButton(onClick = { quitter() }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
                     }
                 },
@@ -176,16 +193,30 @@ fun ComposeScreen(to: String?, body: String?) {
                     Composer(
                         value = champ,
                         onValueChange = { champ = it },
+                        attachments = pieces,
+                        attach = joindre,
+                        onRemoveAttachment = { a -> PendingShare.set(PendingShare.attachments.value - a) },
                         onSend = {
                             val texte = champ.text.trim()
                             val dest = destinataires.toList()
-                            if (texte.isNotEmpty()) {
+                            val aJoindre = pieces
+                            if (texte.isNotEmpty() || aJoindre.isNotEmpty()) {
                                 scope.launch {
-                                    when (c.smsSender.send(dest, texte, settings.smsSubscriptionId)) {
+                                    // Avec des pièces, un seul MMS de groupe ; sinon un SMS à chacun.
+                                    val resultat = if (aJoindre.isNotEmpty()) c.mms.send(dest, texte, aJoindre, settings.smsSubscriptionId)
+                                    else c.smsSender.send(dest, texte, settings.smsSubscriptionId)
+                                    when (resultat) {
                                         SendResult.Queued -> {
                                             champ = TextFieldValue("")
+                                            PendingShare.clear()
                                             if (dest.size == 1) ouvrir(dest.first(), "") else nav.back()
                                         }
+                                        SendResult.Failed(MmsRepository.ECHEC_TAILLE) -> snackbar.showSnackbar(
+                                            context.getString(
+                                                R.string.msg_mms_too_big_size,
+                                                android.text.format.Formatter.formatShortFileSize(context, c.mms.maxSize(settings.smsSubscriptionId).toLong()),
+                                            ),
+                                        )
                                         SendResult.NoPermission -> snackbar.showSnackbar(context.getString(R.string.msg_send_no_permission))
                                         else -> snackbar.showSnackbar(context.getString(R.string.msg_send_failed))
                                     }
@@ -251,6 +282,20 @@ fun ComposeScreen(to: String?, body: String?) {
                 }
                 IconButton(onClick = { clavierNumerique = !clavierNumerique }) {
                     Icon(Icons.Rounded.Dialpad, stringResource(R.string.msg_numeric_keyboard))
+                }
+            }
+            if (!plusieurs && pieces.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.msg_share_pending, pieces.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                ) {
+                    items(pieces, key = { it.uri.toString() }) { a -> AttachmentThumb(a) }
                 }
             }
             ListDivider()

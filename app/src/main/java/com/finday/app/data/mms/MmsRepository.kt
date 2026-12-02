@@ -35,7 +35,21 @@ import java.io.File
 import java.util.UUID
 
 /** Pièce choisie par l'utilisateur pour un MMS. */
-data class Attachment(val uri: Uri, val mimeType: String)
+data class Attachment(
+    val uri: Uri,
+    val mimeType: String,
+    /** Nom affiché (fichier, contact) ; null pour une photo. */
+    val name: String? = null,
+    /** Taille en octets si connue, 0 sinon. */
+    val size: Long = 0L,
+) {
+    val isImage: Boolean get() = mimeType.startsWith("image/")
+    val isVideo: Boolean get() = mimeType.startsWith("video/")
+    val isVcard: Boolean get() = mimeType.contains("vcard", ignoreCase = true)
+
+    /** Une photo (hors GIF animé) peut être réduite ; le reste part tel quel (CDC 8). */
+    val isCompressible: Boolean get() = isImage && !mimeType.equals("image/gif", ignoreCase = true)
+}
 
 /**
  * Réception et envoi des MMS (CDC 8). Android se charge du transport par les
@@ -251,19 +265,38 @@ class MmsRepository(
         if (dest.isEmpty()) return@withContext SendResult.NoRecipient
         if (!Roles.isDefaultSms(context)) return@withContext SendResult.NoPermission
         val max = maxSize(subId)
+        // Marge de 10 % pour les en-têtes et la présentation SMIL.
+        val limite = (max * 0.9).toInt()
         val parts = mutableListOf<PduPart>()
-        val images = mutableListOf<String>()
-        // Le budget est partagé entre les images, avec une marge pour les en-têtes.
-        val parImage = if (attachments.isEmpty()) max else ((max * 0.9).toInt() - text.length * 2) / attachments.size
+        val visuels = mutableListOf<Pair<String, String>>()
+        // Vidéos, fichiers et contacts partent tels quels : jamais réencodés.
+        // Le budget restant est partagé entre les photos, qu'on réduit.
+        val fixes = attachments.filterNot { it.isCompressible }.associateWith { a ->
+            runCatching { resolver.openInputStream(a.uri)?.use { it.readBytes() } }.getOrNull()
+                ?: return@withContext SendResult.Failed("lecture")
+        }
+        val poidsFixe = fixes.values.sumOf { it.size } + text.length * 2
+        if (poidsFixe > limite) return@withContext SendResult.Failed(ECHEC_TAILLE)
+        val photos = attachments.count { it.isCompressible }
+        val parPhoto = if (photos == 0) 0 else (limite - poidsFixe) / photos
+        if (photos > 0 && parPhoto < 20 * 1024) return@withContext SendResult.Failed(ECHEC_TAILLE)
         attachments.forEachIndexed { i, a ->
-            val octets = if (a.mimeType.startsWith("image/") && a.mimeType != "image/gif") compresser(a.uri, parImage)
-            else runCatching { resolver.openInputStream(a.uri)?.use { it.readBytes() } }.getOrNull()
-            if (octets == null || octets.size > max) return@withContext SendResult.Failed("taille")
-            val type = if (a.mimeType.startsWith("image/") && a.mimeType != "image/gif") "image/jpeg" else a.mimeType
-            val ext = when (type) { "image/jpeg" -> "jpg"; "image/gif" -> "gif"; "image/png" -> "png"; else -> "bin" }
-            val nom = "image$i.$ext"
-            images += nom
-            parts += PduPart(type, octets, name = nom, contentLocation = nom, contentId = "image$i")
+            val octets: ByteArray
+            val type: String
+            if (a.isCompressible) {
+                octets = compresser(a.uri, parPhoto) ?: return@withContext SendResult.Failed(ECHEC_TAILLE)
+                type = "image/jpeg"
+            } else {
+                octets = fixes.getValue(a)
+                type = if (a.isVcard) "text/x-vCard" else a.mimeType
+            }
+            val nom = nomDePiece(a, type, i)
+            when {
+                type.startsWith("image/") -> visuels += "img" to nom
+                type.startsWith("video/") -> visuels += "video" to nom
+                type.startsWith("audio/") -> visuels += "audio" to nom
+            }
+            parts += PduPart(type, octets, name = nom, contentLocation = nom, contentId = "part$i")
         }
         val texte = text.trim().takeIf { it.isNotEmpty() }
         if (texte != null) {
@@ -272,7 +305,7 @@ class MmsRepository(
         if (parts.isEmpty()) return@withContext SendResult.NoRecipient
         val smil = PduPart(
             "application/smil",
-            MmsPdu.smil(images, if (texte != null) "text0.txt" else null).toByteArray(Charsets.UTF_8),
+            MmsPdu.smilMedia(visuels, if (texte != null) "text0.txt" else null).toByteArray(Charsets.UTF_8),
             name = "smil.xml", contentLocation = "smil.xml", contentId = "smil", charset = 106,
         )
         val tout = listOf(smil) + parts
@@ -317,6 +350,31 @@ class MmsRepository(
             )
     }
 
+    /**
+     * Nom de pièce en ASCII : certains serveurs MMS et téléphones anciens
+     * refusent ou tronquent les noms accentués.
+     */
+    private fun nomDePiece(a: Attachment, type: String, i: Int): String {
+        val ext = when {
+            type == "image/jpeg" -> "jpg"
+            type == "text/x-vCard" -> "vcf"
+            else -> android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type) ?: "bin"
+        }
+        val base = a.name?.substringBeforeLast('.')
+            ?.let { java.text.Normalizer.normalize(it, java.text.Normalizer.Form.NFD) }
+            ?.replace(Regex("[^A-Za-z0-9_-]"), "_")
+            ?.trim('_')
+            ?.take(40)
+            ?.takeIf { it.isNotEmpty() }
+        val prefixe = when {
+            type.startsWith("image/") -> "image"
+            type.startsWith("video/") -> "video"
+            a.isVcard -> "contact"
+            else -> "fichier"
+        }
+        return "${base ?: prefixe + i}.$ext"
+    }
+
     fun onSent(id: Long, path: String?, ok: Boolean) {
         path?.let { File(it).delete() }
         setBox(id, if (ok) Telephony.Mms.MESSAGE_BOX_SENT else Telephony.Mms.MESSAGE_BOX_FAILED)
@@ -358,6 +416,42 @@ class MmsRepository(
         }
         null
     }.getOrNull()
+
+    /**
+     * Réinsère un MMS sauvegardé (CDC 16.1), par les mêmes écritures que la
+     * réception et l'envoi. L'identifiant de SIM n'est pas restauré : il
+     * change d'un appareil à l'autre. Retourne vrai si le message est écrit.
+     */
+    fun insertStored(
+        box: Int,
+        dateMs: Long,
+        read: Boolean,
+        subject: String?,
+        messageType: Int,
+        addresses: List<Pair<String, Int>>,
+        parts: List<PduPart>,
+    ): Boolean {
+        val reel = addresses.filter { it.first.isNotBlank() && it.first != "insert-address-token" }
+        val de = reel.filter { it.second == ADDR_FROM }.map { it.first }
+        val autres = reel.filter { it.second != ADDR_FROM }.map { it.first }
+        // Même règle qu'à la réception : un MMS reçu à deux ne garde que
+        // l'expéditeur ; un envoi garde tous ses destinataires.
+        val brut = if (box == Telephony.Mms.MESSAGE_BOX_INBOX) {
+            de + (if (autres.size > 1) autres.filterNot { estMoi(it) } else emptyList())
+        } else {
+            autres
+        }
+        val participants = brut.distinctBy { PhoneNumbers.key(it) }
+        if (participants.isEmpty()) return false
+        val thread = runCatching { Telephony.Threads.getOrCreateThreadId(context, participants.toSet()) }.getOrNull() ?: return false
+        val id = insertMessage(
+            thread = thread, box = box, type = messageType, dateMs = dateMs, subject = subject,
+            messageId = null, transactionId = null, subId = -1, read = read, contentLocation = null,
+        ) ?: return false
+        addresses.forEach { (adresse, type) -> insertAddress(id, adresse, type) }
+        parts.forEach { insertPart(id, it) }
+        return true
+    }
 
     // --- Écriture dans la base MMS d'Android ---
 
@@ -426,6 +520,8 @@ class MmsRepository(
     }
 
     companion object {
+        /** Raison d'échec quand les pièces dépassent la taille permise par l'opérateur. */
+        const val ECHEC_TAILLE = "taille"
         private const val ADDR_FROM = 137
         private const val ADDR_TO = 151
         private const val ADDR_CC = 130

@@ -272,4 +272,11 @@
     <string name="lock_unlock">Unlock</string>
     <string name="lock_prompt_title">Unlock Finday</string>
     <string name="lock_prompt_subtitle">Fingerprint, face or phone PIN</string>
+    <!-- Sauvegarde des MMS (CDC 16.1) -->
+    <string name="backup_include_mms">MMS</string>
+    <string name="backup_include_mms_hint">Photos and videos in MMS can make the file much larger.</string>
+    <string name="backup_export_mms_done">%1$d MMS backed up.</string>
+    <string name="backup_restore_mms_done">%1$d MMS restored, %2$d already present.</string>
+    <string name="backup_step_reading_mms">Reading MMS</string>
+    <string name="backup_step_restoring_mms">Restoring MMS</string>
 </resources>

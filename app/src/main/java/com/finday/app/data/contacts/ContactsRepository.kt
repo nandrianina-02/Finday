@@ -442,4 +442,214 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
 
     /** Contacts favoris, accessibles depuis le clavier (CDC 4). */
     fun favorites(): Flow<List<Contact>> = contacts.map { list -> list.orEmpty().filter { it.starred } }
+
+    // --- Photo du contact (CDC 10) ---
+
+    /** Contacts bruts qui composent un contact agrégé. */
+    suspend fun rawContactIds(contactId: Long): List<Long> = withContext(Dispatchers.IO) {
+        resolver.safeQuery(RawContacts.CONTENT_URI, arrayOf(RawContacts._ID), "${RawContacts.CONTACT_ID} = ?", arrayOf(contactId.toString()), null)
+            ?.use { c -> buildList { while (c.moveToNext()) add(c.long(RawContacts._ID)) } }.orEmpty()
+    }
+
+    /**
+     * Écrit la photo en pleine définition : le fournisseur en tire lui-même
+     * la vignette. Passer par DisplayPhoto évite de stocker une image lourde
+     * dans la table des données.
+     */
+    suspend fun setPhoto(rawContactId: Long, jpeg: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val uri = Uri.withAppendedPath(
+                ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawContactId),
+                RawContacts.DisplayPhoto.CONTENT_DIRECTORY,
+            )
+            resolver.openAssetFileDescriptor(uri, "rw")?.use { fd ->
+                fd.createOutputStream().use { it.write(jpeg) }
+            } != null
+        }.getOrDefault(false)
+    }
+
+    /** Retire la photo de tous les contacts bruts du contact, sinon une autre resterait affichée. */
+    suspend fun removePhoto(contactId: Long): Boolean = withContext(Dispatchers.IO) {
+        val raws = rawContactIds(contactId)
+        if (raws.isEmpty()) return@withContext false
+        runCatching {
+            resolver.delete(
+                Data.CONTENT_URI,
+                "${Data.RAW_CONTACT_ID} IN (${raws.joinToString(",")}) AND ${Data.MIMETYPE} = ?",
+                arrayOf(CommonDataKinds.Photo.CONTENT_ITEM_TYPE),
+            ) >= 0
+        }.getOrDefault(false)
+    }
+
+    // --- Groupes de contacts (CDC 10, V1.5) ---
+
+    /**
+     * Groupes créés par l'utilisateur. Les groupes système (« Mes contacts »,
+     * « Favoris » de Google) sont écartés : ils doublent des notions déjà
+     * présentes dans Finday.
+     */
+    suspend fun groups(): List<ContactGroup> = withContext(Dispatchers.IO) {
+        if (!canRead()) return@withContext emptyList()
+        resolver.safeQuery(
+            ContactsContract.Groups.CONTENT_SUMMARY_URI,
+            arrayOf(
+                ContactsContract.Groups._ID, ContactsContract.Groups.TITLE, ContactsContract.Groups.ACCOUNT_NAME,
+                ContactsContract.Groups.ACCOUNT_TYPE, ContactsContract.Groups.SUMMARY_COUNT, ContactsContract.Groups.GROUP_IS_READ_ONLY,
+            ),
+            "${ContactsContract.Groups.DELETED} = 0 AND (${ContactsContract.Groups.SYSTEM_ID} IS NULL OR ${ContactsContract.Groups.SYSTEM_ID} = '')" +
+                " AND ${ContactsContract.Groups.AUTO_ADD} = 0",
+            null,
+            "${ContactsContract.Groups.TITLE} COLLATE LOCALIZED ASC",
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val titre = c.str(ContactsContract.Groups.TITLE)?.takeIf { it.isNotBlank() } ?: continue
+                    add(
+                        ContactGroup(
+                            id = c.long(ContactsContract.Groups._ID),
+                            title = titre,
+                            accountName = c.str(ContactsContract.Groups.ACCOUNT_NAME),
+                            accountType = c.str(ContactsContract.Groups.ACCOUNT_TYPE),
+                            memberCount = c.int(ContactsContract.Groups.SUMMARY_COUNT),
+                            readOnly = c.int(ContactsContract.Groups.GROUP_IS_READ_ONLY) == 1,
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+    }
+
+    /** Identifiants des contacts membres d'un groupe. */
+    suspend fun memberIds(groupId: Long): Set<Long> = withContext(Dispatchers.IO) {
+        resolver.safeQuery(
+            Data.CONTENT_URI, arrayOf(Data.CONTACT_ID),
+            "${Data.MIMETYPE} = ? AND ${CommonDataKinds.GroupMembership.GROUP_ROW_ID} = ?",
+            arrayOf(CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE, groupId.toString()), null,
+        )?.use { c -> buildSet { while (c.moveToNext()) add(c.long(Data.CONTACT_ID)) } }.orEmpty()
+    }
+
+    /** Groupes dont fait partie un contact, pour sa fiche. */
+    suspend fun groupsOf(contactId: Long): List<ContactGroup> {
+        val ids = withContext(Dispatchers.IO) {
+            resolver.safeQuery(
+                Data.CONTENT_URI, arrayOf(CommonDataKinds.GroupMembership.GROUP_ROW_ID),
+                "${Data.CONTACT_ID} = ? AND ${Data.MIMETYPE} = ?",
+                arrayOf(contactId.toString(), CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE), null,
+            )?.use { c -> buildSet { while (c.moveToNext()) add(c.long(CommonDataKinds.GroupMembership.GROUP_ROW_ID)) } }.orEmpty()
+        }
+        if (ids.isEmpty()) return emptyList()
+        return groups().filter { it.id in ids }
+    }
+
+    /** Comptes (type, nom) des contacts bruts d'un contact ; null pour un contact local à l'appareil. */
+    private fun rawAccounts(contactId: Long): List<Triple<Long, String?, String?>> =
+        resolver.safeQuery(
+            RawContacts.CONTENT_URI,
+            arrayOf(RawContacts._ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
+            "${RawContacts.CONTACT_ID} = ? AND ${RawContacts.DELETED} = 0", arrayOf(contactId.toString()), null,
+        )?.use { c ->
+            buildList { while (c.moveToNext()) add(Triple(c.long(RawContacts._ID), c.str(RawContacts.ACCOUNT_TYPE), c.str(RawContacts.ACCOUNT_NAME))) }
+        }.orEmpty()
+
+    /**
+     * Crée un groupe. Un groupe appartient à un compte Android : on prend
+     * celui du premier membre choisi, sinon celui d'un groupe existant. Sans
+     * compte qui accepte les groupes, la création échoue et l'écran le dit
+     * (CDC 22) au lieu de faire semblant.
+     */
+    suspend fun createGroup(title: String, firstMembers: Collection<Long>): GroupResult = withContext(Dispatchers.IO) {
+        val compte = firstMembers.asSequence()
+            .flatMap { rawAccounts(it).asSequence() }
+            .firstOrNull { !it.second.isNullOrBlank() }
+            ?.let { it.second to it.third }
+            ?: groups().firstOrNull { !it.accountType.isNullOrBlank() }?.let { it.accountType to it.accountName }
+        val uri = runCatching {
+            resolver.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply {
+                put(ContactsContract.Groups.TITLE, title.trim())
+                put(ContactsContract.Groups.GROUP_VISIBLE, 1)
+                put(ContactsContract.Groups.ACCOUNT_TYPE, compte?.first)
+                put(ContactsContract.Groups.ACCOUNT_NAME, compte?.second)
+            })
+        }.getOrNull()
+        val id = uri?.let { runCatching { ContentUris.parseId(it) }.getOrNull() }
+        if (id == null || id <= 0) return@withContext GroupResult.Unsupported
+        val refus = if (firstMembers.isEmpty()) 0 else addMembers(id, firstMembers)
+        GroupResult.Created(id, refus)
+    }
+
+    suspend fun renameGroup(groupId: Long, title: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            resolver.update(
+                ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, groupId),
+                android.content.ContentValues().apply { put(ContactsContract.Groups.TITLE, title.trim()) },
+                null, null,
+            ) > 0
+        }.getOrDefault(false)
+    }
+
+    /** Supprime le groupe ; ses contacts restent dans le répertoire. */
+    suspend fun deleteGroup(groupId: Long): Boolean = withContext(Dispatchers.IO) {
+        runCatching { resolver.delete(ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, groupId), null, null) > 0 }
+            .getOrDefault(false)
+    }
+
+    /**
+     * Ajoute des contacts au groupe. L'appartenance s'écrit sur un contact
+     * brut du même compte que le groupe ; un contact qui n'a pas de fiche
+     * dans ce compte ne peut pas y entrer. Retourne le nombre de refus.
+     */
+    suspend fun addMembers(groupId: Long, contactIds: Collection<Long>): Int = withContext(Dispatchers.IO) {
+        val groupe = resolver.safeQuery(
+            ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, groupId),
+            arrayOf(ContactsContract.Groups.ACCOUNT_TYPE, ContactsContract.Groups.ACCOUNT_NAME),
+        )?.use { c -> if (c.moveToFirst()) c.str(ContactsContract.Groups.ACCOUNT_TYPE) to c.str(ContactsContract.Groups.ACCOUNT_NAME) else null }
+            ?: return@withContext contactIds.size
+        val deja = memberIds(groupId)
+        val ops = ArrayList<ContentProviderOperation>()
+        var refus = 0
+        contactIds.filter { it !in deja }.forEach { id ->
+            val raw = rawAccounts(id).firstOrNull { it.second.orEmpty() == groupe.first.orEmpty() && it.third.orEmpty() == groupe.second.orEmpty() }
+            if (raw == null) {
+                refus++
+            } else {
+                ops += ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                    .withValue(Data.RAW_CONTACT_ID, raw.first)
+                    .withValue(Data.MIMETYPE, CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE)
+                    .withValue(CommonDataKinds.GroupMembership.GROUP_ROW_ID, groupId)
+                    .build()
+            }
+        }
+        if (ops.isNotEmpty() && runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ops) }.isFailure) {
+            refus += ops.size
+        }
+        refus
+    }
+
+    suspend fun removeMembers(groupId: Long, contactIds: Collection<Long>): Boolean = withContext(Dispatchers.IO) {
+        val raws = contactIds.flatMap { rawContactIds(it) }
+        if (raws.isEmpty()) return@withContext false
+        runCatching {
+            resolver.delete(
+                Data.CONTENT_URI,
+                "${Data.RAW_CONTACT_ID} IN (${raws.joinToString(",")}) AND ${Data.MIMETYPE} = ? AND ${CommonDataKinds.GroupMembership.GROUP_ROW_ID} = ?",
+                arrayOf(CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE, groupId.toString()),
+            ) > 0
+        }.getOrDefault(false)
+    }
+}
+
+/** Groupe de contacts d'un compte Android (CDC 10). */
+data class ContactGroup(
+    val id: Long,
+    val title: String,
+    val accountName: String?,
+    val accountType: String?,
+    val memberCount: Int,
+    val readOnly: Boolean,
+)
+
+sealed interface GroupResult {
+    /** [refused] : contacts qui n'ont pas pu entrer, faute de fiche dans le compte du groupe. */
+    data class Created(val id: Long, val refused: Int) : GroupResult
+    data object Unsupported : GroupResult
 }

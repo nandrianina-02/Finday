@@ -76,6 +76,15 @@
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="text/x-vcard" />
                 <data android:mimeType="text/vcard" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <!-- Plusieurs photos partagées d'un coup : un seul MMS (CDC 7). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
             </intent-filter>
 
             <!-- Téléphone : composer un numéro. -->
@@ -137,8 +146,11 @@
         </receiver>
 
         <!-- Réception des SMS, réservée à l'application SMS par défaut. -->
+        <!-- directBootAware : un SMS reçu juste après un redémarrage, avant le
+             premier déverrouillage, est enregistré et signalé (CDC 19). -->
         <receiver
             android:name=".sms.SmsDeliverReceiver"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
@@ -179,9 +191,32 @@
             android:name=".sms.MmsResultReceiver"
             android:exported="false" />
 
+        <!-- Après le premier déverrouillage : remplace l'avis sans contenu des
+             SMS reçus pendant le verrouillage par les vraies notifications (CDC 19). -->
+        <receiver
+            android:name=".sms.UnlockReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".sms.MessageActionReceiver"
             android:exported="false" />
+
+        <!-- Widget d'écran d'accueil (CDC 19). -->
+        <receiver
+            android:name=".widget.FindayWidget"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

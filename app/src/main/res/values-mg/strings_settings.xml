@@ -272,4 +272,11 @@
     <string name="lock_unlock">Sokafy</string>
     <string name="lock_prompt_title">Sokafy i Finday</string>
     <string name="lock_prompt_subtitle">Dian-tanana, tarehy na kaodin\'ny finday</string>
+    <!-- Sauvegarde des MMS (CDC 16.1) -->
+    <string name="backup_include_mms">MMS</string>
+    <string name="backup_include_mms_hint">Mety hampavesatra be ny rakitra ireo sary sy horonantsary ao amin\'ny MMS.</string>
+    <string name="backup_export_mms_done">MMS %1$d voatahiry.</string>
+    <string name="backup_restore_mms_done">MMS %1$d naverina, %2$d efa nisy.</string>
+    <string name="backup_step_reading_mms">Mamaky ny MMS</string>
+    <string name="backup_step_restoring_mms">Mamerina ny MMS</string>
 </resources>

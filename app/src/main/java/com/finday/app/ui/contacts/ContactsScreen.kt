@@ -1,5 +1,15 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.core.theme.FindayTheme
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.Crossfade
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
@@ -124,6 +134,10 @@ private sealed interface Entry {
         override val key: String get() = "favoris"
     }
 
+    data object Groups : Entry {
+        override val key: String get() = "groupes"
+    }
+
     data class Count(val n: Int) : Entry {
         override val key: String get() = "nombre"
     }
@@ -162,6 +176,14 @@ fun ContactsScreen() {
     var clesExport by remember { mutableStateOf<List<String>>(emptyList()) }
     val selectionActive = selection.isNotEmpty()
     val listState = rememberLazyListState()
+    var groupesOuverts by remember { mutableStateOf(false) }
+    // Grand écran (tablette, pliable ouvert) : liste et fiche côte à côte (CDC 14.2).
+    val large = LocalConfiguration.current.screenWidthDp >= 600
+    var choisi by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    fun ouvrir(c: Contact) {
+        if (large) choisi = c.id else nav.contact(c.id)
+    }
 
     // Recherche : filtrage immédiat par nom et numéro, puis recherche complète
     // (e-mails compris) après une courte pause de frappe (CDC 10).
@@ -197,6 +219,7 @@ fun ContactsScreen() {
     val entrees = remember(affiches, favoris, recherche) {
         buildList {
             if (!recherche && favoris.isNotEmpty()) add(Entry.Favorites)
+            if (!recherche) add(Entry.Groups)
             add(Entry.Count(affiches.size))
             // Regroupement par initiale en gardant l'ordre du fournisseur : un
             // en-tête n'apparaît qu'une fois même si le tri système les entrelace.
@@ -270,7 +293,10 @@ fun ContactsScreen() {
     BackHandler(enabled = selectionActive) { selection = emptySet() }
     BackHandler(enabled = !selectionActive && recherche) { query = "" }
 
+    Box(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize()) {
     Scaffold(
+        modifier = Modifier.weight(if (large) 0.4f else 1f),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -439,10 +465,16 @@ fun ContactsScreen() {
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             items(favoris, key = { it.id }) { c ->
-                                                FavoriteChip(c, onClick = { nav.contact(c.id) })
+                                                FavoriteChip(c, onClick = { ouvrir(c) })
                                             }
                                         }
                                         Spacer(Modifier.height(8.dp))
+                                        ListDivider()
+                                    }
+                                }
+                                Entry.Groups -> item(key = e.key, contentType = "groupes") {
+                                    Column(Modifier.animateItem()) {
+                                        GroupsEntry(onClick = { groupesOuverts = true })
                                         ListDivider()
                                     }
                                 }
@@ -470,7 +502,8 @@ fun ContactsScreen() {
                                     ContactRow(
                                         contact = c,
                                         selected = c.id in selection,
-                                        onClick = { if (selectionActive) basculer(c) else nav.contact(c.id) },
+                                        current = large && c.id == choisi,
+                                        onClick = { if (selectionActive) basculer(c) else ouvrir(c) },
                                         onLongClick = { basculer(c) },
                                         modifier = Modifier.animateItem(),
                                     )
@@ -490,6 +523,38 @@ fun ContactsScreen() {
                 }
             }
         }
+    }
+
+    if (large) {
+        VerticalDivider(thickness = 0.6.dp, color = FindayTheme.colors.divider)
+        Box(Modifier.weight(0.6f).fillMaxHeight()) {
+            val id = choisi
+            Crossfade(targetState = id, animationSpec = tween(220), label = "fiche") { cible ->
+                if (cible != null && perm.granted) {
+                    // Une fiche neuve par contact : filtres et défilement repartent de zéro.
+                    key(cible) {
+                        ContactDetailContent(id = cible, embedded = true, onGone = { choisi = null })
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            icon = Icons.Rounded.Person,
+                            title = stringResource(R.string.contact_pick_one),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    androidx.compose.animation.AnimatedVisibility(
+        visible = groupesOuverts,
+        enter = slideInHorizontally(tween(300)) { it / 5 } + fadeIn(tween(220)),
+        exit = slideOutHorizontally(tween(240)) { it / 5 } + fadeOut(tween(180)),
+    ) {
+        GroupsPanel(onClose = { groupesOuverts = false })
+    }
     }
 
     if (confirmerSuppression) {
@@ -531,9 +596,15 @@ private fun ContactRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    current: Boolean = false,
 ) {
     val fond by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        when {
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            // Contact affiché dans la colonne de droite sur grand écran.
+            current -> MaterialTheme.colorScheme.secondaryContainer
+            else -> Color.Transparent
+        },
         animationSpec = tween(180),
         label = "fond",
     )

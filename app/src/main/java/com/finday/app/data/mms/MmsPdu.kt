@@ -434,6 +434,27 @@ object MmsPdu {
         return w.out.toByteArray()
     }
 
+    /**
+     * Présentation SMIL pour des médias de types variés : chaque paire est
+     * (balise SMIL « img », « video » ou « audio », nom de la pièce). Les
+     * fichiers et contacts n'y figurent pas : ils restent des pièces jointes.
+     */
+    fun smilMedia(media: List<Pair<String, String>>, textLocation: String?): String = buildString {
+        append("<smil><head><layout><root-layout/>")
+        append("<region id=\"Image\" fit=\"meet\" top=\"0\" left=\"0\" height=\"80%\" width=\"100%\"/>")
+        append("<region id=\"Text\" top=\"80%\" left=\"0\" height=\"20%\" width=\"100%\"/>")
+        append("</layout></head><body>")
+        if (media.isEmpty() && textLocation != null) {
+            append("<par dur=\"5000ms\"><text src=\"$textLocation\" region=\"Text\"/></par>")
+        }
+        media.forEachIndexed { i, (balise, nom) ->
+            append("<par dur=\"5000ms\"><$balise src=\"$nom\" region=\"Image\"/>")
+            if (i == 0 && textLocation != null) append("<text src=\"$textLocation\" region=\"Text\"/>")
+            append("</par>")
+        }
+        append("</body></smil>")
+    }
+
     /** Présentation SMIL minimale : une image et/ou un texte par diapositive. */
     fun smil(imageLocations: List<String>, textLocation: String?): String = buildString {
         append("<smil><head><layout><root-layout/>")

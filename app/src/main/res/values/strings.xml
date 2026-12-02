@@ -82,4 +82,21 @@
     <string name="channel_ongoing_calls">Appel en cours</string>
     <string name="channel_sending">Envoi des messages</string>
     <string name="channel_backup">Sauvegarde</string>
+    <!-- Widget d'écran d'accueil (CDC 19) -->
+    <string name="widget_description">Messages non lus, appels manqués et raccourcis de Finday</string>
+    <string name="widget_no_unread">Aucun message non lu</string>
+    <string name="widget_separator" translatable="false">" · "</string>
+    <plurals name="widget_unread">
+        <item quantity="one">%1$d message non lu</item>
+        <item quantity="many">%1$d messages non lus</item>
+        <item quantity="other">%1$d messages non lus</item>
+    </plurals>
+    <plurals name="widget_missed">
+        <item quantity="one">%1$d appel manqué</item>
+        <item quantity="many">%1$d appels manqués</item>
+        <item quantity="other">%1$d appels manqués</item>
+    </plurals>
+
+    <!-- Réception avant le premier déverrouillage (CDC 19) -->
+    <string name="locked_message_text">Déverrouillez le téléphone pour le lire.</string>
 </resources>

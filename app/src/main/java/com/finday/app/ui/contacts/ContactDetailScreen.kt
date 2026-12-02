@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.Person
@@ -54,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -101,6 +104,7 @@ import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.calls.CallEntry
 import com.finday.app.data.calls.CallType
 import com.finday.app.data.contacts.ContactDetail
+import com.finday.app.data.contacts.ContactGroup
 import com.finday.app.data.sms.Box
 import com.finday.app.data.sms.Message
 import com.finday.app.ui.navigation.LocalNavigator
@@ -143,9 +147,20 @@ private enum class NumberAction { CALL, MESSAGE }
 
 private const val APERCU_HISTORIQUE = 30
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ContactDetailScreen(id: Long) {
+    val nav = LocalNavigator.current
+    ContactDetailContent(id = id, embedded = false, onGone = { nav.back() })
+}
+
+/**
+ * Contenu de la fiche. [embedded] : affichée dans la colonne de droite sur
+ * grand écran (CDC 14.2), sans bouton retour ; [onGone] est appelé quand le
+ * contact vient d'être supprimé.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Unit) {
     val context = LocalContext.current
     val container = context.app
     val nav = LocalNavigator.current
@@ -165,6 +180,7 @@ fun ContactDetailScreen(id: Long) {
     var choixNumero by remember { mutableStateOf<NumberAction?>(null) }
     var confirmerSuppression by remember { mutableStateOf(false) }
     var confirmerBlocage by remember { mutableStateOf(false) }
+    var groupes by remember { mutableStateOf<List<ContactGroup>>(emptyList()) }
 
     // Relu à chaque retour sur l'écran : le contact a pu être modifié ou
     // supprimé ailleurs, et on n'affiche jamais une donnée disparue (CDC 11).
@@ -182,6 +198,7 @@ fun ContactDetailScreen(id: Long) {
             val appels = container.calls.forNumbers(numeros)
             val messages = container.sms.forNumbers(numeros)
             historique = (appels.map { CallEvent(it) } + messages.map { SmsEvent(it) }).sortedByDescending { it.date }
+            groupes = container.contacts.groupsOf(id)
         } else {
             historique = emptyList()
         }
@@ -191,6 +208,8 @@ fun ContactDetailScreen(id: Long) {
     val titreVisible by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     Scaffold(
+        // Intégrée sous la barre d'onglets, la fiche n'a pas à réserver la place de la barre système.
+        contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
@@ -199,7 +218,7 @@ fun ContactDetailScreen(id: Long) {
                         if (visible) Text(detail?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
-                navigationIcon = { BackIcon { nav.back() } },
+                navigationIcon = { if (!embedded) BackIcon { nav.back() } },
                 actions = {
                     if (detail != null) {
                         IconButton(onClick = { nav.editContact(id) }) {
@@ -227,7 +246,7 @@ fun ContactDetailScreen(id: Long) {
                         title = stringResource(R.string.contact_not_found),
                         text = stringResource(R.string.contact_not_found_text),
                     ) {
-                        Button(onClick = { nav.back() }) { Text(stringResource(R.string.common_back)) }
+                        if (!embedded) Button(onClick = { nav.back() }) { Text(stringResource(R.string.common_back)) }
                     }
                 }
                 else -> {
@@ -357,6 +376,20 @@ fun ContactDetailScreen(id: Long) {
                                 }
                             }
                         }
+                        if (groupes.isNotEmpty()) {
+                            item(key = "groupes") {
+                                Column {
+                                    SectionHeader(stringResource(R.string.contact_groups))
+                                    InfoRow(
+                                        icon = Icons.Rounded.Groups,
+                                        primary = groupes.joinToString(", ") { it.title },
+                                        secondary = null,
+                                        onClick = null,
+                                        onLongClick = null,
+                                    )
+                                }
+                            }
+                        }
                         item(key = "origine") {
                             Column {
                                 SectionHeader(stringResource(R.string.contact_accounts))
@@ -451,7 +484,7 @@ fun ContactDetailScreen(id: Long) {
                                         } else {
                                             scope.launch {
                                                 container.contacts.delete(listOf(id))
-                                                nav.back()
+                                                onGone()
                                             }
                                         }
                                     },
@@ -515,7 +548,7 @@ fun ContactDetailScreen(id: Long) {
             onConfirm = {
                 scope.launch {
                     container.contacts.delete(listOf(id))
-                    nav.back()
+                    onGone()
                 }
             },
             onDismiss = { confirmerSuppression = false },

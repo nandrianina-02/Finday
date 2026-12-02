@@ -124,11 +124,17 @@ internal fun ConversationRow(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    /** Conversation ouverte dans la colonne de droite (tablette). */
+    highlighted: Boolean = false,
 ) {
     val unread = c.unread > 0
     val scheme = MaterialTheme.colorScheme
     val fond by animateColorAsState(
-        if (selected) scheme.primaryContainer else scheme.background,
+        when {
+            selected -> scheme.primaryContainer
+            highlighted -> scheme.surfaceContainerHigh
+            else -> scheme.background
+        },
         tween(180),
         label = "fond",
     )
@@ -258,6 +264,7 @@ internal fun LazyListScope.conversationItems(
     onSwipe: (Conversation) -> Unit,
     onClick: (Conversation) -> Unit,
     onLongClick: (Conversation) -> Unit,
+    highlighted: Long? = null,
 ) {
     itemsIndexed(list, key = { _, c -> c.threadId }) { i, c ->
         Column(Modifier.animateItem().cascade(i, play)) {
@@ -270,6 +277,7 @@ internal fun LazyListScope.conversationItems(
                 ConversationRow(
                     c = c,
                     selected = c.threadId in selected,
+                    highlighted = c.threadId == highlighted,
                     onClick = { onClick(c) },
                     onLongClick = { onLongClick(c) },
                 )

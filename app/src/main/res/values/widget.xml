@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Couleurs du widget (CDC 19) ; remplacées par celles du système sur Android 12+. -->
+<resources>
+    <color name="widget_fond">#FFFFFFFF</color>
+    <color name="widget_texte">#FF1C2430</color>
+    <color name="widget_texte_second">#FF586374</color>
+    <color name="widget_accent">#FF1E6FE8</color>
+    <color name="widget_bouton">#FFE8F0FD</color>
+    <color name="widget_manque">#FFC62E2E</color>
+    <dimen name="widget_rayon">16dp</dimen>
+</resources>

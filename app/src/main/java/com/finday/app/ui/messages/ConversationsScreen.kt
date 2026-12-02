@@ -1,5 +1,10 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.slideInHorizontally
+import com.finday.app.core.theme.FindayTheme
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -99,10 +104,55 @@ import kotlinx.coroutines.launch
 
 private enum class Filtre { AUCUN, NON_LUS, INCONNUS, SPAM }
 
-/** Onglet Messages : liste des conversations (CDC 6, 14.1). */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Onglet Messages. Sur un grand écran (tablette, pliable ouvert), la liste
+ * et la conversation ouverte s'affichent côte à côte (CDC 14.2) ; sur un
+ * téléphone, la conversation s'ouvre en pleine page.
+ */
 @Composable
 fun ConversationsScreen() {
+    val nav = LocalNavigator.current
+    val large = LocalConfiguration.current.screenWidthDp >= 600
+    if (!large) {
+        ConversationListPane(opened = null, onOpen = { nav.conversation(it) })
+        return
+    }
+    var ouverte by rememberSaveable { mutableStateOf<Long?>(null) }
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(0.4f).fillMaxHeight()) {
+            ConversationListPane(opened = ouverte, onOpen = { ouverte = it })
+        }
+        VerticalDivider(thickness = 0.6.dp, color = FindayTheme.colors.divider)
+        Box(Modifier.weight(0.6f).fillMaxHeight()) {
+            AnimatedContent(
+                targetState = ouverte,
+                transitionSpec = {
+                    (fadeIn(tween(220, 60)) + slideInHorizontally(tween(280)) { it / 16 }) togetherWith fadeOut(tween(120))
+                },
+                label = "conversation",
+            ) { t ->
+                if (t == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            title = stringResource(R.string.msg_pane_empty_title),
+                            text = stringResource(R.string.msg_pane_empty_text),
+                        )
+                    }
+                } else {
+                    key(t) {
+                        ConversationScreen(threadId = t, address = null, body = null, embedded = true, onClose = { ouverte = null })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Liste des conversations, en pleine page ou en colonne de gauche. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
     val context = LocalContext.current
     val c = context.app
     val nav = LocalNavigator.current
@@ -341,12 +391,13 @@ fun ConversationsScreen() {
                         if (selection.isNotEmpty()) {
                             selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
                         } else {
-                            nav.conversation(v.threadId)
+                            onOpen(v.threadId)
                         }
                     },
                     onLongClick = { v ->
                         selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
                     },
+                    highlighted = opened,
                 )
             }
         }

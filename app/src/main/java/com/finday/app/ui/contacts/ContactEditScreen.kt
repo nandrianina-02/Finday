@@ -1,9 +1,26 @@
 package com.finday.app.ui.contacts
 
-import android.content.Intent
-import android.provider.ContactsContract
+import com.finday.app.core.ui.FindayLoader
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.animation.Crossfade
+import android.graphics.BitmapFactory
 import android.provider.ContactsContract.CommonDataKinds
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +94,7 @@ import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.contacts.ContactDetail
 import com.finday.app.data.contacts.ContactDraft
+import com.finday.app.data.contacts.ContactPhotos
 import com.finday.app.data.contacts.ContactPhone
 import com.finday.app.data.contacts.Labeled
 import com.finday.app.ui.navigation.LocalNavigator
@@ -123,6 +141,25 @@ fun ContactEditScreen(id: Long?, number: String?) {
     val adresses = remember { mutableStateListOf<Field>() }
     var initial by remember { mutableStateOf<ContactDraft?>(null) }
     var enregistrement by remember { mutableStateOf(false) }
+    // Photo choisie dans Finday (CDC 10) : écrite après l'enregistrement du contact.
+    var photoChoisie by remember { mutableStateOf<ByteArray?>(null) }
+    var photoRetiree by remember { mutableStateOf(false) }
+    var traitementPhoto by remember { mutableStateOf(false) }
+    val choixPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            traitementPhoto = true
+            scope.launch {
+                val octets = ContactPhotos.prepare(context, uri)
+                traitementPhoto = false
+                if (octets != null) {
+                    photoChoisie = octets
+                    photoRetiree = false
+                } else {
+                    snackbar.showSnackbar(context.getString(R.string.contact_photo_failed))
+                }
+            }
+        }
+    }
     var confirmerAbandon by remember { mutableStateOf(false) }
 
     fun brouillon() = ContactDraft(
@@ -163,7 +200,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
     }
 
     val actuel = brouillon()
-    val modifie = initial != null && actuel != initial
+    val modifie = initial != null && (actuel != initial || photoChoisie != null || photoRetiree)
     val vide = prenom.isBlank() && nom.isBlank() && organisation.isBlank() &&
         actuel.phones.isEmpty() && actuel.emails.isEmpty()
 
@@ -179,6 +216,22 @@ fun ContactEditScreen(id: Long?, number: String?) {
         enregistrement = true
         scope.launch {
             val nouvelId = container.contacts.save(actuel, detail?.rawContactIds?.firstOrNull())
+            if (nouvelId != null) {
+                val photo = photoChoisie
+                val photoOk = when {
+                    photo != null -> {
+                        val raw = detail?.rawContactIds?.firstOrNull() ?: container.contacts.rawContactIds(nouvelId).firstOrNull()
+                        raw != null && container.contacts.setPhoto(raw, photo)
+                    }
+                    photoRetiree -> container.contacts.removePhoto(nouvelId)
+                    else -> true
+                }
+                if (!photoOk) {
+                    android.widget.Toast.makeText(context, R.string.contact_photo_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                photoChoisie = null
+                photoRetiree = false
+            }
             enregistrement = false
             when {
                 nouvelId == null -> snackbar.showSnackbar(context.getString(R.string.contact_save_failed))
@@ -233,34 +286,23 @@ fun ContactEditScreen(id: Long?, number: String?) {
                         .imePadding()
                         .padding(bottom = 32.dp),
                 ) {
-                    val d = detail
-                    if (d != null) {
-                        // La photo passe par l'éditeur d'Android dans ce lot : Finday
-                        // n'écrit pas encore d'image dans le répertoire.
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Avatar(name = d.name, key = d.phones.firstOrNull()?.number?.let { PhoneNumbers.key(it) } ?: d.name, photoUri = d.photoUri, size = 56.dp)
-                            Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) {
-                                TextButton(onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_EDIT, ContactsContract.Contacts.getLookupUri(d.id, d.lookupKey))
-                                                .putExtra("finishActivityOnSaveCompleted", true),
-                                        )
-                                    }
-                                }) { Text(stringResource(R.string.contact_edit_photo)) }
-                                Text(
-                                    stringResource(R.string.contact_edit_photo_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 12.dp),
-                                )
+                    PhotoEditor(
+                        name = listOf(prenom, nom).filter { it.isNotBlank() }.joinToString(" ").ifBlank { detail?.name.orEmpty() },
+                        avatarKey = detail?.phones?.firstOrNull()?.number?.let { PhoneNumbers.key(it) }?.takeIf { it.isNotEmpty() }
+                            ?: detail?.name.orEmpty(),
+                        existingPhoto = if (photoRetiree) null else detail?.photoUri,
+                        chosen = photoChoisie,
+                        busy = traitementPhoto,
+                        onPick = {
+                            runCatching {
+                                choixPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             }
-                        }
-                    }
+                        },
+                        onRemove = {
+                            photoChoisie = null
+                            photoRetiree = detail?.photoUri != null
+                        },
+                    )
 
                     FieldGroup(Icons.Rounded.Person) {
                         OutlinedTextField(
@@ -464,6 +506,95 @@ private fun PhoneTypeMenu(type: Int, label: String?, onChange: (Int) -> Unit) {
                     },
                 )
             }
+        }
+    }
+}
+
+/**
+ * Grande photo touchable en tête du formulaire (CDC 10) : choisir une
+ * image, ou retirer la photo actuelle. L'aperçu montre le recadrage carré
+ * qui sera réellement enregistré.
+ */
+@Composable
+private fun PhotoEditor(
+    name: String,
+    avatarKey: String,
+    existingPhoto: String?,
+    chosen: ByteArray?,
+    busy: Boolean,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val apercu = remember(chosen) {
+        chosen?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+    }
+    val aUnePhoto = apercu != null || existingPhoto != null
+    val description = stringResource(R.string.contact_photo_change)
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Box(
+                Modifier
+                    .size(112.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = description) { if (aUnePhoto) menu = true else onPick() }
+                    .semantics { contentDescription = description },
+                contentAlignment = Alignment.Center,
+            ) {
+                Crossfade(targetState = apercu, animationSpec = tween(220), label = "photo") { image ->
+                    if (image != null) {
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp).clip(CircleShape),
+                        )
+                    } else {
+                        Avatar(name = name, key = avatarKey, photoUri = existingPhoto, size = 112.dp)
+                    }
+                }
+                if (busy) {
+                    Box(
+                        Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f)),
+                        contentAlignment = Alignment.Center,
+                    ) { FindayLoader(size = 32.dp, color = MaterialTheme.colorScheme.inverseOnSurface) }
+                }
+            }
+            // Pastille d'appareil photo : signale que la photo se touche.
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.contact_photo_choose)) },
+                    leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        onPick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.contact_photo_remove)) },
+                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        onRemove()
+                    },
+                )
+            }
+        }
+        TextButton(onClick = onPick) {
+            Text(stringResource(if (aUnePhoto) R.string.contact_photo_change else R.string.contact_photo_add))
         }
     }
 }

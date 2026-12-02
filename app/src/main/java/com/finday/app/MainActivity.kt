@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.finday.app.data.mms.Attachments
+import com.finday.app.data.mms.PendingShare
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -122,6 +125,10 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
+        if (estPartageDeMedias(intent)) {
+            partagerMedias(intent)
+            return
+        }
         val data: Uri? = intent.data
         val lien: DeepLink? = when (intent.action) {
             ACTION_COMPOSE -> DeepLink.ComposeTo(null, null)
@@ -129,6 +136,8 @@ class MainActivity : FragmentActivity() {
             ACTION_NEW_CONTACT -> DeepLink.NewContact
             ACTION_OPEN_THREAD -> intent.getLongExtra(EXTRA_THREAD_ID, 0L).takeIf { it > 0 }?.let { DeepLink.Conversation(it) }
             ACTION_OPEN_CALLS -> DeepLink.Tab(Routes.CALLS)
+            ACTION_OPEN_MESSAGES -> DeepLink.Tab(Routes.MESSAGES)
+            ACTION_OPEN_CONTACTS -> DeepLink.Tab(Routes.CONTACTS)
             Intent.ACTION_DIAL, Intent.ACTION_VIEW -> if (data?.scheme == "tel") DeepLink.Dial(data.schemeSpecificPart) else if (intent.action == Intent.ACTION_DIAL) DeepLink.Dial(null) else null
             Intent.ACTION_SENDTO, Intent.ACTION_SEND -> {
                 val texte = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -147,6 +156,33 @@ class MainActivity : FragmentActivity() {
         if (lien != null) deepLinks.value = lien
     }
 
+    private fun estPartageDeMedias(intent: Intent): Boolean {
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return false
+        val type = intent.type.orEmpty()
+        return type.startsWith("image/") || type.startsWith("video/")
+    }
+
+    /**
+     * Photos ou vidéos partagées depuis une autre application (CDC 7) : elles
+     * sont copiées tout de suite, puis l'écran de rédaction les reçoit pour
+     * un envoi en MMS une fois le destinataire choisi.
+     */
+    private fun partagerMedias(intent: Intent) {
+        val uris: List<Uri> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        } else {
+            listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        }
+        val texte = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val type = intent.type
+        lifecycleScope.launch {
+            // Cinq pièces au plus : au-delà, le MMS dépasserait la taille permise.
+            val pieces = uris.take(5).mapNotNull { Attachments.importer(this@MainActivity, it, type) }
+            PendingShare.set(pieces)
+            deepLinks.value = DeepLink.ComposeTo(null, texte)
+        }
+    }
+
     /** Contact partagé par une autre application : transmis en texte lisible dans le SMS. */
     private fun vcardText(intent: Intent): String? {
         @Suppress("DEPRECATION")
@@ -161,6 +197,8 @@ class MainActivity : FragmentActivity() {
         const val ACTION_NEW_CONTACT = "com.finday.app.action.NEW_CONTACT"
         const val ACTION_OPEN_THREAD = "com.finday.app.action.OPEN_THREAD"
         const val ACTION_OPEN_CALLS = "com.finday.app.action.OPEN_CALLS"
+        const val ACTION_OPEN_MESSAGES = "com.finday.app.action.OPEN_MESSAGES"
+        const val ACTION_OPEN_CONTACTS = "com.finday.app.action.OPEN_CONTACTS"
         const val EXTRA_THREAD_ID = "thread_id"
 
         fun threadIntent(context: android.content.Context, threadId: Long): Intent =
