@@ -62,6 +62,32 @@ data class Settings(
     val haptics: Boolean = true,
     /** Taille du texte des discussions, réglée en pinçant l'écran (0,8 à 1,8). */
     val conversationZoom: Float = 1f,
+    /** Action du balayage vers la gauche : archive, delete, read, none. */
+    val swipeLeft: String = "archive",
+    /** Action du balayage vers la droite : archive, delete, read, none. */
+    val swipeRight: String = "none",
+    /** Suppression automatique des codes de vérification après ce délai, en heures ; 0 = jamais. */
+    val autoCleanOtpHours: Int = 0,
+    /** Suppression automatique des promotions après ce délai, en jours ; 0 = jamais. */
+    val autoCleanPromoDays: Int = 0,
+    /** Refuser les appels en numéro masqué. */
+    val blockHiddenCalls: Boolean = false,
+    /** Refuser les appels des numéros absents du répertoire. */
+    val blockUnknownCalls: Boolean = false,
+    /** Ranger dans Spam les SMS des numéros absents du répertoire. */
+    val unknownSmsToSpam: Boolean = false,
+    /** Rappel le matin des anniversaires enregistrés dans les contacts. */
+    val birthdayReminders: Boolean = true,
+    /** Sauvegarde automatique tous les N jours ; 0 = désactivée. */
+    val autoBackupDays: Int = 0,
+    /** Dossier choisi pour la sauvegarde automatique (URI d'arborescence persistante). */
+    val autoBackupFolder: String = "",
+    /** Thème sombre noir profond, économe sur les écrans AMOLED. */
+    val pureBlack: Boolean = false,
+    /** Vérification des nouvelles versions : seule connexion de Finday, désactivée par défaut. */
+    val updateCheck: Boolean = false,
+    /** Date de la dernière vérification de mise à jour. */
+    val lastUpdateCheck: Long = 0L,
 )
 
 class Preferences(private val context: Context) {
@@ -87,6 +113,19 @@ class Preferences(private val context: Context) {
         val searchHistory = booleanPreferencesKey("search_history")
         val haptics = booleanPreferencesKey("haptics")
         val conversationZoom = floatPreferencesKey("conversation_zoom")
+        val swipeLeft = stringPreferencesKey("swipe_left")
+        val swipeRight = stringPreferencesKey("swipe_right")
+        val autoCleanOtpHours = intPreferencesKey("auto_clean_otp_hours")
+        val autoCleanPromoDays = intPreferencesKey("auto_clean_promo_days")
+        val blockHiddenCalls = booleanPreferencesKey("block_hidden_calls")
+        val blockUnknownCalls = booleanPreferencesKey("block_unknown_calls")
+        val unknownSmsToSpam = booleanPreferencesKey("unknown_sms_to_spam")
+        val birthdayReminders = booleanPreferencesKey("birthday_reminders")
+        val autoBackupDays = intPreferencesKey("auto_backup_days")
+        val autoBackupFolder = stringPreferencesKey("auto_backup_folder")
+        val pureBlack = booleanPreferencesKey("pure_black")
+        val updateCheck = booleanPreferencesKey("update_check")
+        val lastUpdateCheck = longPreferencesKey("last_update_check")
     }
 
     val settings: Flow<Settings> = context.dataStore.data
@@ -114,6 +153,19 @@ class Preferences(private val context: Context) {
                 searchHistory = p[K.searchHistory] ?: d.searchHistory,
                 haptics = p[K.haptics] ?: d.haptics,
                 conversationZoom = p[K.conversationZoom] ?: d.conversationZoom,
+                swipeLeft = p[K.swipeLeft] ?: d.swipeLeft,
+                swipeRight = p[K.swipeRight] ?: d.swipeRight,
+                autoCleanOtpHours = p[K.autoCleanOtpHours] ?: d.autoCleanOtpHours,
+                autoCleanPromoDays = p[K.autoCleanPromoDays] ?: d.autoCleanPromoDays,
+                blockHiddenCalls = p[K.blockHiddenCalls] ?: d.blockHiddenCalls,
+                blockUnknownCalls = p[K.blockUnknownCalls] ?: d.blockUnknownCalls,
+                unknownSmsToSpam = p[K.unknownSmsToSpam] ?: d.unknownSmsToSpam,
+                birthdayReminders = p[K.birthdayReminders] ?: d.birthdayReminders,
+                autoBackupDays = p[K.autoBackupDays] ?: d.autoBackupDays,
+                autoBackupFolder = p[K.autoBackupFolder] ?: d.autoBackupFolder,
+                pureBlack = p[K.pureBlack] ?: d.pureBlack,
+                updateCheck = p[K.updateCheck] ?: d.updateCheck,
+                lastUpdateCheck = p[K.lastUpdateCheck] ?: d.lastUpdateCheck,
             )
         }
 
@@ -139,6 +191,19 @@ class Preferences(private val context: Context) {
     suspend fun setSearchHistory(v: Boolean) = context.dataStore.edit { it[K.searchHistory] = v }
     suspend fun setHaptics(v: Boolean) = context.dataStore.edit { it[K.haptics] = v }
     suspend fun setConversationZoom(v: Float) = context.dataStore.edit { it[K.conversationZoom] = v }
+    suspend fun setSwipeLeft(v: String) = context.dataStore.edit { it[K.swipeLeft] = v }
+    suspend fun setSwipeRight(v: String) = context.dataStore.edit { it[K.swipeRight] = v }
+    suspend fun setAutoCleanOtpHours(v: Int) = context.dataStore.edit { it[K.autoCleanOtpHours] = v }
+    suspend fun setAutoCleanPromoDays(v: Int) = context.dataStore.edit { it[K.autoCleanPromoDays] = v }
+    suspend fun setBlockHiddenCalls(v: Boolean) = context.dataStore.edit { it[K.blockHiddenCalls] = v }
+    suspend fun setBlockUnknownCalls(v: Boolean) = context.dataStore.edit { it[K.blockUnknownCalls] = v }
+    suspend fun setUnknownSmsToSpam(v: Boolean) = context.dataStore.edit { it[K.unknownSmsToSpam] = v }
+    suspend fun setBirthdayReminders(v: Boolean) = context.dataStore.edit { it[K.birthdayReminders] = v }
+    suspend fun setAutoBackupDays(v: Int) = context.dataStore.edit { it[K.autoBackupDays] = v }
+    suspend fun setAutoBackupFolder(v: String) = context.dataStore.edit { it[K.autoBackupFolder] = v }
+    suspend fun setPureBlack(v: Boolean) = context.dataStore.edit { it[K.pureBlack] = v }
+    suspend fun setUpdateCheck(v: Boolean) = context.dataStore.edit { it[K.updateCheck] = v }
+    suspend fun setLastUpdateCheck(v: Long) = context.dataStore.edit { it[K.lastUpdateCheck] = v }
 
     /** Réinitialisation des préférences (CDC 15) ; garde l'accueil déjà vu. */
     suspend fun reset() = context.dataStore.edit {

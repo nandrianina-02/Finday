@@ -1,5 +1,10 @@
 package com.finday.app.ui.navigation
 
+import com.finday.app.ui.money.MoneyScreen
+import com.finday.app.ui.stats.StatsScreen
+import com.finday.app.ui.messages.StarredScreen
+import com.finday.app.ui.messages.PrivateScreen
+import com.finday.app.ui.qr.QrScreen
 import com.finday.app.ui.messages.ScheduledScreen
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.theme.FindayTheme
@@ -107,6 +112,11 @@ object Routes {
     const val DUPLICATES = "duplicates"
     const val SETTINGS_SECTION = "settings/{section}"
     const val SCHEDULED = "scheduled"
+    const val MONEY = "money"
+    const val STATS = "stats"
+    const val STARRED = "starred"
+    const val PRIVATE = "private"
+    const val QR = "qr?scan={scan}"
 
     val tabs = listOf(MESSAGES, CALLS, CONTACTS, SETTINGS)
 }
@@ -157,6 +167,11 @@ class Navigator(val controller: NavHostController) {
     fun editContact(id: Long? = null, number: String? = null) = controller.navigate("contact_edit?id=${id ?: -1L}&number=${enc(number)}")
     fun duplicates() = controller.navigate(Routes.DUPLICATES)
     fun scheduled() = controller.navigate(Routes.SCHEDULED) { launchSingleTop = true }
+    fun money() = controller.navigate(Routes.MONEY) { launchSingleTop = true }
+    fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
+    fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
+    fun privateConversations() = controller.navigate(Routes.PRIVATE) { launchSingleTop = true }
+    fun qr(scan: Boolean) = controller.navigate("qr?scan=$scan")
     fun settings(section: String) = controller.navigate("settings/$section")
 }
 
@@ -470,6 +485,14 @@ fun FindayNavHost(
                 }
                 composable(Routes.DUPLICATES) { DuplicatesScreen() }
                 composable(Routes.SCHEDULED) { ScheduledScreen() }
+                composable(Routes.MONEY) { MoneyScreen() }
+                composable(Routes.STATS) { StatsScreen() }
+                composable(Routes.STARRED) { StarredScreen() }
+                composable(Routes.PRIVATE) { PrivateScreen() }
+                composable(
+                    Routes.QR,
+                    arguments = listOf(navArgument("scan") { type = NavType.BoolType; defaultValue = false }),
+                ) { e -> QrScreen(scan = e.arguments?.getBoolean("scan") ?: false) }
                 composable(
                     Routes.SETTINGS_SECTION,
                     arguments = listOf(navArgument("section") { type = NavType.StringType }),

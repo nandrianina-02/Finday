@@ -89,7 +89,10 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/finday-test.apk"
           gh release delete test --yes --cleanup-tag || true
           cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/finday.apk"
-          gh release create test "$RUNNER_TEMP/finday-test.apk" "$RUNNER_TEMP/finday.apk" --target "$GITHUB_SHA" \
+          # Fiche lue par la mise à jour intégrée de Finday.
+          NOTES=$(git log -1 --format=%s | sed 's/"/\\"/g')
+          printf '{"versionCode": %s, "versionName": "1.0.%s", "notes": "%s"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$NOTES" > "$RUNNER_TEMP/version.json"
+          gh release create test "$RUNNER_TEMP/finday-test.apk" "$RUNNER_TEMP/finday.apk" "$RUNNER_TEMP/version.json" --target "$GITHUB_SHA" \
             --title "Finday, version de test" --prerelease \
             --notes "Version de test construite depuis ${GITHUB_SHA::7}. Installer finday-test.apk sur le téléphone."
           echo "Lien direct : https://github.com/${GITHUB_REPOSITORY}/releases/download/test/finday-test.apk" >> "$GITHUB_STEP_SUMMARY"

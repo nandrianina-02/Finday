@@ -27,11 +27,18 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Envoi programmé à l'heure exacte (Android 12 et plus : autorisation « Alarmes et rappels »). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Seule connexion de Finday : vérifier et télécharger une nouvelle version,
+         uniquement si l'utilisateur l'active (désactivé par défaut). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lecture d'un QR code de contact. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <!-- Finday reste installable sur une tablette sans téléphonie : les
          fonctions concernées sont alors signalées indisponibles (CDC 22). -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".FindayApp"
@@ -195,6 +202,11 @@
 
         <receiver
             android:name=".sms.ScheduledSendReceiver"
+            android:exported="false" />
+
+        <!-- « Me rappeler de rappeler » : alarme posée sur un numéro. -->
+        <receiver
+            android:name=".telecom.CallReminderReceiver"
             android:exported="false" />
 
         <!-- Les alarmes ne survivent ni au redémarrage ni à une mise à jour : on les repose. -->

@@ -1,6 +1,7 @@
 package com.finday.app.core.db
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -28,6 +29,10 @@ data class ThreadMeta(
     val pinnedAt: Long = 0L,
     val archived: Boolean = false,
     val spam: Boolean = false,
+    /** Notifications coupées jusqu'à cette date (ms) ; Long.MAX_VALUE = toujours ; 0 = actives. */
+    @ColumnInfo(defaultValue = "0") val muteUntil: Long = 0L,
+    /** Conversation privée : cachée de la liste, visible après authentification. */
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 )
 
 /** Brouillon chiffré par la clé du Keystore (CDC 17). */
@@ -231,12 +236,71 @@ interface ScheduledDao {
     suspend fun delete(id: Long)
 }
 
+/** Message marqué comme important. Le texte est copié, chiffré : il reste lisible même si le SMS est supprimé. */
+@Entity(tableName = "starred_message")
+data class StarredMessage(
+    /** Clé du message (« s123 » pour un SMS, « m45 » pour un MMS). */
+    @PrimaryKey val key: String,
+    val threadId: Long,
+    val address: String,
+    val cipherText: String,
+    val date: Long,
+    val outgoing: Boolean,
+    val starredAt: Long,
+)
+
+/** Rappel « Me rappeler de rappeler » posé sur un numéro. */
+@Entity(tableName = "call_reminder")
+data class CallReminder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val number: String,
+    val at: Long,
+    val createdAt: Long,
+)
+
+@Dao
+interface StarredDao {
+    @Query("SELECT * FROM starred_message ORDER BY starredAt DESC")
+    fun observeAll(): Flow<List<StarredMessage>>
+
+    @Query("SELECT `key` FROM starred_message")
+    fun observeKeys(): Flow<List<String>>
+
+    @Upsert
+    suspend fun upsert(value: StarredMessage)
+
+    @Query("DELETE FROM starred_message WHERE `key` = :key")
+    suspend fun delete(key: String)
+
+    @Query("SELECT * FROM starred_message")
+    suspend fun all(): List<StarredMessage>
+}
+
+@Dao
+interface CallReminderDao {
+    @Query("SELECT * FROM call_reminder ORDER BY at")
+    fun observeAll(): Flow<List<CallReminder>>
+
+    @Query("SELECT * FROM call_reminder ORDER BY at")
+    suspend fun all(): List<CallReminder>
+
+    @Query("SELECT * FROM call_reminder WHERE id = :id")
+    suspend fun get(id: Long): CallReminder?
+
+    @Insert
+    suspend fun insert(value: CallReminder): Long
+
+    @Query("DELETE FROM call_reminder WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
 @Database(
     entities = [
         ThreadMeta::class, Draft::class, SenderCategory::class, QuickReply::class,
         SpamWord::class, LocalBlock::class, SearchEntry::class, ScheduledMessage::class,
+        StarredMessage::class, CallReminder::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class FindayDatabase : RoomDatabase() {
@@ -248,6 +312,8 @@ abstract class FindayDatabase : RoomDatabase() {
     abstract fun localBlocks(): LocalBlockDao
     abstract fun searchHistory(): SearchHistoryDao
     abstract fun scheduled(): ScheduledDao
+    abstract fun starred(): StarredDao
+    abstract fun callReminders(): CallReminderDao
 
     companion object {
         fun create(context: Context): FindayDatabase =
@@ -274,7 +340,7 @@ abstract class FindayDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }
@@ -287,6 +353,23 @@ private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
                 "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `threadId` INTEGER NOT NULL, " +
                 "`addresses` TEXT NOT NULL, `cipherText` TEXT NOT NULL, `subscriptionId` INTEGER NOT NULL, " +
                 "`at` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `state` TEXT NOT NULL)",
+        )
+    }
+}
+
+/** Version 3 : sourdine et conversations privées, messages importants, rappels d'appel. */
+private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `thread_meta` ADD COLUMN `muteUntil` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `thread_meta` ADD COLUMN `hidden` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `starred_message` (`key` TEXT NOT NULL, `threadId` INTEGER NOT NULL, " +
+                "`address` TEXT NOT NULL, `cipherText` TEXT NOT NULL, `date` INTEGER NOT NULL, `outgoing` INTEGER NOT NULL, " +
+                "`starredAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `call_reminder` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`number` TEXT NOT NULL, `at` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
         )
     }
 }

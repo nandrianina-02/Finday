@@ -3,4 +3,6 @@
     <cache-path name="partages" path="partages/" />
     <!-- Fichiers MMS échangés avec le service de transport d'Android (CDC 8). -->
     <cache-path name="mms" path="mms/" />
+    <!-- Nouvelle version téléchargée avant installation. -->
+    <cache-path name="maj" path="maj/" />
 </paths>

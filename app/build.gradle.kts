@@ -14,8 +14,11 @@ android {
         applicationId = "com.finday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Numéro de construction de la CI : chaque version publiée est plus
+        // récente que la précédente, ce qui permet la mise à jour intégrée.
+        val construction = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = construction
+        versionName = "1.0.$construction"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -107,6 +110,11 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     testImplementation(libs.junit)
 }
