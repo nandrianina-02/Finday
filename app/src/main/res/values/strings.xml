@@ -110,4 +110,10 @@
         <item quantity="other">%1$d messages non lus</item>
     </plurals>
     <string name="viewer_open_with">Ouvrir avec une autre application</string>
+    <string name="role_help_title_sms">Finday n\'est pas encore l\'application SMS</string>
+    <string name="role_help_title_dialer">Finday n\'est pas encore l\'application Téléphone</string>
+    <string name="role_help_intro">Si Android a affiché « Paramètre restreint », c\'est parce que Finday a été installée par un fichier, hors magasin d\'applications. Android bloque alors ce choix par précaution.</string>
+    <string name="role_help_steps">Pour le débloquer :\n1. Ouvrez la page de Finday (bouton ci-dessous).\n2. Touchez le menu ⋮ en haut à droite.\n3. Choisissez « Autoriser les paramètres restreints » et confirmez.\n4. Revenez dans Finday et refaites la demande.</string>
+    <string name="role_help_store">Une fois Finday publiée sur un magasin d\'applications, ce blocage disparaît.</string>
+    <string name="role_help_open">Ouvrir la page de Finday</string>
 </resources>

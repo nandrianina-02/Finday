@@ -100,4 +100,10 @@
         <item quantity="other">%1$d unread messages</item>
     </plurals>
     <string name="viewer_open_with">Open with another app</string>
+    <string name="role_help_title_sms">Finday is not your SMS app yet</string>
+    <string name="role_help_title_dialer">Finday is not your Phone app yet</string>
+    <string name="role_help_intro">If Android showed “Restricted setting”, it is because Finday was installed from a file, outside an app store. Android then blocks this choice as a precaution.</string>
+    <string name="role_help_steps">To unblock it:\n1. Open Finday\'s app page (button below).\n2. Tap the ⋮ menu at the top right.\n3. Choose “Allow restricted settings” and confirm.\n4. Come back to Finday and ask again.</string>
+    <string name="role_help_store">Once Finday is published on an app store, this block goes away.</string>
+    <string name="role_help_open">Open Finday\'s page</string>
 </resources>

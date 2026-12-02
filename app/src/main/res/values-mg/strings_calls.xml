@@ -109,5 +109,6 @@
     <string name="call_missed_many">Antso %1$d tsy voaray</string>
     <string name="call_missed_last">Farany: %1$s</string>
     <string name="call_view_photo">Hijery ny sary</string>
-    <string name="call_dial_sim_ask">Anontanio</string>
+    <string name="call_dial_sim_ask">Safidy</string>
+    <string name="call_ussd_opened_menu">Nosokafan\'i Android ny menio an\'ny opérateur</string>
 </resources>

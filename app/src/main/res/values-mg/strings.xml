@@ -100,4 +100,10 @@
         <item quantity="other">hafatra %1$d tsy voavaky</item>
     </plurals>
     <string name="viewer_open_with">Sokafana amin\'ny fampiharana hafa</string>
+    <string name="role_help_title_sms">Mbola tsy fampiharana SMS i Finday</string>
+    <string name="role_help_title_dialer">Mbola tsy fampiharana Telefaonina i Finday</string>
+    <string name="role_help_intro">Raha nampiseho « Paramètre restreint » i Android, dia satria napetraka tamin\'ny rakitra i Finday fa tsy avy amin\'ny magazay fampiharana. Mibahana io safidy io i Android noho ny fitandremana.</string>
+    <string name="role_help_steps">Hanafahana azy :\n1. Sokafy ny pejin\'i Finday (bokotra eo ambany).\n2. Tsindrio ny menio ⋮ eo ambony ankavanana.\n3. Safidio « Autoriser les paramètres restreints » ary hamafiso.\n4. Miverena ao amin\'i Finday ary averiny ny fangatahana.</string>
+    <string name="role_help_store">Rehefa avoaka ao amin\'ny magazay fampiharana i Finday dia tsy hisy intsony io fanakanana io.</string>
+    <string name="role_help_open">Sokafy ny pejin\'i Finday</string>
 </resources>

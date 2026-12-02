@@ -60,6 +60,8 @@ data class Settings(
     val searchHistory: Boolean = true,
     /** Vibration légère qui confirme les gestes (appui long, suppression, archivage). */
     val haptics: Boolean = true,
+    /** Taille du texte des discussions, réglée en pinçant l'écran (0,8 à 1,8). */
+    val conversationZoom: Float = 1f,
 )
 
 class Preferences(private val context: Context) {
@@ -84,6 +86,7 @@ class Preferences(private val context: Context) {
         val otpInNotification = booleanPreferencesKey("otp_in_notification")
         val searchHistory = booleanPreferencesKey("search_history")
         val haptics = booleanPreferencesKey("haptics")
+        val conversationZoom = floatPreferencesKey("conversation_zoom")
     }
 
     val settings: Flow<Settings> = context.dataStore.data
@@ -110,6 +113,7 @@ class Preferences(private val context: Context) {
                 otpInNotification = p[K.otpInNotification] ?: d.otpInNotification,
                 searchHistory = p[K.searchHistory] ?: d.searchHistory,
                 haptics = p[K.haptics] ?: d.haptics,
+                conversationZoom = p[K.conversationZoom] ?: d.conversationZoom,
             )
         }
 
@@ -134,6 +138,7 @@ class Preferences(private val context: Context) {
     suspend fun setOtpInNotification(v: Boolean) = context.dataStore.edit { it[K.otpInNotification] = v }
     suspend fun setSearchHistory(v: Boolean) = context.dataStore.edit { it[K.searchHistory] = v }
     suspend fun setHaptics(v: Boolean) = context.dataStore.edit { it[K.haptics] = v }
+    suspend fun setConversationZoom(v: Float) = context.dataStore.edit { it[K.conversationZoom] = v }
 
     /** Réinitialisation des préférences (CDC 15) ; garde l'accueil déjà vu. */
     suspend fun reset() = context.dataStore.edit {

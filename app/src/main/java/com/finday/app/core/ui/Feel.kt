@@ -1,5 +1,10 @@
 package com.finday.app.core.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -113,3 +118,28 @@ fun SheetBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
         content = content,
     )
 }
+
+/**
+ * Pincement à deux doigts pour agrandir ou réduire le texte d'une liste.
+ * Les événements sont lus avant la liste (passe initiale) : à deux doigts,
+ * le geste est réservé au zoom ; à un doigt, la liste défile normalement.
+ */
+fun Modifier.pinchToZoom(onZoom: (Float) -> Unit, onEnd: () -> Unit): Modifier =
+    this.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var zoome = false
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } >= 2) {
+                    val z = event.calculateZoom()
+                    if (z != 1f) {
+                        zoome = true
+                        onZoom(z)
+                    }
+                    event.changes.forEach { it.consume() }
+                }
+            } while (event.changes.any { it.pressed })
+            if (zoome) onEnd()
+        }
+    }

@@ -1,5 +1,7 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.AssistChip
 import com.finday.app.core.ui.revealOnScroll
@@ -293,11 +295,35 @@ fun DialerScreen(number: String?) {
         if (saisie.length < 40) saisie += c
     }
 
+    /**
+     * Session USSD gérée par Android (fenêtre du système, avec saisie des
+     * réponses). Android ne donne aux applications que la première réponse
+     * d'un code ; un menu à plusieurs étapes (MVola, Orange Money, Airtel
+     * Money…) ne peut être mené que dans cette fenêtre (CDC 4).
+     */
+    fun menuSysteme(code: String, sim: Sim?) {
+        ussd = null
+        Actions.placeCall(context, code, sim?.account)
+    }
+
     fun lancerUssd(code: String, sim: Sim?) {
         ussdCode = code
         ussdSim = sim
+        if (mobileMoney.any { it.second == code }) {
+            menuSysteme(code, sim)
+            return
+        }
         ussd = UssdState.Running
-        sendUssd(context, code, sim) { ussd = it }
+        sendUssd(context, code, sim) { etat ->
+            // Pas de réponse lisible : c'est presque toujours un menu, que le
+            // système sait afficher. On l'ouvre au lieu d'afficher une erreur.
+            if (etat is UssdState.Failure && etat.message == R.string.call_ussd_failed) {
+                menuSysteme(code, sim)
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.call_ussd_opened_menu)) }
+            } else {
+                ussd = etat
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -507,17 +533,26 @@ fun DialerScreen(number: String?) {
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                     if (simsPresentes.size > 1) {
                         val sim = simChoisie
-                        TextButton(onClick = {
-                            haptic.tap()
-                            // Parcourt les SIM puis « demander », dans cet ordre.
-                            val i = simsPresentes.indexOf(sim)
-                            simChoisie = if (i + 1 < simsPresentes.size) simsPresentes[i + 1] else null
-                        }) {
-                            Text(
-                                if (sim == null) stringResource(R.string.call_dial_sim_ask) else stringResource(R.string.sim_slot, sim.slotIndex + 1),
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
+                        val libelle = if (sim == null) stringResource(R.string.call_dial_sim_ask) else stringResource(R.string.sim_slot, sim.slotIndex + 1)
+                        Column(
+                            Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(onClickLabel = stringResource(R.string.sim_choose)) {
+                                    haptic.tap()
+                                    // Parcourt les SIM puis « choix à chaque appel », dans cet ordre.
+                                    val i = simsPresentes.indexOf(sim)
+                                    simChoisie = if (i + 1 < simsPresentes.size) simsPresentes[i + 1] else null
+                                }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                Icons.Rounded.SimCard,
+                                null,
+                                tint = if (sim != null && sim.color != 0) androidx.compose.ui.graphics.Color(sim.color) else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
                             )
+                            Text(libelle, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                         }
                     }
                 }

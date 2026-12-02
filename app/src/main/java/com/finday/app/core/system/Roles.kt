@@ -49,8 +49,21 @@ object Roles {
     fun isDefaultDialer(context: Context): Boolean =
         context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == context.packageName
 
+    /** Demande de rôle en cours, pour expliquer un éventuel blocage au retour. */
+    val pending = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    const val SMS = "sms"
+    const val DIALER = "dialer"
+
+    fun isHeld(context: Context, kind: String): Boolean =
+        if (kind == SMS) isDefaultSms(context) else isDefaultDialer(context)
+
     /** Intention à lancer pour demander le rôle SMS, ou null s'il n'existe pas sur l'appareil. */
-    fun requestSmsIntent(context: Context): Intent? =
+    fun requestSmsIntent(context: Context): Intent? {
+        return smsIntent(context).also { if (it != null) pending.value = SMS }
+    }
+
+    private fun smsIntent(context: Context): Intent? =
         if (Build.VERSION.SDK_INT >= 29) {
             val rm = context.getSystemService(RoleManager::class.java)
             if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_SMS)) rm.createRequestRoleIntent(RoleManager.ROLE_SMS) else null
@@ -59,7 +72,11 @@ object Roles {
                 .putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, context.packageName)
         }
 
-    fun requestDialerIntent(context: Context): Intent? =
+    fun requestDialerIntent(context: Context): Intent? {
+        return dialerIntent(context).also { if (it != null) pending.value = DIALER }
+    }
+
+    private fun dialerIntent(context: Context): Intent? =
         if (Build.VERSION.SDK_INT >= 29) {
             val rm = context.getSystemService(RoleManager::class.java)
             if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_DIALER)) rm.createRequestRoleIntent(RoleManager.ROLE_DIALER) else null

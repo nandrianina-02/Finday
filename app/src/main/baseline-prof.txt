@@ -1,0 +1,7 @@
+# Profil de démarrage (CDC 19, 20) : Android compile à l'avance le code de
+# Finday dès l'installation, au lieu de l'interpréter pendant les premières
+# utilisations. Les défilements et les transitions sont fluides tout de
+# suite, même sur un téléphone d'entrée de gamme. Les bibliothèques Compose
+# fournissent déjà leur propre profil.
+HSPLcom/finday/app/**->**(**)**
+Lcom/finday/app/**;

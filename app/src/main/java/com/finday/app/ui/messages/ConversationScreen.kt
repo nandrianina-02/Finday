@@ -1,5 +1,9 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.pinchToZoom
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.CompositionLocalProvider
@@ -134,6 +138,10 @@ fun ConversationScreen(
     val listState = rememberLazyListState()
 
     val programmes by vm.scheduled.collectAsStateWithLifecycle()
+    // Zoom du texte des bulles par pincement, mémorisé pour toutes les discussions.
+    var zoomTexte by remember { mutableFloatStateOf(1f) }
+    var indicateurZoom by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { zoomTexte = c.prefs.current().conversationZoom }
     var programmer by remember { mutableStateOf(false) }
     var champ by remember { mutableStateOf(TextFieldValue(texte, TextRange(texte.length))) }
     // Le texte peut changer hors du champ : brouillon chargé, envoi, réponse rapide.
@@ -457,7 +465,24 @@ fun ConversationScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    else -> LazyColumn(
+                    else -> Box(
+                        Modifier.fillMaxSize().pinchToZoom(
+                            onZoom = { z ->
+                                val avant = zoomTexte
+                                zoomTexte = (zoomTexte * z).coerceIn(0.8f, 1.8f)
+                                // Petit repère tactile en passant par la taille normale.
+                                if ((avant < 1f) != (zoomTexte < 1f)) haptics.tap()
+                                indicateurZoom = true
+                            },
+                            onEnd = {
+                                indicateurZoom = false
+                                scope.launch { c.prefs.setConversationZoom(zoomTexte) }
+                            },
+                        ),
+                    ) {
+                      val densite = LocalDensity.current
+                      CompositionLocalProvider(LocalDensity provides Density(densite.density, densite.fontScale * zoomTexte)) {
+                      LazyColumn(
                         state = listState,
                         reverseLayout = true,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -502,6 +527,27 @@ fun ConversationScreen(
                                 )
                             }
                         }
+                    }
+                      }
+                      // Pourcentage affiché pendant le pincement, puis effacé.
+                      androidx.compose.animation.AnimatedVisibility(
+                          visible = indicateurZoom,
+                          enter = androidx.compose.animation.fadeIn(),
+                          exit = androidx.compose.animation.fadeOut(),
+                          modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                      ) {
+                          androidx.compose.material3.Surface(
+                              shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                              color = MaterialTheme.colorScheme.inverseSurface,
+                          ) {
+                              Text(
+                                  "${(zoomTexte * 100).toInt()} %",
+                                  color = MaterialTheme.colorScheme.inverseOnSurface,
+                                  style = MaterialTheme.typography.labelLarge,
+                                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                              )
+                          }
+                      }
                     }
                 }
             }
