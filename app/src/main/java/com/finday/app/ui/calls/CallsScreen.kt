@@ -1,5 +1,11 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import com.finday.app.core.ui.PhotoViewer
+import com.finday.app.core.ui.rememberHaptics
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.SheetBox
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -164,6 +170,9 @@ fun CallsScreen() {
     var selection by remember { mutableStateOf(setOf<Long>()) }
     var confirmer by remember { mutableStateOf(false) }
     var surlignes by remember { mutableStateOf(setOf<Long>()) }
+    val haptics = rememberHaptics()
+    // Photo du contact ouverte en grand depuis son avatar.
+    var photo by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     var telephoneParDefaut by remember { mutableStateOf(Roles.isDefaultDialer(context)) }
     var bandeauFerme by rememberSaveable { mutableStateOf(false) }
@@ -217,6 +226,7 @@ fun CallsScreen() {
 
     val supprimeTexte = stringResource(R.string.call_delete_failed)
     fun supprimer() {
+        haptics.reject()
         val ids = idsSelectionnes()
         selection = emptySet()
         scope.launch {
@@ -229,6 +239,7 @@ fun CallsScreen() {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = FindayTheme.colors.frame,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (selection.isEmpty()) {
@@ -260,7 +271,10 @@ fun CallsScreen() {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).padding(start = 8.dp),
                         )
-                        IconButton(onClick = { selection = groupes.map { it.first.id }.toSet() }) {
+                        IconButton(onClick = {
+                            haptics.tap()
+                            selection = groupes.map { it.first.id }.toSet()
+                        }) {
                             Icon(Icons.Rounded.SelectAll, stringResource(R.string.common_select_all))
                         }
                         IconButton(onClick = { if (settings.confirmDelete) confirmer = true else supprimer() }) {
@@ -277,12 +291,12 @@ fun CallsScreen() {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.call_blocked_numbers)) },
                                         leadingIcon = { Icon(Icons.Rounded.Block, null) },
-                                        onClick = { menu = false; navigator.blocked() },
+                                        onClick = { haptics.tap(); menu = false; navigator.blocked() },
                                     )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.call_settings)) },
                                         leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                                        onClick = { menu = false; navigator.settings(SettingsSections.CALLS) },
+                                        onClick = { haptics.tap(); menu = false; navigator.settings(SettingsSections.CALLS) },
                                     )
                                 }
                             }
@@ -291,6 +305,8 @@ fun CallsScreen() {
                 }
             }
 
+            // Feuille arrondie en haut et en bas, posée sur le cadre.
+            SheetBox(Modifier.weight(1f).fillMaxWidth().padding(bottom = 6.dp)) {
             when {
                 !perm.granted -> PermissionRequest(
                     icon = Icons.Rounded.Call,
@@ -327,9 +343,16 @@ fun CallsScreen() {
                                         Column(
                                             Modifier
                                                 .width(76.dp)
+                                                .revealOnScroll()
                                                 .combinedClickable(
-                                                    onClick = { f.primaryNumber?.let { appeler(it) } ?: navigator.contact(f.id) },
-                                                    onLongClick = { navigator.contact(f.id) },
+                                                    onClick = {
+                                                        haptics.tap()
+                                                        f.primaryNumber?.let { appeler(it) } ?: navigator.contact(f.id)
+                                                    },
+                                                    onLongClick = {
+                                                        haptics.longPress()
+                                                        navigator.contact(f.id)
+                                                    },
                                                 )
                                                 .padding(vertical = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -349,7 +372,7 @@ fun CallsScreen() {
                         }
                     }
                     item(key = "filtres") {
-                        Filtres(filtre, { filtre = it }, periode, { periode = it })
+                        Filtres(filtre, { haptics.tap(); filtre = it }, periode, { haptics.tap(); periode = it })
                     }
                     if (lignes.isEmpty()) {
                         item(key = "vide") {
@@ -364,7 +387,7 @@ fun CallsScreen() {
                     }
                     items(lignes, key = { it.key }, contentType = { if (it is Ligne.Jour) 0 else 1 }) { l ->
                         when (l) {
-                            is Ligne.Jour -> SectionHeader(l.label, Modifier.animateItem())
+                            is Ligne.Jour -> SectionHeader(l.label, Modifier.animateItem().revealOnScroll())
                             is Ligne.Groupe -> {
                                 val g = l.g
                                 val choisi = g.first.id in selection
@@ -373,22 +396,33 @@ fun CallsScreen() {
                                     highlighted = g.entries.any { it.id in surlignes } || g.hasNewMissed,
                                     selected = choisi,
                                     simLabel = container.sims.shortLabel(container.sims.byAccountId(g.first.accountId)),
-                                    modifier = Modifier.animateItem(),
+                                    modifier = Modifier.animateItem().revealOnScroll(),
                                     onClick = {
                                         when {
                                             selection.isNotEmpty() -> selection = if (choisi) selection - g.first.id else selection + g.first.id
                                             !g.first.isHidden -> appeler(g.first.number)
                                         }
                                     },
-                                    onLongClick = { selection = if (choisi) selection - g.first.id else selection + g.first.id },
+                                    onLongClick = {
+                                        haptics.longPress()
+                                        selection = if (choisi) selection - g.first.id else selection + g.first.id
+                                    },
                                     onInfo = { navigator.callDetails(g.first.number) },
+                                    onAvatar = g.first.photoUri?.takeIf { selection.isEmpty() }?.let { uri ->
+                                        { photo = uri to (g.first.name ?: PhoneNumbers.pretty(g.first.number)) }
+                                    },
                                 )
                             }
                         }
                     }
                 }
             }
+            }
         }
+    }
+
+    photo?.let { (uri, nom) ->
+        PhotoViewer(model = uri, title = nom, onDismiss = { photo = null })
     }
 
     if (confirmer) {
@@ -455,6 +489,8 @@ private fun CallRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onInfo: () -> Unit,
+    /** Ouvre la photo du contact en grand ; null s'il n'a pas de photo. */
+    onAvatar: (() -> Unit)? = null,
 ) {
     val e: CallEntry = group.first
     val manque = e.type == CallType.MISSED || e.type == CallType.REJECTED
@@ -470,7 +506,7 @@ private fun CallRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background)
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else FindayTheme.colors.sheet)
                 // TalkBack annonce l'action réelle du toucher (rappeler) et l'état de sélection (CDC 20).
                 .combinedClickable(
                     onClick = onClick,
@@ -482,7 +518,14 @@ private fun CallRow(
                 .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = if (onAvatar != null) {
+                    Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.call_view_photo), onClick = onAvatar)
+                } else {
+                    Modifier
+                },
+            ) {
                 Avatar(e.name, e.number, e.photoUri, size = 44.dp)
                 if (selected) {
                     Box(

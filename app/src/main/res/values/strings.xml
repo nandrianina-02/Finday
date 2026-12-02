@@ -109,4 +109,5 @@
         <item quantity="one">%1$d message non lu</item>
         <item quantity="other">%1$d messages non lus</item>
     </plurals>
+    <string name="viewer_open_with">Ouvrir avec une autre application</string>
 </resources>

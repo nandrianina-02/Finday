@@ -1,5 +1,7 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.Vibration
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -78,6 +80,7 @@ internal fun AppearanceSection() {
     // relâchement, sinon toute l'interface se recomposerait à chaque pas.
     var taille by remember { mutableFloatStateOf(s.textScale) }
     LaunchedEffect(s.textScale) { taille = s.textScale }
+    val haptics = rememberHaptics()
 
     SectionScaffold(stringResource(R.string.set_appearance)) {
         item { LanguageRow() }
@@ -105,7 +108,10 @@ internal fun AppearanceSection() {
                         accent = a,
                         selected = a == s.accent,
                         label = accentName(a),
-                        onClick = { scope.launch { container.prefs.setAccent(a) } },
+                        onClick = {
+                            haptics.tap()
+                            scope.launch { container.prefs.setAccent(a) }
+                        },
                     )
                 }
             }
@@ -127,7 +133,11 @@ internal fun AppearanceSection() {
                 )
                 Slider(
                     value = taille,
-                    onValueChange = { taille = it },
+                    onValueChange = {
+                        // Un léger cran à chaque palier franchi.
+                        if (kotlin.math.abs(it - taille) > 0.01f) haptics.tap()
+                        taille = it
+                    },
                     onValueChangeFinished = { scope.launch { container.prefs.setTextScale(taille) } },
                     valueRange = 0.85f..1.3f,
                     steps = 2,
@@ -152,6 +162,17 @@ internal fun AppearanceSection() {
                 }
             }
         }
+        item { ListDivider() }
+        item { SectionHeader(stringResource(R.string.set_touch)) }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_haptics),
+                subtitle = stringResource(R.string.set_haptics_hint),
+                icon = Icons.Outlined.Vibration,
+                checked = s.haptics,
+                onChange = { scope.launch { container.prefs.setHaptics(it) } },
+            )
+        }
     }
 }
 
@@ -164,6 +185,7 @@ private fun LanguageRow() {
     val context = LocalContext.current
     var langue by remember { mutableStateOf(Language.current(context)) }
     var choix by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
     val options = listOf(
         Language.SYSTEM to stringResource(R.string.set_language_system),
         "fr" to stringResource(R.string.set_language_fr),
@@ -188,6 +210,7 @@ private fun LanguageRow() {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .selectable(selected = tag == langue, role = Role.RadioButton) {
+                                    haptics.tap()
                                     choix = false
                                     if (tag != langue) {
                                         langue = tag

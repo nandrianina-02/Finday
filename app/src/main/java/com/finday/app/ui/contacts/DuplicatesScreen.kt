@@ -1,5 +1,8 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
@@ -87,17 +90,20 @@ fun DuplicatesScreen() {
         groupes = withContext(Dispatchers.Default) { container.contacts.duplicates() }
     }
 
+    val haptics = rememberHaptics()
+
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.contact_duplicates), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { BackIcon { nav.back() } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        SheetBox(Modifier.fillMaxSize().padding(padding).padding(bottom = 6.dp)) {
             val g = groupes
             when {
                 !perm.granted -> PermissionRequest(
@@ -115,7 +121,7 @@ fun DuplicatesScreen() {
                     )
                 }
                 else -> LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -132,7 +138,7 @@ fun DuplicatesScreen() {
                         OutlinedCard(
                             colors = CardDefaults.outlinedCardColors(containerColor = FindayTheme.colors.serviceCard),
                             border = BorderStroke(1.dp, FindayTheme.colors.serviceCardBorder),
-                            modifier = Modifier.fillMaxWidth().animateItem(),
+                            modifier = Modifier.fillMaxWidth().animateItem().revealOnScroll(),
                         ) {
                             Column {
                                 groupe.forEachIndexed { i, c ->
@@ -164,7 +170,10 @@ fun DuplicatesScreen() {
                                     Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 4.dp),
                                     horizontalArrangement = Arrangement.End,
                                 ) {
-                                    TextButton(onClick = { aFusionner = groupe }) {
+                                    TextButton(onClick = {
+                                        haptics.tap()
+                                        aFusionner = groupe
+                                    }) {
                                         Text(stringResource(R.string.contact_merge))
                                     }
                                 }
@@ -186,6 +195,7 @@ fun DuplicatesScreen() {
             onConfirm = {
                 scope.launch {
                     val ok = container.contacts.merge(groupe.map { it.id })
+                    if (ok) haptics.confirm() else haptics.reject()
                     snackbar.showSnackbar(context.getString(if (ok) R.string.contact_merge_done else R.string.contact_merge_failed))
                 }
             },

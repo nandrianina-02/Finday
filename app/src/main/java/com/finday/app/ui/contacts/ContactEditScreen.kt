@@ -1,5 +1,9 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.finday.app.core.ui.PhotoViewer
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import com.finday.app.core.ui.FindayLoader
 import androidx.compose.ui.semantics.semantics
@@ -209,6 +213,8 @@ fun ContactEditScreen(id: Long?, number: String?) {
         if (modifie) confirmerAbandon = true else nav.back()
     }
 
+    val haptics = rememberHaptics()
+
     fun enregistrer() {
         if (!perm.granted) {
             perm.request()
@@ -217,6 +223,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
         enregistrement = true
         scope.launch {
             val nouvelId = container.contacts.save(actuel, detail?.rawContactIds?.firstOrNull())
+            if (nouvelId != null) haptics.confirm() else haptics.reject()
             if (nouvelId != null) {
                 val photo = photoChoisie
                 val photoOk = when {
@@ -516,6 +523,7 @@ private fun PhoneTypeMenu(type: Int, label: String?, onChange: (Int) -> Unit) {
  * image, ou retirer la photo actuelle. L'aperçu montre le recadrage carré
  * qui sera réellement enregistré.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhotoEditor(
     name: String,
@@ -527,6 +535,9 @@ private fun PhotoEditor(
     onRemove: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    // Appui long sur la photo : la voir en grand avant d'enregistrer.
+    var visionneuse by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
     val apercu = remember(chosen) {
         chosen?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
     }
@@ -541,7 +552,19 @@ private fun PhotoEditor(
                 Modifier
                     .size(112.dp)
                     .clip(CircleShape)
-                    .clickable(onClickLabel = description) { if (aUnePhoto) menu = true else onPick() }
+                    .combinedClickable(
+                        onClickLabel = description,
+                        onLongClickLabel = stringResource(R.string.contact_view_photo),
+                        onLongClick = if (aUnePhoto) {
+                            {
+                                haptics.longPress()
+                                visionneuse = true
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = { if (aUnePhoto) menu = true else onPick() },
+                    )
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {
@@ -597,5 +620,8 @@ private fun PhotoEditor(
         TextButton(onClick = onPick) {
             Text(stringResource(if (aUnePhoto) R.string.contact_photo_change else R.string.contact_photo_add))
         }
+    }
+    if (visionneuse) {
+        PhotoViewer(model = chosen ?: existingPhoto, title = name, onDismiss = { visionneuse = false })
     }
 }

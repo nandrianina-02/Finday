@@ -279,4 +279,7 @@
     <string name="backup_restore_mms_done">MMS %1$d naverina, %2$d efa nisy.</string>
     <string name="backup_step_reading_mms">Mamaky ny MMS</string>
     <string name="backup_step_restoring_mms">Mamerina ny MMS</string>
+    <string name="set_touch">Fikasihana</string>
+    <string name="set_haptics">Fihovitrovitra</string>
+    <string name="set_haptics_hint">Fihovitrovitra kely rehefa manindry, mamafa na manao arsiva</string>
 </resources>

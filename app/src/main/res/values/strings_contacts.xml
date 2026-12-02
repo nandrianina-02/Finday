@@ -124,4 +124,5 @@
         <item quantity="one">%1$d contact n\'a pas pu être ajouté : il n\'est pas enregistré dans le compte du groupe.</item>
         <item quantity="other">%1$d contacts n\'ont pas pu être ajoutés : ils ne sont pas enregistrés dans le compte du groupe.</item>
     </plurals>
+    <string name="contact_view_photo">Voir la photo</string>
 </resources>

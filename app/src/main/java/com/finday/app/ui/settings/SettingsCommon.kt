@@ -7,7 +7,14 @@ import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyItemScope
+import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,7 +61,8 @@ import com.finday.app.ui.navigation.LocalNavigator
 
 /**
  * Cadre commun des sous-écrans de paramètres : barre de titre avec retour et
- * liste pleine largeur, à la manière des réglages d'Android.
+ * liste pleine largeur, à la manière des réglages d'Android, posée sur une
+ * feuille arrondie en haut et en bas comme les écrans principaux.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +75,7 @@ internal fun SectionScaffold(
     val scroll = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        containerColor = FindayTheme.colors.frame,
         topBar = {
             TopAppBar(
                 title = { Text(title, modifier = Modifier.semantics { heading() }) },
@@ -77,18 +86,52 @@ internal fun SectionScaffold(
                 },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = FindayTheme.colors.frame,
+                    scrolledContainerColor = FindayTheme.colors.frame,
                 ),
             )
         },
         snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
     ) { p ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = p.calculateTopPadding(), bottom = p.calculateBottomPadding() + 32.dp),
-            content = content,
-        )
+        SheetBox(Modifier.padding(p).padding(bottom = 6.dp).fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
+                // Chaque ligne de réglage apparaît en douceur au défilement.
+                content = { RevealListScope(this).content() },
+            )
+        }
+    }
+}
+
+/**
+ * Enveloppe une liste paresseuse pour que chaque ligne ajoutée par une
+ * section entre avec [revealOnScroll], sans répéter le modificateur dans
+ * chacune des sections de réglages. Les en-têtes collants restent fixes.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal class RevealListScope(private val base: LazyListScope) : LazyListScope {
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        base.item(key, contentType) {
+            val scope = this
+            Box(Modifier.revealOnScroll()) { scope.content() }
+        }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        base.items(count, key, contentType) { i ->
+            val scope = this
+            Box(Modifier.revealOnScroll()) { scope.itemContent(i) }
+        }
+    }
+
+    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        base.stickyHeader(key, contentType, content)
     }
 }
 
@@ -101,11 +144,12 @@ internal fun RadioRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
+    val haptics = rememberHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { haptics.tap(); onClick() })
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

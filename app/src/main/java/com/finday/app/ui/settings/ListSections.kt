@@ -1,5 +1,6 @@
 package com.finday.app.ui.settings
 
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
@@ -52,10 +53,12 @@ internal fun SpamSection() {
     val scope = rememberCoroutineScope()
     val mots by remember { container.blocks.observeSpamWords() }.collectAsStateWithLifecycle(emptyList())
     var saisie by remember { mutableStateOf("") }
+    val haptics = rememberHaptics()
 
     fun ajouter() {
         val m = saisie.trim()
         if (m.length < 2) return
+        haptics.confirm()
         scope.launch { container.blocks.addSpamWord(m) }
         saisie = ""
     }
@@ -89,7 +92,10 @@ internal fun SpamSection() {
                 SettingRow(
                     title = mot,
                     trailing = {
-                        IconButton(onClick = { scope.launch { container.blocks.removeSpamWord(mot) } }) {
+                        IconButton(onClick = {
+                            haptics.reject()
+                            scope.launch { container.blocks.removeSpamWord(mot) }
+                        }) {
                             Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_delete))
                         }
                     },
@@ -119,10 +125,12 @@ internal fun QuickRepliesSection() {
     val rejets by remember { dao.observe("reject") }.collectAsStateWithLifecycle(emptyList())
     // Ligne en cours d'édition ; un identifiant 0 signifie un ajout.
     var edition by remember { mutableStateOf<QuickReply?>(null) }
+    val haptics = rememberHaptics()
 
     edition?.let { r ->
         val supprimer: (() -> Unit)? = if (r.id != 0L) {
             fun() {
+                haptics.reject()
                 scope.launch { dao.delete(r.id) }
                 edition = null
             }

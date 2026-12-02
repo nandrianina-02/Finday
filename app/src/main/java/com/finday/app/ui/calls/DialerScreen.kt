@@ -1,5 +1,6 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -223,7 +224,7 @@ fun DialerScreen(number: String?) {
     val container = context.app
     val navigator = LocalNavigator.current
     val appeler = rememberCallLauncher()
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberHaptics()
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -258,7 +259,7 @@ fun DialerScreen(number: String?) {
     }
 
     fun taper(c: String) {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptic.tap()
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
             toneOf(c[0])?.let { t -> runCatching { tonalites?.startTone(t, 120) } }
@@ -439,8 +440,8 @@ fun DialerScreen(number: String?) {
                                 letters = lettres,
                                 onClick = { taper(chiffre) },
                                 onLongClick = when (chiffre) {
-                                    "0" -> { { haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (saisie.length < 40) saisie += "+" } }
-                                    "1" -> { { haptic.performHapticFeedback(HapticFeedbackType.LongPress); messagerieVocale() } }
+                                    "0" -> { { haptic.longPress(); if (saisie.length < 40) saisie += "+" } }
+                                    "1" -> { { haptic.longPress(); messagerieVocale() } }
                                     else -> null
                                 },
                                 showVoicemail = chiffre == "1",
@@ -477,11 +478,11 @@ fun DialerScreen(number: String?) {
                                 .clip(CircleShape)
                                 .combinedClickable(
                                     onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.tap()
                                         saisie = saisie.dropLast(1)
                                     },
                                     onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptic.longPress()
                                         saisie = ""
                                     },
                                 )

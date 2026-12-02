@@ -1,5 +1,8 @@
 package com.finday.app.ui.search
 
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -170,9 +173,12 @@ fun SearchScreen() {
         scope.launch { container.db.searchHistory().upsert(SearchEntry(q, System.currentTimeMillis())) }
     }
 
+    val haptics = rememberHaptics()
+
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         topBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(color = FindayTheme.colors.frame) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -205,9 +211,16 @@ fun SearchScreen() {
         },
     ) { p ->
         val r = resultats
+        // Résultats sur une feuille arrondie en haut et en bas, posée sur le cadre.
+        SheetBox(
+            Modifier
+                .fillMaxSize()
+                .padding(top = p.calculateTopPadding(), bottom = p.calculateBottomPadding() + 6.dp)
+                .imePadding(),
+        ) {
         LazyColumn(
-            Modifier.fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(top = p.calculateTopPadding(), bottom = p.calculateBottomPadding() + 24.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
             if (saisie.isBlank()) {
                 if (s.searchHistory && historique.isNotEmpty()) {
@@ -222,7 +235,10 @@ fun SearchScreen() {
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(onClick = { scope.launch { container.db.searchHistory().clear() } }) {
+                            TextButton(onClick = {
+                                haptics.reject()
+                                scope.launch { container.db.searchHistory().clear() }
+                            }) {
                                 Text(stringResource(R.string.search_clear_history))
                             }
                         }
@@ -232,8 +248,12 @@ fun SearchScreen() {
                             Row(
                                 Modifier
                                     .animateItem()
+                                    .revealOnScroll()
                                     .fillMaxWidth()
-                                    .clickable { saisie = h.query }
+                                    .clickable {
+                                        haptics.tap()
+                                        saisie = h.query
+                                    }
                                     .padding(start = 20.dp, end = 4.dp)
                                     .heightIn(min = 52.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -241,7 +261,10 @@ fun SearchScreen() {
                                 Icon(Icons.Outlined.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(20.dp))
                                 Text(h.query, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                IconButton(onClick = { scope.launch { container.db.searchHistory().delete(h.query) } }) {
+                                IconButton(onClick = {
+                                    haptics.reject()
+                                    scope.launch { container.db.searchHistory().delete(h.query) }
+                                }) {
                                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.search_remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -294,6 +317,7 @@ fun SearchScreen() {
                     onCall = { e -> retenir(); nav.callDetails(e.number) })
             }
         }
+        }
     }
 }
 
@@ -310,7 +334,7 @@ private fun LazyListScope.results(
         r.contacts.forEach { c ->
             item(key = "c-${c.id}") {
                 ResultRow(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().revealOnScroll(),
                     avatar = { Avatar(c.name, c.lookupKey, c.photoUri, size = 40.dp) },
                     title = AnnotatedString(c.name),
                     subtitle = c.primaryNumber?.let { PhoneNumbers.pretty(it) },
@@ -325,7 +349,7 @@ private fun LazyListScope.results(
         r.conversations.forEach { c ->
             item(key = "v-${c.threadId}") {
                 ResultRow(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().revealOnScroll(),
                     avatar = {
                         Avatar(
                             c.title, c.address, c.photoUri, size = 40.dp,
@@ -346,7 +370,7 @@ private fun LazyListScope.results(
                 val index = LocalContext.current.app.contacts.index.value
                 val nom = index.find(m.address)?.name ?: PhoneNumbers.pretty(m.address)
                 ResultRow(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().revealOnScroll(),
                     avatar = { Avatar(nom, m.address, index.find(m.address)?.photoUri, size = 40.dp) },
                     title = AnnotatedString(nom),
                     annotatedSubtitle = highlight(extrait(m.body, r.query), r.query, MaterialTheme.colorScheme.onSurface),
@@ -362,7 +386,7 @@ private fun LazyListScope.results(
             item(key = "a-${e.id}") {
                 val missed = e.type == CallType.MISSED
                 ResultRow(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().revealOnScroll(),
                     avatar = { Avatar(e.name ?: e.number, e.number, e.photoUri, size = 40.dp) },
                     title = AnnotatedString(e.name ?: PhoneNumbers.pretty(e.number)),
                     subtitle = PhoneNumbers.pretty(e.number),
@@ -409,8 +433,9 @@ private fun highlight(text: String, q: String, color: Color): AnnotatedString = 
 
 @Composable
 private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().revealOnScroll().clickable { haptics.tap(); onClick() }.heightIn(min = 56.dp).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -432,8 +457,9 @@ private fun ResultRow(
     metaColor: Color? = null,
     onCallAction: (() -> Unit)? = null,
 ) {
+    val haptics = rememberHaptics()
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        modifier.fillMaxWidth().clickable { haptics.tap(); onClick() }.padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         avatar()

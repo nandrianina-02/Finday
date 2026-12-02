@@ -108,4 +108,5 @@
     <string name="call_missed_one">Missed call</string>
     <string name="call_missed_many">%1$d missed calls</string>
     <string name="call_missed_last">Latest: %1$s</string>
+    <string name="call_view_photo">View photo</string>
 </resources>

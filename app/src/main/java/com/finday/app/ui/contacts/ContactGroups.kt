@@ -1,5 +1,9 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.toggleable
@@ -101,6 +105,7 @@ private sealed interface GroupScreen {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GroupsPanel(onClose: () -> Unit) {
+    val haptics = rememberHaptics()
     val context = LocalContext.current
     val container = context.app
     val scope = rememberCoroutineScope()
@@ -125,7 +130,7 @@ internal fun GroupsPanel(onClose: () -> Unit) {
         if (n > 0) scope.launch { snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.contact_group_refused, n, n)) }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = FindayTheme.colors.frame) {
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = ecran,
@@ -171,6 +176,7 @@ internal fun GroupsPanel(onClose: () -> Unit) {
                                 val g = e.group
                                 if (g != null) {
                                     val refus = container.contacts.addMembers(g.id, ids)
+                                    if (refus < ids.size) haptics.confirm()
                                     version++
                                     ecran = GroupScreen.Detail(g)
                                     annoncerRefus(refus)
@@ -181,6 +187,7 @@ internal fun GroupsPanel(onClose: () -> Unit) {
                                             ecran = GroupScreen.List
                                         }
                                         is GroupResult.Created -> {
+                                            haptics.confirm()
                                             version++
                                             val cree = container.contacts.groups().firstOrNull { it.id == r.id }
                                             ecran = if (cree != null) GroupScreen.Detail(cree) else GroupScreen.List
@@ -217,6 +224,7 @@ private fun GroupList(
     onOpen: (ContactGroup) -> Unit,
     onCreate: (String) -> Unit,
 ) {
+    val haptics = rememberHaptics()
     val container = LocalContext.current.app
     var groupes by remember { mutableStateOf<List<ContactGroup>?>(null) }
     var nom by remember { mutableStateOf<String?>(null) }
@@ -225,12 +233,13 @@ private fun GroupList(
     val plusieursComptes = groupes.orEmpty().map { it.accountName }.distinct().size > 1
 
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.contact_groups), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { BackIcon(onBack) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
             )
         },
         floatingActionButton = {
@@ -244,7 +253,7 @@ private fun GroupList(
         },
     ) { padding ->
         val liste = groupes
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        SheetBox(Modifier.fillMaxSize().padding(padding).padding(bottom = 6.dp)) {
             when {
                 liste == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                 liste.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -256,11 +265,14 @@ private fun GroupList(
                 }
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
                     items(liste, key = { it.id }) { g ->
-                        Column(Modifier.animateItem()) {
+                        Column(Modifier.animateItem().revealOnScroll()) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpen(g) }
+                                    .clickable {
+                                        haptics.tap()
+                                        onOpen(g)
+                                    }
                                     .padding(horizontal = 20.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -310,6 +322,7 @@ private fun GroupDetail(
     onRenamed: (ContactGroup) -> Unit,
     onDeleted: () -> Unit,
 ) {
+    val haptics = rememberHaptics()
     val context = LocalContext.current
     val container = context.app
     val nav = LocalNavigator.current
@@ -325,6 +338,7 @@ private fun GroupDetail(
     val numeros = membres.mapNotNull { it.primaryNumber }.filter { PhoneNumbers.isDialable(it) }
 
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
@@ -364,7 +378,7 @@ private fun GroupDetail(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
             )
         },
         floatingActionButton = {
@@ -379,7 +393,7 @@ private fun GroupDetail(
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        SheetBox(Modifier.fillMaxSize().padding(padding).padding(bottom = 6.dp)) {
             when {
                 ids == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                 membres.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -398,6 +412,7 @@ private fun GroupDetail(
                         Row(
                             Modifier
                                 .animateItem()
+                                .revealOnScroll()
                                 .fillMaxWidth()
                                 .clickable { nav.contact(c.id) }
                                 .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -417,6 +432,7 @@ private fun GroupDetail(
                             }
                             if (!group.readOnly) {
                                 IconButton(onClick = {
+                                    haptics.reject()
                                     scope.launch {
                                         container.contacts.removeMembers(group.id, listOf(c.id))
                                         rafraichir++
@@ -456,6 +472,7 @@ private fun GroupDetail(
             text = stringResource(R.string.contact_group_delete_text, group.title),
             confirmLabel = stringResource(R.string.common_delete),
             onConfirm = {
+                haptics.reject()
                 scope.launch {
                     if (container.contacts.deleteGroup(group.id)) onDeleted()
                     else snackbar.showSnackbar(context.getString(R.string.common_error))
@@ -475,6 +492,7 @@ private fun MemberPicker(
     onBack: () -> Unit,
     onConfirm: (Set<Long>) -> Unit,
 ) {
+    val haptics = rememberHaptics()
     val container = LocalContext.current.app
     val tous by container.contacts.contacts.collectAsStateWithLifecycle()
     var deja by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -492,6 +510,7 @@ private fun MemberPicker(
     }
 
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
@@ -522,11 +541,12 @@ private fun MemberPicker(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        SheetBox(Modifier.fillMaxSize().padding(padding).padding(bottom = 6.dp)) {
+        Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -541,8 +561,12 @@ private fun MemberPicker(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(if (coche) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
-                            .toggleable(value = coche, role = Role.Checkbox) { choisis = if (it) choisis + c.id else choisis - c.id }
+                            .revealOnScroll()
+                            .background(if (coche) MaterialTheme.colorScheme.secondaryContainer else FindayTheme.colors.sheet)
+                            .toggleable(value = coche, role = Role.Checkbox) {
+                                haptics.tap()
+                                choisis = if (it) choisis + c.id else choisis - c.id
+                            }
                             .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -559,6 +583,7 @@ private fun MemberPicker(
                     }
                 }
             }
+        }
         }
     }
 }

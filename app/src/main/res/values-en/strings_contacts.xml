@@ -120,4 +120,5 @@
         <item quantity="one">%1$d contact could not be added: it is not saved in the group\'s account.</item>
         <item quantity="other">%1$d contacts could not be added: they are not saved in the group\'s account.</item>
     </plurals>
+    <string name="contact_view_photo">View photo</string>
 </resources>

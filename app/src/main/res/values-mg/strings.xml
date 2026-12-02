@@ -99,4 +99,5 @@
         <item quantity="one">hafatra %1$d tsy voavaky</item>
         <item quantity="other">hafatra %1$d tsy voavaky</item>
     </plurals>
+    <string name="viewer_open_with">Sokafana amin\'ny fampiharana hafa</string>
 </resources>

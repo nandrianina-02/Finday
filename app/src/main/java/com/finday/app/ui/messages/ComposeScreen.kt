@@ -1,5 +1,6 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import android.net.Uri
@@ -91,6 +92,7 @@ private data class Suggestion(val name: String, val number: String, val label: S
 @Composable
 fun ComposeScreen(to: String?, body: String?) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val c = context.app
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
@@ -203,6 +205,7 @@ fun ComposeScreen(to: String?, body: String?) {
                             val dest = destinataires.toList()
                             val aJoindre = pieces
                             if (texte.isNotEmpty() || aJoindre.isNotEmpty()) {
+                                haptics.confirm()
                                 scope.launch {
                                     // Avec des pièces, un seul MMS de groupe ; sinon un SMS à chacun.
                                     val resultat = if (aJoindre.isNotEmpty()) c.mms.send(dest, texte, aJoindre, settings.smsSubscriptionId)
@@ -253,7 +256,10 @@ fun ComposeScreen(to: String?, body: String?) {
                     destinataires.forEach { d ->
                         InputChip(
                             selected = false,
-                            onClick = { destinataires.remove(d) },
+                            onClick = {
+                                haptics.tap()
+                                destinataires.remove(d)
+                            },
                             label = { Text(nomDe(d, contacts), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.msg_remove_recipient), Modifier.size(InputChipDefaults.IconSize)) },
                         )

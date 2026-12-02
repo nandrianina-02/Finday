@@ -1,5 +1,8 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.rememberHaptics
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.Haptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -172,7 +175,6 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
     var dialogueCategorie by remember { mutableStateOf<Conversation?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
-    var cascade by remember { mutableStateOf(true) }
 
     LifecycleResumeEffect(Unit) {
         parDefaut = Roles.isDefaultSms(context)
@@ -181,12 +183,6 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         parDefaut = Roles.isDefaultSms(context)
         if (parDefaut) refreshSmsProvider(context)
-    }
-    LaunchedEffect(all != null) {
-        if (all != null) {
-            delay(600)
-            cascade = false
-        }
     }
     // Une conversation supprimée entre-temps sort de la sélection.
     LaunchedEffect(all) {
@@ -207,10 +203,13 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
     }
     val archivees = remember(all) { all.orEmpty().count { it.archived && !it.spam } }
     val choisies = all.orEmpty().filter { it.threadId in selection }
-    val actions = remember(c, scope, snackbar) { SelectionActions(c, scope, snackbar, context.resources) }
+    val haptics = rememberHaptics()
+    val actions = remember(c, scope, snackbar, haptics) { SelectionActions(c, scope, snackbar, context.resources, haptics) }
+    var photo by remember { mutableStateOf<Conversation?>(null) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = FindayTheme.colors.frame,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AnimatedContent(
@@ -219,7 +218,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                 label = "barre",
             ) { normale ->
                 if (normale) {
-                    Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                    Column(Modifier.background(FindayTheme.colors.frame).statusBarsPadding()) {
                         Row(
                             Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -274,10 +273,14 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                             category = cat,
                             filtre = filtre,
                             onCategory = {
+                                haptics.tap()
                                 categorie = it?.key
                                 if (filtre == Filtre.SPAM) filtre = Filtre.AUCUN
                             },
-                            onFiltre = { filtre = if (filtre == it) Filtre.AUCUN else it },
+                            onFiltre = {
+                                haptics.tap()
+                                filtre = if (filtre == it) Filtre.AUCUN else it
+                            },
                         )
                         Spacer(Modifier.height(4.dp))
                     }
@@ -344,19 +347,20 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
             }
         },
     ) { padding ->
+      // Feuille arrondie en haut et en bas, posée sur le cadre (CDC 14.1).
+      SheetBox(Modifier.padding(padding).padding(bottom = 6.dp).fillMaxSize()) {
         when {
             !perm.granted -> PermissionRequest(
                 icon = Icons.Outlined.Sms,
                 title = stringResource(R.string.perm_sms_title),
                 text = stringResource(R.string.perm_sms_text),
                 state = perm,
-                modifier = Modifier.padding(padding),
             )
-            all == null -> FullScreenLoader(Modifier.padding(padding))
+            all == null -> FullScreenLoader()
             else -> LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(bottom = 96.dp),
-                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "bandeau") {
                     InfoBanner(
@@ -385,7 +389,6 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                 conversationItems(
                     list = visibles,
                     selected = selection,
-                    play = cascade,
                     swipeIcon = Icons.Outlined.Archive,
                     swipeLabel = context.getString(R.string.msg_archive),
                     onSwipe = { v -> actions.archive(setOf(v.threadId), true) },
@@ -400,9 +403,15 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                         selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
                     },
                     highlighted = opened,
+                    onAvatarClick = { v -> photo = v },
                 )
             }
         }
+      }
+    }
+
+    photo?.let { v ->
+        ContactPhotoViewer(contactId = v.contactId, thumbnail = v.photoUri, title = v.title, onDismiss = { photo = null })
     }
 
     confirmerSuppression?.let { ids ->
@@ -421,6 +430,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
         CategoryDialog(
             current = v.category,
             onPick = { choix ->
+                haptics.confirm()
                 scope.launch { c.sms.setCategory(v.address, choix) }
                 selection = emptySet()
             },
@@ -442,12 +452,15 @@ fun ArchivedScreen() {
     var selection by remember { mutableStateOf(emptySet<Long>()) }
     var confirmerSuppression by remember { mutableStateOf<Set<Long>?>(null) }
     val snackbar = remember { SnackbarHostState() }
-    val actions = remember(c, scope, snackbar) { SelectionActions(c, scope, snackbar, context.resources) }
+    val haptics = rememberHaptics()
+    val actions = remember(c, scope, snackbar, haptics) { SelectionActions(c, scope, snackbar, context.resources, haptics) }
+    var photo by remember { mutableStateOf<Conversation?>(null) }
     val archivees = remember(all) { all.orEmpty().filter { it.archived && !it.spam } }
     val choisies = archivees.filter { it.threadId in selection }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
 
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AnimatedContent(
@@ -457,6 +470,7 @@ fun ArchivedScreen() {
             ) { normale ->
                 if (normale) {
                     TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
                         title = { Text(stringResource(R.string.msg_archives), modifier = Modifier.semantics { heading() }) },
                         navigationIcon = {
                             IconButton(onClick = { nav.back() }) {
@@ -504,20 +518,20 @@ fun ArchivedScreen() {
             }
         },
     ) { padding ->
+      SheetBox(Modifier.padding(padding).padding(bottom = 6.dp).fillMaxSize()) {
         when {
-            all == null -> FullScreenLoader(Modifier.padding(padding))
-            archivees.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding)) {
+            all == null -> FullScreenLoader()
+            archivees.isEmpty() -> Box(Modifier.fillMaxSize()) {
                 EmptyState(
                     icon = Icons.Outlined.Archive,
                     title = stringResource(R.string.msg_archives_empty_title),
                     text = stringResource(R.string.msg_archives_empty_text),
                 )
             }
-            else -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)) {
                 conversationItems(
                     list = archivees,
                     selected = selection,
-                    play = false,
                     swipeIcon = Icons.Outlined.Unarchive,
                     swipeLabel = context.getString(R.string.msg_unarchive),
                     onSwipe = { v -> actions.archive(setOf(v.threadId), false) },
@@ -531,9 +545,15 @@ fun ArchivedScreen() {
                     onLongClick = { v ->
                         selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
                     },
+                    onAvatarClick = { v -> photo = v },
                 )
             }
         }
+      }
+    }
+
+    photo?.let { v ->
+        ContactPhotoViewer(contactId = v.contactId, thumbnail = v.photoUri, title = v.title, onDismiss = { photo = null })
     }
 
     confirmerSuppression?.let { ids ->
@@ -622,7 +642,7 @@ private fun SelectionBar(
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
         navigationIcon = {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
         },
@@ -694,14 +714,17 @@ private class SelectionActions(
     private val scope: CoroutineScope,
     private val snackbar: SnackbarHostState,
     private val res: Resources,
+    private val haptics: Haptics,
 ) {
     fun pin(list: List<Conversation>) {
+        haptics.confirm()
         val epingler = !list.all { it.pinned }
         scope.launch { c.sms.setPinned(list.map { it.threadId }, epingler) }
     }
 
     /** Archivage annulable depuis la barre d'information. */
     fun archive(ids: Set<Long>, archive: Boolean) {
+        haptics.confirm()
         scope.launch {
             c.sms.setArchived(ids, archive)
             val texte = res.getQuantityString(
@@ -715,6 +738,7 @@ private class SelectionActions(
     }
 
     fun markRead(ids: Set<Long>) {
+        haptics.confirm()
         scope.launch {
             ids.forEach {
                 c.sms.markRead(it)
@@ -724,6 +748,7 @@ private class SelectionActions(
     }
 
     fun delete(ids: Set<Long>) {
+        haptics.reject()
         scope.launch {
             c.sms.deleteThreads(ids)
             ids.forEach { c.messageNotifier.cancel(it) }
@@ -732,6 +757,7 @@ private class SelectionActions(
     }
 
     fun block(list: List<Conversation>) {
+        haptics.reject()
         scope.launch {
             val numeros = list.filter { !it.isGroup && it.address.isNotBlank() }
             numeros.forEach { c.blocks.block(it.address) }
@@ -741,6 +767,7 @@ private class SelectionActions(
     }
 
     fun spam(ids: Set<Long>, spam: Boolean) {
+        if (spam) haptics.reject() else haptics.confirm()
         scope.launch {
             c.sms.setSpam(ids, spam)
             snackbar.showSnackbar(res.getString(if (spam) R.string.msg_spam_done else R.string.msg_not_spam_done))

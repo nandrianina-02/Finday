@@ -120,4 +120,5 @@
         <item quantity="one">Mpifandray %1$d tsy tafiditra : tsy voatahiry ao amin\'ny kaontin\'ny vondrona.</item>
         <item quantity="other">Mpifandray %1$d tsy tafiditra : tsy voatahiry ao amin\'ny kaontin\'ny vondrona.</item>
     </plurals>
+    <string name="contact_view_photo">Hijery ny sary</string>
 </resources>

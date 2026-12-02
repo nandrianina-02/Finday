@@ -279,4 +279,7 @@
     <string name="backup_restore_mms_done">%1$d MMS restored, %2$d already present.</string>
     <string name="backup_step_reading_mms">Reading MMS</string>
     <string name="backup_step_restoring_mms">Restoring MMS</string>
+    <string name="set_touch">Touch</string>
+    <string name="set_haptics">Vibrations</string>
+    <string name="set_haptics_hint">Light feedback on taps, deletions and archiving</string>
 </resources>

@@ -125,3 +125,31 @@ internal suspend fun openMmsPart(context: Context, part: MmsPart) {
         )
     }
 }
+
+/** Nom de l'interlocuteur, fourni par la discussion pour le titre de la visionneuse. */
+internal val LocalConversationTitle = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
+/**
+ * Photo d'un contact en grand. La vignette des listes est trop petite pour
+ * un affichage plein écran : on prend la photo en haute définition du
+ * contact quand elle existe, la vignette sinon.
+ */
+@Composable
+internal fun ContactPhotoViewer(contactId: Long?, thumbnail: String?, title: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val modele by androidx.compose.runtime.produceState<Any?>(thumbnail, contactId) {
+        value = withContext(Dispatchers.IO) {
+            val grande = contactId?.let { id ->
+                android.net.Uri.withAppendedPath(
+                    android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, id),
+                    android.provider.ContactsContract.Contacts.Photo.DISPLAY_PHOTO,
+                )
+            }
+            val lisible = grande != null && runCatching {
+                context.contentResolver.openAssetFileDescriptor(grande, "r")?.use { true } ?: false
+            }.getOrDefault(false)
+            if (lisible) grande else thumbnail
+        }
+    }
+    com.finday.app.core.ui.PhotoViewer(model = modele, title = title, onDismiss = onDismiss)
+}

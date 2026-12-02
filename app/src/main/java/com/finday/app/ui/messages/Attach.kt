@@ -1,5 +1,6 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.rememberHaptics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,21 +79,22 @@ internal fun rememberAttachActions(onPicked: (Attachment?) -> Unit): AttachActio
 /** Menu du bouton de pièce jointe. */
 @Composable
 internal fun AttachMenu(expanded: Boolean, onDismiss: () -> Unit, actions: AttachActions) {
+    val haptics = rememberHaptics()
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.msg_attach_media)) },
             leadingIcon = { Icon(Icons.Outlined.PermMedia, null) },
-            onClick = { onDismiss(); actions.media() },
+            onClick = { haptics.tap(); onDismiss(); actions.media() },
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.msg_attach_file)) },
             leadingIcon = { Icon(Icons.Outlined.Description, null) },
-            onClick = { onDismiss(); actions.file() },
+            onClick = { haptics.tap(); onDismiss(); actions.file() },
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.msg_attach_contact)) },
             leadingIcon = { Icon(Icons.Outlined.ContactPage, null) },
-            onClick = { onDismiss(); actions.contact() },
+            onClick = { haptics.tap(); onDismiss(); actions.contact() },
         )
     }
 }

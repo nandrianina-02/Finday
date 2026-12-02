@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -163,6 +165,12 @@ internal fun MessageItem(
     val couleurs = FindayTheme.colors
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    // Appui long : vibration puis menu du message (copier, partager, supprimer).
+    val ouvrirMenu: () -> Unit = {
+        haptics.longPress()
+        menu = true
+    }
     val libelleOptions = stringResource(R.string.common_more)
     val code = remember(m.body, sortant) { if (sortant) null else Otp.extract(m.body) }
     val largeurMax = (LocalConfiguration.current.screenWidthDp * 0.8f).dp
@@ -170,7 +178,8 @@ internal fun MessageItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = if (item.olderSame) 2.dp else 8.dp),
+            .padding(top = if (item.olderSame) 2.dp else 8.dp)
+            .revealOnScroll(),
         horizontalAlignment = if (sortant) Alignment.End else Alignment.Start,
     ) {
         Box {
@@ -182,7 +191,7 @@ internal fun MessageItem(
                         .clip(forme)
                         .background(couleurs.serviceCard)
                         .border(0.8.dp, couleurs.serviceCardBorder, forme)
-                        .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = libelleOptions)
+                        .combinedClickable(onClick = {}, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     m.subject?.let {
@@ -227,7 +236,7 @@ internal fun MessageItem(
                         .clip(forme)
                         .background(fond)
                         .then(if (!sortant && !couleurs.isDark) Modifier.border(0.6.dp, couleurs.serviceCardBorder, forme) else Modifier)
-                        .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = libelleOptions)
+                        .combinedClickable(onClick = {}, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     m.subject?.let {
@@ -346,6 +355,18 @@ private fun MmsParts(parts: List<MmsPart>) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Toucher une pièce l'ouvre dans l'application adaptée (galerie, lecteur).
     val ouvrir: (MmsPart) -> Unit = { p -> scope.launch { openMmsPart(context, p) } }
+    // Une photo s'affiche d'abord en grand dans Finday ; « Ouvrir avec » reste
+    // proposé dans la visionneuse. Vidéos et fichiers vont à l'application adaptée.
+    var enGrand by remember { mutableStateOf<MmsPart?>(null) }
+    val titre = LocalConversationTitle.current
+    enGrand?.let { p ->
+        com.finday.app.core.ui.PhotoViewer(
+            model = p.uri,
+            title = titre,
+            onDismiss = { enGrand = null },
+            onOpenWith = { ouvrir(p) },
+        )
+    }
     Column(Modifier.padding(bottom = 4.dp)) {
         parts.forEach { p ->
             if (p.isImage) {
@@ -358,7 +379,7 @@ private fun MmsParts(parts: List<MmsPart>) {
                         .width(220.dp)
                         .heightIn(min = 120.dp, max = 260.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { ouvrir(p) },
+                        .clickable { enGrand = p },
                 )
             } else {
                 val (icone, libelle) = when {

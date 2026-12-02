@@ -1,5 +1,9 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.foundation.shape.CircleShape
+import com.finday.app.core.ui.PhotoViewer
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import android.net.Uri
@@ -183,6 +187,8 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
     var confirmerSuppression by remember { mutableStateOf(false) }
     var confirmerBlocage by remember { mutableStateOf(false) }
     var groupes by remember { mutableStateOf<List<ContactGroup>>(emptyList()) }
+    val haptics = rememberHaptics()
+    var photoOuverte by remember { mutableStateOf(false) }
 
     // Relu à chaque retour sur l'écran : le contact a pu être modifié ou
     // supprimé ailleurs, et on n'affiche jamais une donnée disparue (CDC 11).
@@ -259,7 +265,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                         contentPadding = PaddingValues(bottom = 32.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        item(key = "entete") { Header(d) }
+                        item(key = "entete") { Header(d, onPhoto = { photoOuverte = true }) }
                         item(key = "actions") {
                             Column {
                                 QuickActions(
@@ -282,6 +288,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                         if (!ecriture.granted) {
                                             ecriture.request()
                                         } else {
+                                            haptics.confirm()
                                             val nouveau = !d.starred
                                             // Mise à jour immédiate de l'icône, confirmée au prochain rechargement.
                                             detail = d.copy(starred = nouveau)
@@ -426,6 +433,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                         FilterChip(
                                             selected = filtre == f,
                                             onClick = {
+                                                haptics.tap()
                                                 filtre = f
                                                 toutAfficher = false
                                             },
@@ -452,7 +460,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                         is CallEvent -> nav.callDetails(e.call.number)
                                     }
                                 },
-                                modifier = Modifier.animateItem(),
+                                modifier = Modifier.animateItem().revealOnScroll(),
                             )
                         }
                         if (!toutAfficher && filtres.size > APERCU_HISTORIQUE) {
@@ -484,6 +492,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                         } else if (settings.confirmDelete) {
                                             confirmerSuppression = true
                                         } else {
+                                            haptics.reject()
                                             scope.launch {
                                                 container.contacts.delete(listOf(id))
                                                 onGone()
@@ -548,6 +557,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
             text = stringResource(R.string.common_confirm_delete_text),
             confirmLabel = stringResource(R.string.common_delete),
             onConfirm = {
+                haptics.reject()
                 scope.launch {
                     container.contacts.delete(listOf(id))
                     onGone()
@@ -563,6 +573,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
             text = d.phones.joinToString("\n") { PhoneNumbers.pretty(it.number) },
             confirmLabel = stringResource(R.string.common_block),
             onConfirm = {
+                haptics.reject()
                 scope.launch {
                     d.phones.filter { PhoneNumbers.isDialable(it.number) }.forEach { container.blocks.block(it.number) }
                     snackbar.showSnackbar(context.getString(R.string.contact_blocked_done))
@@ -571,10 +582,18 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
             onDismiss = { confirmerBlocage = false },
         )
     }
+
+    // Grande photo du contact, ouverte d'un toucher sur l'en-tête.
+    if (photoOuverte) {
+        val dd = detail
+        if (dd?.photoUri != null) {
+            PhotoViewer(model = dd.photoUri, title = dd.name, onDismiss = { photoOuverte = false })
+        }
+    }
 }
 
 @Composable
-private fun Header(d: ContactDetail) {
+private fun Header(d: ContactDetail, onPhoto: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -584,6 +603,11 @@ private fun Header(d: ContactDetail) {
             key = d.phones.firstOrNull()?.number?.let { PhoneNumbers.key(it) }?.takeIf { it.isNotEmpty() } ?: d.name,
             photoUri = d.photoUri,
             size = 104.dp,
+            modifier = if (d.photoUri != null) {
+                Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.contact_view_photo), onClick = onPhoto)
+            } else {
+                Modifier
+            },
         )
         Spacer(Modifier.height(16.dp))
         Text(
@@ -648,11 +672,12 @@ private fun QuickActions(
 
 @Composable
 private fun ActionItem(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
     val teinte = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
     Column(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, onClick = { haptics.tap(); onClick() })
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

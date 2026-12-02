@@ -1,5 +1,8 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.foundation.layout.padding
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.theme.FindayTheme
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,21 +75,25 @@ fun SettingsScreen() {
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = FindayTheme.colors.frame,
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.nav_settings), modifier = Modifier.semantics { heading() }) },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = FindayTheme.colors.frame,
+                    scrolledContainerColor = FindayTheme.colors.frame,
                 ),
             )
         },
     ) { p ->
+        // Feuille arrondie en haut et en bas, posée sur le cadre, comme les autres onglets.
+        SheetBox(Modifier.padding(p).padding(bottom = 6.dp).fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = p.calculateTopPadding(), bottom = 24.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         ) {
+          RevealListScope(this).apply {
             item { SectionHeader(stringResource(R.string.set_group_general)) }
             item {
                 SettingRow(
@@ -186,6 +193,8 @@ fun SettingsScreen() {
                     onClick = { nav.settings(SettingsSections.ABOUT) },
                 )
             }
+          }
+        }
         }
     }
 }

@@ -1,5 +1,13 @@
 package com.finday.app.ui.messages
 
+import kotlin.math.abs
+import androidx.compose.ui.layout.onSizeChanged
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
+import com.finday.app.core.theme.FindayTheme
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -35,7 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
@@ -80,7 +88,6 @@ import com.finday.app.core.util.Category
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.Conversation
-import kotlinx.coroutines.delay
 
 /** Libellé d'une catégorie automatique (CDC 6). */
 @Composable
@@ -107,27 +114,6 @@ internal fun refreshSmsProvider(context: Context) {
     runCatching { context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null) }
 }
 
-/**
- * Entrée en cascade au premier affichage de la liste : six lignes au plus,
- * 40 ms d'écart, quelques pixels et de l'opacité. Les lignes recomposées
- * ensuite (défilement) apparaissent sans animation.
- */
-@Composable
-internal fun Modifier.cascade(index: Int, play: Boolean): Modifier {
-    val a = remember { Animatable(if (play && index < 6) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (a.value < 1f) {
-            delay(index * 40L)
-            a.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
-        }
-    }
-    val dy = with(LocalDensity.current) { 12.dp.toPx() }
-    return this.graphicsLayer {
-        alpha = a.value
-        translationY = (1f - a.value) * dy
-    }
-}
-
 /** Ligne de conversation (CDC 14.1) : avatar rond, nom, aperçu, heure et compteur à droite. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -138,14 +124,19 @@ internal fun ConversationRow(
     onLongClick: () -> Unit,
     /** Conversation ouverte dans la colonne de droite (tablette). */
     highlighted: Boolean = false,
+    /** Toucher la photo de l'interlocuteur l'affiche en grand, comme dans une messagerie. */
+    onAvatarClick: (() -> Unit)? = null,
 ) {
     val unread = c.unread > 0
     val scheme = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    // Fond opaque à la couleur de la feuille : sans lui, le fond du balayage
+    // d'archivage transparaîtrait sous la ligne au repos.
     val fond by animateColorAsState(
         when {
             selected -> scheme.primaryContainer
             highlighted -> scheme.surfaceContainerHigh
-            else -> scheme.background
+            else -> FindayTheme.colors.sheet
         },
         tween(180),
         label = "fond",
@@ -171,7 +162,10 @@ internal fun ConversationRow(
     val libelleOuvrir = stringResource(R.string.a11y_open)
     val libelleSelection = stringResource(R.string.a11y_select)
     val ouvrir = onClick
-    val choisir = onLongClick
+    val choisir: () -> Unit = {
+        haptics.longPress()
+        onLongClick()
+    }
     val description = listOfNotNull(
         c.title,
         if (unread) resources.getQuantityString(R.plurals.a11y_unread, c.unread, c.unread) else null,
@@ -183,7 +177,7 @@ internal fun ConversationRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(fond)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClick = onClick, onLongClick = choisir)
             .clearAndSetSemantics {
                 contentDescription = description
                 this.selected = selected
@@ -202,7 +196,15 @@ internal fun ConversationRow(
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Rounded.Check, null, tint = scheme.onPrimary) }
                 } else {
-                    Avatar(name = c.title, key = c.address, photoUri = c.photoUri, size = 48.dp, kind = avatarKind(c))
+                    val photo = onAvatarClick != null && c.photoUri != null
+                    Avatar(
+                        name = c.title,
+                        key = c.address,
+                        photoUri = c.photoUri,
+                        size = 48.dp,
+                        kind = avatarKind(c),
+                        modifier = if (photo) Modifier.clip(CircleShape).clickable { onAvatarClick?.invoke() } else Modifier,
+                    )
                 }
             }
         }
@@ -249,7 +251,12 @@ internal fun ConversationRow(
     }
 }
 
-/** Balayage vers la gauche pour archiver ou désarchiver (CDC 6). */
+/**
+ * Balayage vers la gauche pour archiver ou désarchiver (CDC 6). Volontairement
+ * peu sensible : il faut tirer la ligne sur près de la moitié de sa largeur,
+ * un simple lancer ne suffit pas, et une vibration signale le moment où
+ * relâcher déclenchera l'action.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeableRow(
@@ -260,16 +267,41 @@ internal fun SwipeableRow(
     content: @Composable () -> Unit,
 ) {
     val action by rememberUpdatedState(onSwipe)
+    val haptics = rememberHaptics()
+    val seuil = 0.45f
+    val porteur = remember { arrayOfNulls<SwipeToDismissBoxState>(1) }
+    // Largeur de la ligne, pour mesurer la part réellement tirée.
+    val largeur = remember { IntArray(1) }
+    fun tiree(st: SwipeToDismissBoxState?): Float {
+        val dx = runCatching { st?.requireOffset() }.getOrNull() ?: 0f
+        val w = largeur[0]
+        return if (w > 0) abs(dx) / w else 0f
+    }
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
-            if (v == SwipeToDismissBoxValue.EndToStart) {
-                action()
-                true
-            } else {
-                false
+            when (v) {
+                SwipeToDismissBoxValue.EndToStart -> {
+                    // Un lancer rapide peut viser l'archivage sans que la ligne ait
+                    // vraiment été tirée : on le refuse sous le seuil.
+                    if (tiree(porteur[0]) >= seuil * 0.95f) {
+                        action()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                SwipeToDismissBoxValue.Settled -> true
+                else -> false
             }
         },
+        positionalThreshold = { distance -> distance * seuil },
     )
+    porteur[0] = state
+    LaunchedEffect(state) {
+        snapshotFlow { state.targetValue }
+            .drop(1)
+            .collect { if (it == SwipeToDismissBoxValue.EndToStart) haptics.threshold() }
+    }
     // Le balayage n'existe pas pour TalkBack : la même action est proposée
     // dans le menu des actions de la ligne (CDC 20).
     SwipeToDismissBox(
@@ -280,14 +312,35 @@ internal fun SwipeableRow(
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = enabled,
         backgroundContent = {
+            val p = (tiree(state) / seuil).coerceIn(0f, 1f)
+            val pret = state.targetValue == SwipeToDismissBoxValue.EndToStart
+            val fondBalayage by animateColorAsState(
+                if (pret) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                tween(160),
+                label = "fondBalayage",
+            )
             Row(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 24.dp),
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { largeur[0] = it.width }
+                    .background(fondBalayage)
+                    .padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.width(12.dp))
-                Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Row(
+                    Modifier.graphicsLayer {
+                        alpha = p
+                        val e = 0.8f + 0.2f * p
+                        scaleX = e
+                        scaleY = e
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Spacer(Modifier.width(12.dp))
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
             }
         },
     ) { content() }
@@ -297,16 +350,16 @@ internal fun SwipeableRow(
 internal fun LazyListScope.conversationItems(
     list: List<Conversation>,
     selected: Set<Long>,
-    play: Boolean,
     swipeIcon: ImageVector,
     swipeLabel: String,
     onSwipe: (Conversation) -> Unit,
     onClick: (Conversation) -> Unit,
     onLongClick: (Conversation) -> Unit,
     highlighted: Long? = null,
+    onAvatarClick: ((Conversation) -> Unit)? = null,
 ) {
-    itemsIndexed(list, key = { _, c -> c.threadId }) { i, c ->
-        Column(Modifier.animateItem().cascade(i, play)) {
+    items(list, key = { c -> c.threadId }) { c ->
+        Column(Modifier.animateItem().revealOnScroll()) {
             SwipeableRow(
                 enabled = selected.isEmpty(),
                 icon = swipeIcon,
@@ -319,6 +372,7 @@ internal fun LazyListScope.conversationItems(
                     highlighted = c.threadId == highlighted,
                     onClick = { onClick(c) },
                     onLongClick = { onLongClick(c) },
+                    onAvatarClick = onAvatarClick?.let { f -> { f(c) } },
                 )
             }
             ListDivider(inset = true)
@@ -330,7 +384,7 @@ internal fun LazyListScope.conversationItems(
 @Composable
 internal fun ArchivesRow(count: Int, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 28.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().revealOnScroll().clickable(onClick = onClick).padding(horizontal = 28.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Archive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))

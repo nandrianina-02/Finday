@@ -1,5 +1,8 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.rememberHaptics
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -242,6 +245,11 @@ fun ConversationScreen(
         }
     }
 
+    val haptics = rememberHaptics()
+    var photoEnGrand by remember { mutableStateOf(false) }
+
+    // Le nom de l'interlocuteur sert de titre à la visionneuse des photos reçues.
+    CompositionLocalProvider(LocalConversationTitle provides titre) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -266,7 +274,20 @@ fun ConversationScreen(
                             .padding(vertical = 4.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(name = titre, key = premiere, photoUri = contact?.photoUri, size = 38.dp, kind = kind)
+                        // Toucher la photo du contact l'affiche en grand ; sans photo,
+                        // l'avatar fait partie de la zone qui ouvre la fiche.
+                        Avatar(
+                            name = titre,
+                            key = premiere,
+                            photoUri = contact?.photoUri,
+                            size = 38.dp,
+                            kind = kind,
+                            modifier = if (contact?.photoUri != null) {
+                                Modifier.clip(CircleShape).clickable { photoEnGrand = true }
+                            } else {
+                                Modifier
+                            },
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(titre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -306,6 +327,7 @@ fun ConversationScreen(
                                     leadingIcon = { Icon(Icons.Outlined.Block, null) },
                                     onClick = {
                                         menu = false
+                                        if (bloque) haptics.confirm() else haptics.reject()
                                         vm.toggleBlock()
                                     },
                                 )
@@ -325,6 +347,7 @@ fun ConversationScreen(
                                     leadingIcon = { Icon(if (archivee) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
                                     onClick = {
                                         menu = false
+                                        haptics.confirm()
                                         vm.setArchived(!archivee)
                                         if (!archivee) quitter()
                                     },
@@ -339,6 +362,7 @@ fun ConversationScreen(
                                         } else if (settings.confirmDelete) {
                                             supprimerConversation = true
                                         } else {
+                                            haptics.reject()
                                             vm.deleteConversation { quitter() }
                                         }
                                     },
@@ -366,13 +390,16 @@ fun ConversationScreen(
                         champ = it
                         vm.text.value = it.text
                     },
-                    onSend = { vm.send(simEnvoi) },
+                    onSend = {
+                        haptics.confirm()
+                        vm.send(simEnvoi)
+                    },
                     segments = remember(champ.text) {
                         if (champ.text.length > 60) c.smsSender.segmentCount(champ.text) else 1
                     },
                     simLabel = libelleSim,
-                    onSimClick = if (sims.size > 1) ({ choixSim = true }) else null,
-                    onQuickReplies = { reponses = true },
+                    onSimClick = if (sims.size > 1) ({ haptics.tap(); choixSim = true }) else null,
+                    onQuickReplies = { haptics.tap(); reponses = true },
                 )
             }
         },
@@ -416,12 +443,23 @@ fun ConversationScreen(
                                     },
                                     onLink = surLien,
                                     onRetry = { vm.retry(el.message) },
-                                    onCopy = { Actions.copy(context, el.message.body) },
-                                    onCopyCode = { code -> Actions.copy(context, code, sensitive = true) },
+                                    onCopy = {
+                                        haptics.confirm()
+                                        Actions.copy(context, el.message.body)
+                                    },
+                                    onCopyCode = { code ->
+                                        haptics.confirm()
+                                        Actions.copy(context, code, sensitive = true)
+                                    },
                                     onShare = { Actions.shareText(context, el.message.body) },
                                     onDelete = if (parDefaut) {
                                         {
-                                            if (settings.confirmDelete) aSupprimer = el.message else vm.deleteMessage(el.message)
+                                            if (settings.confirmDelete) {
+                                                aSupprimer = el.message
+                                            } else {
+                                                haptics.reject()
+                                                vm.deleteMessage(el.message)
+                                            }
                                         }
                                     } else {
                                         null
@@ -436,10 +474,16 @@ fun ConversationScreen(
             }
         }
     }
+    }
+
+    if (photoEnGrand && contact != null) {
+        ContactPhotoViewer(contactId = contact.id, thumbnail = contact.photoUri, title = titre, onDismiss = { photoEnGrand = false })
+    }
 
     if (reponses) {
         QuickRepliesSheet(
             onPick = { t ->
+                haptics.tap()
                 reponses = false
                 val actuel = vm.text.value
                 vm.text.value = if (actuel.isBlank()) t else "$actuel $t"
@@ -455,6 +499,7 @@ fun ConversationScreen(
         SimPickerDialog(
             sims = sims,
             onPick = { sim, retenir ->
+                haptics.tap()
                 choixSim = false
                 simManuelle = sim.subscriptionId
                 if (retenir) scope.launch { c.prefs.setSmsSubscriptionId(sim.subscriptionId) }
@@ -474,7 +519,10 @@ fun ConversationScreen(
             title = stringResource(R.string.msg_delete_message_title),
             text = stringResource(R.string.common_confirm_delete_text),
             confirmLabel = stringResource(R.string.common_delete),
-            onConfirm = { vm.deleteMessage(m) },
+            onConfirm = {
+                haptics.reject()
+                vm.deleteMessage(m)
+            },
             onDismiss = { aSupprimer = null },
         )
     }
@@ -483,12 +531,22 @@ fun ConversationScreen(
             title = stringResource(R.string.common_confirm_delete_title),
             text = stringResource(R.string.common_confirm_delete_text),
             confirmLabel = stringResource(R.string.common_delete),
-            onConfirm = { vm.deleteConversation { quitter() } },
+            onConfirm = {
+                haptics.reject()
+                vm.deleteConversation { quitter() }
+            },
             onDismiss = { supprimerConversation = false },
         )
     }
     if (categorie) {
-        CategoryDialog(current = categorieActuelle, onPick = { vm.setCategory(it) }, onDismiss = { categorie = false })
+        CategoryDialog(
+            current = categorieActuelle,
+            onPick = {
+                haptics.confirm()
+                vm.setCategory(it)
+            },
+            onDismiss = { categorie = false },
+        )
     }
     lienNumero?.let { n ->
         PhoneLinkDialog(
@@ -503,6 +561,7 @@ fun ConversationScreen(
             },
             onCopy = {
                 lienNumero = null
+                haptics.confirm()
                 Actions.copy(context, n)
             },
             onDismiss = { lienNumero = null },

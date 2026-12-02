@@ -108,4 +108,5 @@
     <string name="call_missed_one">Antso tsy voaray</string>
     <string name="call_missed_many">Antso %1$d tsy voaray</string>
     <string name="call_missed_last">Farany: %1$s</string>
+    <string name="call_view_photo">Hijery ny sary</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
@@ -67,15 +71,17 @@ fun BlockedScreen() {
     val liste by remember { container.blocks.observe() }.collectAsStateWithLifecycle(emptyList())
     var ajout by remember { mutableStateOf(false) }
     val systeme = remember { container.blocks.canUseSystem() }
+    val haptics = rememberHaptics()
 
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.call_blocked_title), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
             )
         },
         floatingActionButton = {
@@ -88,7 +94,8 @@ fun BlockedScreen() {
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
+        SheetBox(Modifier.padding(padding).padding(bottom = 6.dp).fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)) {
             if (!systeme) {
                 item(key = "note") {
                     Column {
@@ -115,10 +122,12 @@ fun BlockedScreen() {
                 }
             }
             items(liste, key = { it.key }) { b ->
-                BlockedRow(b, Modifier.animateItem()) {
+                BlockedRow(b, Modifier.animateItem().revealOnScroll()) {
+                    haptics.confirm()
                     scope.launch { container.blocks.unblock(b.display) }
                 }
             }
+        }
         }
     }
 
@@ -143,6 +152,7 @@ fun BlockedScreen() {
                     onClick = {
                         val v = saisie.trim()
                         ajout = false
+                        haptics.reject()
                         scope.launch { container.blocks.block(v) }
                     },
                 ) { Text(stringResource(R.string.common_block)) }

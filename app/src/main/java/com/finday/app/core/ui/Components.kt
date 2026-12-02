@@ -193,11 +193,12 @@ fun SwitchRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val haptics = rememberHaptics()
     // Toute la ligne est l'interrupteur : un seul élément à toucher et à
     // annoncer (« activé », « désactivé »), pas un interrupteur séparé (CDC 20).
     SettingRowLayout(
         title, subtitle, icon, enabled,
-        interaction = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        interaction = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { haptics.toggle(it); onChange(it) }),
     ) {
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }

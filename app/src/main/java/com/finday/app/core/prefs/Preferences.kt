@@ -58,6 +58,8 @@ data class Settings(
     val autoCategories: Boolean = true,
     val otpInNotification: Boolean = true,
     val searchHistory: Boolean = true,
+    /** Vibration légère qui confirme les gestes (appui long, suppression, archivage). */
+    val haptics: Boolean = true,
 )
 
 class Preferences(private val context: Context) {
@@ -81,6 +83,7 @@ class Preferences(private val context: Context) {
         val autoCategories = booleanPreferencesKey("auto_categories")
         val otpInNotification = booleanPreferencesKey("otp_in_notification")
         val searchHistory = booleanPreferencesKey("search_history")
+        val haptics = booleanPreferencesKey("haptics")
     }
 
     val settings: Flow<Settings> = context.dataStore.data
@@ -106,6 +109,7 @@ class Preferences(private val context: Context) {
                 autoCategories = p[K.autoCategories] ?: d.autoCategories,
                 otpInNotification = p[K.otpInNotification] ?: d.otpInNotification,
                 searchHistory = p[K.searchHistory] ?: d.searchHistory,
+                haptics = p[K.haptics] ?: d.haptics,
             )
         }
 
@@ -129,6 +133,7 @@ class Preferences(private val context: Context) {
     suspend fun setAutoCategories(v: Boolean) = context.dataStore.edit { it[K.autoCategories] = v }
     suspend fun setOtpInNotification(v: Boolean) = context.dataStore.edit { it[K.otpInNotification] = v }
     suspend fun setSearchHistory(v: Boolean) = context.dataStore.edit { it[K.searchHistory] = v }
+    suspend fun setHaptics(v: Boolean) = context.dataStore.edit { it[K.haptics] = v }
 
     /** Réinitialisation des préférences (CDC 15) ; garde l'accueil déjà vu. */
     suspend fun reset() = context.dataStore.edit {
@@ -155,6 +160,7 @@ class Preferences(private val context: Context) {
         values["auto_categories"]?.toBooleanStrictOrNull()?.let { p[K.autoCategories] = it }
         values["otp_in_notification"]?.toBooleanStrictOrNull()?.let { p[K.otpInNotification] = it }
         values["search_history"]?.toBooleanStrictOrNull()?.let { p[K.searchHistory] = it }
+        values["haptics"]?.toBooleanStrictOrNull()?.let { p[K.haptics] = it }
         // Les SIM et le verrouillage dépendent de l'appareil : jamais restaurés.
     }
 }

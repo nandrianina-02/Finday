@@ -1,5 +1,9 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.core.ui.PhotoViewer
+import com.finday.app.core.ui.SheetBox
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -185,6 +189,9 @@ fun ContactsScreen() {
     // Grand écran (tablette, pliable ouvert) : liste et fiche côte à côte (CDC 14.2).
     val large = LocalConfiguration.current.screenWidthDp >= 600
     var choisi by rememberSaveable { mutableStateOf<Long?>(null) }
+    val haptics = rememberHaptics()
+    // Photo d'un contact ouverte en grand depuis son avatar.
+    var photo by remember { mutableStateOf<Contact?>(null) }
 
     fun ouvrir(c: Contact) {
         if (large) choisi = c.id else nav.contact(c.id)
@@ -287,6 +294,7 @@ fun ContactsScreen() {
     }
 
     fun supprimerSelection() {
+        haptics.reject()
         val ids = selection
         scope.launch {
             val n = container.contacts.delete(ids)
@@ -303,6 +311,7 @@ fun ContactsScreen() {
     Scaffold(
         modifier = Modifier.weight(if (large) 0.4f else 1f),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = FindayTheme.colors.frame,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AnimatedContent(
@@ -335,7 +344,7 @@ fun ContactsScreen() {
                                 Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.common_delete))
                             }
                         },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
                     )
                 } else {
                     Row(
@@ -380,6 +389,7 @@ fun ContactsScreen() {
                                     leadingIcon = { Icon(Icons.Rounded.FileUpload, contentDescription = null) },
                                     enabled = perm.granted,
                                     onClick = {
+                                        haptics.tap()
                                         menu = false
                                         importLauncher.launch(arrayOf("text/x-vcard", "text/vcard", "text/directory", "*/*"))
                                     },
@@ -389,6 +399,7 @@ fun ContactsScreen() {
                                     leadingIcon = { Icon(Icons.Rounded.FileDownload, contentDescription = null) },
                                     enabled = perm.granted && liste.isNotEmpty(),
                                     onClick = {
+                                        haptics.tap()
                                         menu = false
                                         clesExport = liste.map { it.lookupKey }.filter { it.isNotEmpty() }
                                         exportLauncher.launch(context.getString(R.string.contact_export_file))
@@ -399,6 +410,7 @@ fun ContactsScreen() {
                                     leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                     enabled = perm.granted,
                                     onClick = {
+                                        haptics.tap()
                                         menu = false
                                         nav.duplicates()
                                     },
@@ -407,6 +419,7 @@ fun ContactsScreen() {
                                     text = { Text(stringResource(R.string.contact_blocked)) },
                                     leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
                                     onClick = {
+                                        haptics.tap()
                                         menu = false
                                         nav.blocked()
                                     },
@@ -434,7 +447,8 @@ fun ContactsScreen() {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        // Feuille arrondie en haut et en bas, posée sur le cadre (comme Google Messages).
+        SheetBox(Modifier.fillMaxSize().padding(padding).padding(bottom = 6.dp)) {
             when {
                 !perm.granted -> PermissionRequest(
                     icon = Icons.Rounded.Contacts,
@@ -470,7 +484,14 @@ fun ContactsScreen() {
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             items(favoris, key = { it.id }) { c ->
-                                                FavoriteChip(c, onClick = { ouvrir(c) })
+                                                FavoriteChip(
+                                                    c,
+                                                    onClick = {
+                                                        haptics.tap()
+                                                        ouvrir(c)
+                                                    },
+                                                    modifier = Modifier.revealOnScroll(),
+                                                )
                                             }
                                         }
                                         Spacer(Modifier.height(8.dp))
@@ -479,7 +500,10 @@ fun ContactsScreen() {
                                 }
                                 Entry.Groups -> item(key = e.key, contentType = "groupes") {
                                     Column(Modifier.animateItem()) {
-                                        GroupsEntry(onClick = { groupesOuverts = true })
+                                        GroupsEntry(onClick = {
+                                            haptics.tap()
+                                            groupesOuverts = true
+                                        })
                                         ListDivider()
                                     }
                                 }
@@ -498,7 +522,7 @@ fun ContactsScreen() {
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(MaterialTheme.colorScheme.background)
+                                            .background(FindayTheme.colors.sheet)
                                             .padding(start = 20.dp, top = 10.dp, bottom = 4.dp)
                                             .semantics { heading() },
                                     )
@@ -509,9 +533,24 @@ fun ContactsScreen() {
                                         contact = c,
                                         selected = c.id in selection,
                                         current = large && c.id == choisi,
-                                        onClick = { if (selectionActive) basculer(c) else ouvrir(c) },
-                                        onLongClick = { basculer(c) },
-                                        modifier = Modifier.animateItem(),
+                                        onClick = {
+                                            if (selectionActive) {
+                                                haptics.tap()
+                                                basculer(c)
+                                            } else {
+                                                ouvrir(c)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptics.longPress()
+                                            basculer(c)
+                                        },
+                                        modifier = Modifier.animateItem().revealOnScroll(),
+                                        onAvatar = if (c.photoUri != null && !selectionActive) {
+                                            { photo = c }
+                                        } else {
+                                            null
+                                        },
                                     )
                                 }
                             }
@@ -563,6 +602,10 @@ fun ContactsScreen() {
     }
     }
 
+    photo?.let { c ->
+        PhotoViewer(model = c.photoUri, title = c.name, onDismiss = { photo = null })
+    }
+
     if (confirmerSuppression) {
         ConfirmDialog(
             title = stringResource(R.string.common_confirm_delete_title),
@@ -603,6 +646,8 @@ private fun ContactRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     current: Boolean = false,
+    /** Ouvre la photo en grand ; null si le contact n'en a pas. */
+    onAvatar: (() -> Unit)? = null,
 ) {
     val fond by animateColorAsState(
         when {
@@ -628,7 +673,14 @@ private fun ContactRow(
             .padding(start = 16.dp, end = 28.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = if (onAvatar != null) {
+                Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.contact_view_photo), onClick = onAvatar)
+            } else {
+                Modifier
+            },
+        ) {
             Avatar(name = contact.name, key = contact.avatarKey(), photoUri = contact.photoUri, size = 42.dp)
             androidx.compose.animation.AnimatedVisibility(
                 visible = selected,
@@ -665,9 +717,9 @@ private fun ContactRow(
 }
 
 @Composable
-private fun FavoriteChip(contact: Contact, onClick: () -> Unit) {
+private fun FavoriteChip(contact: Contact, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        Modifier
+        modifier
             .width(76.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
@@ -705,7 +757,7 @@ private fun LetterIndex(
 ) {
     var hauteur by remember { mutableIntStateOf(0) }
     var derniere by remember { mutableStateOf<Char?>(null) }
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberHaptics()
 
     fun choisir(y: Float) {
         if (hauteur <= 0 || letters.isEmpty()) return
@@ -713,7 +765,7 @@ private fun LetterIndex(
         val l = letters[i]
         if (l != derniere) {
             derniere = l
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.tap()
             onLetter(l)
         }
     }

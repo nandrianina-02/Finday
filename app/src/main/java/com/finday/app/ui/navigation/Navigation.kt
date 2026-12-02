@@ -1,5 +1,7 @@
 package com.finday.app.ui.navigation
 
+import com.finday.app.core.ui.rememberHaptics
+import com.finday.app.core.theme.FindayTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -214,12 +216,12 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.sens(): Int {
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.ongletEntre(): EnterTransition {
     val s = sens()
-    return fadeIn(douce(220, 80)) + slideInHorizontally(douce(300)) { s * it / 24 }
+    return fadeIn(douce(260, 60)) + slideInHorizontally(douce(340)) { s * it / 8 }
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.ongletSort(): ExitTransition {
     val s = sens()
-    return fadeOut(vive(90)) + slideOutHorizontally(vive(160)) { -s * it / 24 }
+    return fadeOut(vive(140)) + slideOutHorizontally(vive(220)) { -s * it / 8 }
 }
 
 /** Page qui arrive (navigation vers l'avant). */
@@ -229,18 +231,18 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.entree(): EnterTra
     } else {
         ongletEntre()
     }
-    Motion.PUSH -> slideInHorizontally(douce(340)) { it / 4 } + fadeIn(douce(220, 30))
-    Motion.MODAL -> slideInVertically(douce(360)) { it / 6 } + fadeIn(douce(240))
-    Motion.SEARCH -> slideInVertically(douce(280)) { -it / 28 } + fadeIn(douce(220))
-    Motion.KEYPAD -> slideInVertically(douce(340)) { it / 3 } + fadeIn(douce(260))
+    Motion.PUSH -> slideInHorizontally(douce(380)) { it } + fadeIn(douce(200))
+    Motion.MODAL -> slideInVertically(douce(400)) { it / 3 } + fadeIn(douce(260))
+    Motion.SEARCH -> slideInVertically(douce(320)) { -it / 10 } + fadeIn(douce(240))
+    Motion.KEYPAD -> slideInVertically(douce(380)) { it / 2 } + fadeIn(douce(260))
     Motion.ROOT -> fadeIn(douce(300))
 }
 
 /** Page qui s'efface sous la nouvelle (navigation vers l'avant). */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.sortie(): ExitTransition = when (cible) {
     Motion.TAB -> if (source == Motion.ROOT) fadeOut(vive(200)) else ongletSort()
-    Motion.PUSH -> slideOutHorizontally(douce(340)) { -it / 10 } + fadeOut(douce(300), targetAlpha = 0.35f)
-    Motion.MODAL -> scaleOut(douce(360), targetScale = 0.95f) + fadeOut(douce(300), targetAlpha = 0.5f)
+    Motion.PUSH -> slideOutHorizontally(douce(380)) { -it / 4 } + fadeOut(douce(380), targetAlpha = 0.3f)
+    Motion.MODAL -> scaleOut(douce(400), targetScale = 0.92f) + fadeOut(douce(340), targetAlpha = 0.4f)
     Motion.SEARCH -> fadeOut(vive(160))
     Motion.KEYPAD -> fadeOut(douce(300), targetAlpha = 0.5f)
     Motion.ROOT -> fadeOut(vive(200))
@@ -249,8 +251,8 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.sortie(): ExitTran
 /** Page qui réapparaît quand on revient en arrière. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.retourEntree(): EnterTransition = when (source) {
     Motion.TAB -> ongletEntre()
-    Motion.PUSH -> slideInHorizontally(douce(320)) { -it / 10 } + fadeIn(douce(280), initialAlpha = 0.35f)
-    Motion.MODAL -> scaleIn(douce(320), initialScale = 0.95f) + fadeIn(douce(280), initialAlpha = 0.5f)
+    Motion.PUSH -> slideInHorizontally(douce(360)) { -it / 4 } + fadeIn(douce(320), initialAlpha = 0.3f)
+    Motion.MODAL -> scaleIn(douce(360), initialScale = 0.92f) + fadeIn(douce(300), initialAlpha = 0.4f)
     Motion.SEARCH -> fadeIn(douce(220, 60))
     Motion.KEYPAD -> fadeIn(douce(260), initialAlpha = 0.5f)
     Motion.ROOT -> fadeIn(douce(300))
@@ -259,10 +261,10 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.retourEntree(): En
 /** Page qu'on quitte en revenant en arrière : elle repart par où elle est venue. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.retourSortie(): ExitTransition = when (source) {
     Motion.TAB -> ongletSort()
-    Motion.PUSH -> slideOutHorizontally(vive(260)) { it / 4 } + fadeOut(vive(200, 60))
-    Motion.MODAL -> slideOutVertically(vive(260)) { it / 6 } + fadeOut(vive(220, 40))
-    Motion.SEARCH -> slideOutVertically(vive(200)) { -it / 28 } + fadeOut(vive(160))
-    Motion.KEYPAD -> slideOutVertically(vive(260)) { it / 3 } + fadeOut(vive(220, 40))
+    Motion.PUSH -> slideOutHorizontally(vive(300)) { it }
+    Motion.MODAL -> slideOutVertically(vive(300)) { it / 3 } + fadeOut(vive(260, 40))
+    Motion.SEARCH -> slideOutVertically(vive(240)) { -it / 10 } + fadeOut(vive(200))
+    Motion.KEYPAD -> slideOutVertically(vive(300)) { it / 2 } + fadeOut(vive(260, 40))
     Motion.ROOT -> fadeOut(vive(200))
 }
 
@@ -304,19 +306,21 @@ fun FindayNavHost(
         onDeepLinkHandled()
     }
 
+    val haptics = rememberHaptics()
     // Grand écran (tablette, pliable ouvert) : rail latéral au lieu de la barre du bas (CDC 14.2).
     val large = LocalConfiguration.current.screenWidthDp >= 600
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = FindayTheme.colors.frame,
             bottomBar = {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = barreVisible && !large,
                     enter = slideInVertically(tween(220)) { it } + fadeIn(tween(220)),
                     exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(180)),
                 ) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    NavigationBar(containerColor = FindayTheme.colors.frame) {
                         onglets.forEach { t ->
                             val selected = route == t.route
                             val compteur = when (t.route) {
@@ -326,7 +330,7 @@ fun FindayNavHost(
                             }
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { if (!selected) navigator.tab(t.route) },
+                                onClick = { if (!selected) { haptics.tap(); navigator.tab(t.route) } },
                                 icon = {
                                     BadgedBox(badge = {
                                         if (compteur > 0) Badge(
@@ -354,7 +358,7 @@ fun FindayNavHost(
                 enter = slideInHorizontally(tween(220)) { -it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(180)) { -it } + fadeOut(tween(180)),
             ) {
-                NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                NavigationRail(containerColor = FindayTheme.colors.frame) {
                     Spacer(Modifier.weight(1f))
                     onglets.forEach { t ->
                         val selected = route == t.route
@@ -365,7 +369,7 @@ fun FindayNavHost(
                         }
                         NavigationRailItem(
                             selected = selected,
-                            onClick = { if (!selected) navigator.tab(t.route) },
+                            onClick = { if (!selected) { haptics.tap(); navigator.tab(t.route) } },
                             icon = {
                                 BadgedBox(badge = {
                                     if (compteur > 0) Badge(

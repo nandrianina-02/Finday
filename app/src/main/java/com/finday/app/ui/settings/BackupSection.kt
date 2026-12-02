@@ -1,5 +1,6 @@
 package com.finday.app.ui.settings
 
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.toggleable
@@ -106,6 +107,8 @@ internal fun BackupSection() {
     val msgMmsExport = stringResource(R.string.backup_export_mms_done)
     val msgMmsRestaure = stringResource(R.string.backup_restore_mms_done)
 
+    val haptics = rememberHaptics()
+
     fun message(e: Throwable): String = when (e) {
         is BackupException.NotABackup -> msgNotBackup
         is BackupException.Corrupted -> msgCorrompu
@@ -120,6 +123,7 @@ internal fun BackupSection() {
             runCatching {
                 manager.export(uri, BackupOptions(avecSms, avecAppels, avecReglages, avecMms), motDePasse.ifEmpty { null }) { etape = it }
             }.onSuccess { r ->
+                haptics.confirm()
                 compteRendu = buildString {
                     append(String.format(msgExport, r.sms, r.calls))
                     if (r.mms > 0) append("\n").append(String.format(msgMmsExport, r.mms))
@@ -127,6 +131,7 @@ internal fun BackupSection() {
                     if (r.callsSkipped) append("\n").append(msgAppelsSautes)
                 }
             }.onFailure { e ->
+                haptics.reject()
                 Journal.error("sauvegarde-export", e)
                 compteRendu = message(e)
             }
@@ -153,6 +158,7 @@ internal fun BackupSection() {
                 scope.launch {
                     runCatching { manager.restore(r.uri, mdp, mode, options) { etape = it } }
                         .onSuccess { rep ->
+                            haptics.confirm()
                             compteRendu = buildString {
                                 append(String.format(msgRestaure, rep.smsAdded, rep.callsAdded, rep.smsDuplicates + rep.callsDuplicates))
                                 if (rep.mmsAdded > 0 || rep.mmsDuplicates > 0) {
@@ -164,6 +170,7 @@ internal fun BackupSection() {
                             }
                         }
                         .onFailure { e ->
+                            haptics.reject()
                             Journal.error("sauvegarde-restauration", e)
                             compteRendu = message(e)
                         }

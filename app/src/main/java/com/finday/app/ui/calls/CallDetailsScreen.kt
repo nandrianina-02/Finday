@@ -1,5 +1,10 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import com.finday.app.core.ui.PhotoViewer
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
@@ -90,6 +95,8 @@ fun CallDetailsScreen(number: String) {
     var version by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var confirmer by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    var photo by remember { mutableStateOf(false) }
 
     val contact = rememberContactFor(number)
     val appels by produceState<List<CallEntry>?>(null, number, version) {
@@ -105,6 +112,7 @@ fun CallDetailsScreen(number: String) {
     val texteEchec = stringResource(R.string.call_delete_failed)
 
     fun supprimerHistorique() {
+        haptics.reject()
         val ids = appels.orEmpty().map { it.id }
         scope.launch {
             val n = container.calls.delete(ids)
@@ -128,7 +136,7 @@ fun CallDetailsScreen(number: String) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.call_copy_number)) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
-                                onClick = { menu = false; Actions.copy(context, number) },
+                                onClick = { haptics.tap(); menu = false; Actions.copy(context, number) },
                             )
                             if (appels.orEmpty().isNotEmpty()) {
                                 DropdownMenuItem(
@@ -151,9 +159,15 @@ fun CallDetailsScreen(number: String) {
             item(key = "tete") {
                 Column {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // La photo du contact s'ouvre en grand d'un toucher.
                     Avatar(
                         contact?.name, number, contact?.photoUri, size = 88.dp,
                         kind = if (PhoneNumbers.isAlphanumeric(number)) AvatarKind.SERVICE else AvatarKind.PERSON,
+                        modifier = if (contact?.photoUri != null) {
+                            Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.call_view_photo)) { photo = true }
+                        } else {
+                            Modifier
+                        },
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(titre, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
@@ -176,6 +190,7 @@ fun CallDetailsScreen(number: String) {
                             QuickAction(Icons.Rounded.PersonAdd, stringResource(R.string.common_add_contact)) { navigator.editContact(number = number) }
                         }
                         QuickAction(Icons.Rounded.Block, stringResource(if (bloque) R.string.common_unblock else R.string.common_block)) {
+                            if (bloque) haptics.confirm() else haptics.reject()
                             scope.launch {
                                 if (bloque) container.blocks.unblock(number) else container.blocks.block(number)
                                 snackbar.showSnackbar(if (bloque) texteDebloque else texteBloque)
@@ -195,9 +210,13 @@ fun CallDetailsScreen(number: String) {
                 liste.isEmpty() -> item(key = "vide") {
                     EmptyState(icon = Icons.Rounded.Call, title = stringResource(R.string.call_details_empty))
                 }
-                else -> items(liste, key = { it.id }) { e -> HistoryRow(e, Modifier.animateItem()) }
+                else -> items(liste, key = { it.id }) { e -> HistoryRow(e, Modifier.animateItem().revealOnScroll()) }
             }
         }
+    }
+
+    if (photo) {
+        contact?.photoUri?.let { uri -> PhotoViewer(model = uri, title = titre, onDismiss = { photo = false }) }
     }
 
     if (confirmer) {
@@ -213,8 +232,9 @@ fun CallDetailsScreen(number: String) {
 
 @Composable
 private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(80.dp)) {
-        Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(52.dp)) {
+        Surface(onClick = { haptics.tap(); onClick() }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(52.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) }
         }
         Spacer(Modifier.height(6.dp))

@@ -73,6 +73,10 @@ data class FindayColors(
     val callDecline: Color,
     val avatarPalette: List<Color>,
     val isDark: Boolean,
+    /** Cadre des écrans principaux : barre du haut, barre de navigation, autour de la feuille. */
+    val frame: Color,
+    /** Feuille arrondie qui porte les listes, posée sur le cadre. */
+    val sheet: Color,
 )
 
 private val LocalFindayColors = staticCompositionLocalOf<FindayColors> {
@@ -191,6 +195,8 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             callDecline = Color(0xFFD93A32),
             avatarPalette = avatarsClairs,
             isDark = false,
+            frame = Color(0xFFE8EEF7),
+            sheet = Color.White,
         )
     } else {
         FindayColors(
@@ -211,6 +217,8 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             callDecline = Color(0xFFE5483F),
             avatarPalette = avatarsSombres,
             isDark = true,
+            frame = Color(0xFF172131),
+            sheet = Color(0xFF0F1722),
         )
     }
 
