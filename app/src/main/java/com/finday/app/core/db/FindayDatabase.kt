@@ -191,12 +191,52 @@ interface SearchHistoryDao {
     suspend fun clear()
 }
 
+/**
+ * Message programmé (envoi différé à une date choisie). Le texte est
+ * chiffré par la clé du Keystore, comme les brouillons (CDC 17).
+ */
+@Entity(tableName = "scheduled_message")
+data class ScheduledMessage(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val threadId: Long,
+    /** Destinataires séparés par « | ». */
+    val addresses: String,
+    val cipherText: String,
+    val subscriptionId: Int,
+    /** Heure d'envoi prévue, en millisecondes. */
+    val at: Long,
+    val createdAt: Long,
+    /** « pending », « sent » ou « failed ». */
+    val state: String = "pending",
+)
+
+@Dao
+interface ScheduledDao {
+    @Query("SELECT * FROM scheduled_message WHERE state != 'sent' ORDER BY at")
+    fun observeOpen(): Flow<List<ScheduledMessage>>
+
+    @Query("SELECT * FROM scheduled_message WHERE state = 'pending' ORDER BY at")
+    suspend fun pending(): List<ScheduledMessage>
+
+    @Query("SELECT * FROM scheduled_message WHERE id = :id")
+    suspend fun get(id: Long): ScheduledMessage?
+
+    @Insert
+    suspend fun insert(value: ScheduledMessage): Long
+
+    @Upsert
+    suspend fun upsert(value: ScheduledMessage)
+
+    @Query("DELETE FROM scheduled_message WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
 @Database(
     entities = [
         ThreadMeta::class, Draft::class, SenderCategory::class, QuickReply::class,
-        SpamWord::class, LocalBlock::class, SearchEntry::class,
+        SpamWord::class, LocalBlock::class, SearchEntry::class, ScheduledMessage::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class FindayDatabase : RoomDatabase() {
@@ -207,6 +247,7 @@ abstract class FindayDatabase : RoomDatabase() {
     abstract fun spamWords(): SpamWordDao
     abstract fun localBlocks(): LocalBlockDao
     abstract fun searchHistory(): SearchHistoryDao
+    abstract fun scheduled(): ScheduledDao
 
     companion object {
         fun create(context: Context): FindayDatabase =
@@ -233,6 +274,19 @@ abstract class FindayDatabase : RoomDatabase() {
                         }
                     }
                 })
+                .addMigrations(MIGRATION_1_2)
                 .build()
+    }
+}
+
+/** Version 2 : messages programmés. Les données existantes sont conservées. */
+private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `scheduled_message` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `threadId` INTEGER NOT NULL, " +
+                "`addresses` TEXT NOT NULL, `cipherText` TEXT NOT NULL, `subscriptionId` INTEGER NOT NULL, " +
+                "`at` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `state` TEXT NOT NULL)",
+        )
     }
 }

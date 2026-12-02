@@ -119,6 +119,28 @@ internal class ConversationViewModel(
         if (n >= limit.value) limit.value += PAGE
     }
 
+    /** Messages programmés de cette conversation, affichés au-dessus de la saisie. */
+    val scheduled: StateFlow<List<com.finday.app.data.schedule.Scheduled>> = _thread
+        .flatMapLatest { t -> if (t <= 0L) flowOf(emptyList()) else c.scheduled.observeThread(t) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Programme le texte saisi pour [at] (texte seul : les MMS ne sont pas programmables). */
+    fun schedule(at: Long, subscriptionId: Int) {
+        val corps = text.value.trim()
+        val dest = _addresses.value
+        if (corps.isEmpty() || dest.isEmpty()) return
+        text.value = ""
+        c.scope.launch {
+            c.sms.deleteDraft(draftKey())
+            var t = _thread.value
+            if (t <= 0L) {
+                t = c.sms.threadIdFor(dest)
+                if (t > 0) _thread.value = t
+            }
+            c.scheduled.schedule(t, dest, corps, subscriptionId, at)
+        }
+    }
+
     fun send(subscriptionId: Int) {
         val corps = text.value.trim()
         val dest = _addresses.value

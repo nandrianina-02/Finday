@@ -1,5 +1,8 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.AssistChip
+import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -128,6 +131,23 @@ private val mobileMoney = listOf(
     "Airtel Money" to "*436#",
 )
 
+/**
+ * Services mobile money des SIM présentes : MVola pour Telma (marque Yas),
+ * Orange Money pour Orange, Airtel Money pour Airtel. Sans SIM reconnue,
+ * les trois restent proposés.
+ */
+private fun mobileMoneyFor(sims: List<Sim>): List<Pair<String, String>> {
+    val noms = sims.joinToString(" ") { (it.carrier + " " + it.label).lowercase() }
+    val trouves = mobileMoney.filter { (service, _) ->
+        when (service) {
+            "MVola" -> "telma" in noms || "yas" in noms || "mvola" in noms
+            "Orange Money" -> "orange" in noms
+            else -> "airtel" in noms
+        }
+    }
+    return trouves.ifEmpty { mobileMoney }
+}
+
 private sealed interface UssdState {
     data object Running : UssdState
     data class Response(val text: String) : UssdState
@@ -237,6 +257,12 @@ fun DialerScreen(number: String?) {
     var ussdSim by remember { mutableStateOf<Sim?>(null) }
     var choixSimUssd by remember { mutableStateOf<String?>(null) }
 
+    val simsPresentes by container.sims.sims.collectAsStateWithLifecycle()
+    // SIM de cet appel, visible et changeable d'un toucher en double SIM (CDC 9).
+    var simChoisie by remember { mutableStateOf<Sim?>(null) }
+    LaunchedEffect(simsPresentes, settings.callAccountId) {
+        if (simChoisie == null || simChoisie !in simsPresentes) simChoisie = container.sims.byAccountId(settings.callAccountId)
+    }
     val contacts by container.contacts.contacts.collectAsStateWithLifecycle()
     val propositions = remember(saisie, contacts) { suggestions(saisie, contacts.orEmpty()) }
     val recents by produceState(emptyList<com.finday.app.data.calls.CallEntry>()) {
@@ -291,6 +317,11 @@ fun DialerScreen(number: String?) {
         }
     }
 
+    fun appelerAvecSim(n: String) {
+        val sim = simChoisie
+        if (sim != null && simsPresentes.size > 1) Actions.placeCall(context, n, sim.account) else appeler(n)
+    }
+
     fun composer() {
         val n = saisie.trim()
         if (n.isEmpty()) {
@@ -307,9 +338,10 @@ fun DialerScreen(number: String?) {
             container.sims.refresh()
             val sims = container.sims.sims.value
             val pref = container.sims.byAccountId(settings.callAccountId)
-            if (sims.size > 1 && pref == null) choixSimUssd = n else lancerUssd(n, pref ?: sims.firstOrNull())
+            val sim = simChoisie ?: pref
+            if (sims.size > 1 && sim == null) choixSimUssd = n else lancerUssd(n, sim ?: sims.firstOrNull())
         } else {
-            appeler(n)
+            appelerAvecSim(n)
         }
     }
 
@@ -322,10 +354,13 @@ fun DialerScreen(number: String?) {
                     IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        val colle = clipboard.getText()?.text?.let { PhoneNumbers.sanitizeDialString(it) }.orEmpty()
-                        if (colle.isNotEmpty()) saisie = (saisie + colle).take(40)
-                    }) { Icon(Icons.Rounded.ContentPaste, stringResource(R.string.call_dial_paste)) }
+                    // hasText ne lit pas le contenu : Android n'affiche pas d'avis de lecture du presse-papiers.
+                    if (clipboard.hasText()) {
+                        IconButton(onClick = {
+                            val colle = clipboard.getText()?.text?.let { PhoneNumbers.sanitizeDialString(it) }.orEmpty()
+                            if (colle.isNotEmpty()) saisie = (saisie + colle).take(40)
+                        }) { Icon(Icons.Rounded.ContentPaste, stringResource(R.string.call_dial_paste)) }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -335,23 +370,30 @@ fun DialerScreen(number: String?) {
             // Suggestions pendant la saisie, sinon mobile money et récents.
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 if (saisie.isEmpty()) {
-                    item(key = "mm") { SectionHeader(stringResource(R.string.call_dial_mobile_money)) }
-                    items(mobileMoney, key = { "mm" + it.second }) { (nom, code) ->
-                        SuggestionRow(
-                            title = nom,
-                            subtitle = code,
-                            leading = { Icon(Icons.Rounded.AccountBalanceWallet, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            modifier = Modifier.animateItem(),
-                            onClick = { appeler(code) },
-                        )
-                    }
-                    item(key = "mm-note") {
-                        Text(
-                            stringResource(R.string.call_dial_mobile_money_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 76.dp, end = 20.dp, bottom = 8.dp),
-                        )
+                    // Rangée compacte : les services mobile money des SIM présentes,
+                    // pour laisser la place aux appels récents.
+                    item(key = "mm") {
+                        Column(Modifier.animateItem()) {
+                            SectionHeader(stringResource(R.string.call_dial_mobile_money))
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                mobileMoneyFor(simsPresentes).forEach { (nom, code) ->
+                                    AssistChip(
+                                        onClick = { haptic.tap(); saisie = code; composer() },
+                                        label = { Text(nom + "  " + code) },
+                                        leadingIcon = { Icon(Icons.Rounded.AccountBalanceWallet, null, Modifier.size(18.dp)) },
+                                    )
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.call_dial_mobile_money_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 4.dp),
+                            )
+                        }
                     }
                     if (recents.isNotEmpty()) {
                         item(key = "rec") { SectionHeader(stringResource(R.string.call_dial_recent)) }
@@ -361,8 +403,14 @@ fun DialerScreen(number: String?) {
                                 title = e.name ?: PhoneNumbers.pretty(e.number),
                                 subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + quand else quand,
                                 leading = { Avatar(e.name, e.number, e.photoUri, size = 40.dp) },
-                                modifier = Modifier.animateItem(),
-                                onClick = { saisie = PhoneNumbers.sanitizeDialString(e.number) },
+                                modifier = Modifier.animateItem().revealOnScroll(),
+                                onClick = { haptic.tap(); saisie = PhoneNumbers.sanitizeDialString(e.number) },
+                                trailing = {
+                                    CallTypeIcon(e.type, Modifier.size(18.dp))
+                                    IconButton(onClick = { haptic.tap(); appelerAvecSim(e.number) }) {
+                                        Icon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                },
                             )
                         }
                     }
@@ -456,7 +504,23 @@ fun DialerScreen(number: String?) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.size(72.dp))
+                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                    if (simsPresentes.size > 1) {
+                        val sim = simChoisie
+                        TextButton(onClick = {
+                            haptic.tap()
+                            // Parcourt les SIM puis « demander », dans cet ordre.
+                            val i = simsPresentes.indexOf(sim)
+                            simChoisie = if (i + 1 < simsPresentes.size) simsPresentes[i + 1] else null
+                        }) {
+                            Text(
+                                if (sim == null) stringResource(R.string.call_dial_sim_ask) else stringResource(R.string.sim_slot, sim.slotIndex + 1),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
                 Surface(
                     onClick = { composer() },
                     shape = CircleShape,
@@ -565,6 +629,7 @@ private fun SuggestionRow(
     leading: @Composable () -> Unit,
     modifier: Modifier,
     onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -576,6 +641,7 @@ private fun SuggestionRow(
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
+        if (trailing != null) trailing()
     }
 }
 

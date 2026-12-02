@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,7 @@ private fun basEcran(): WindowInsets = WindowInsets.navigationBars.union(WindowI
  * Barre de saisie arrondie (CDC 7) : réponses rapides, texte, SIM d'envoi en
  * double SIM, nombre de SMS que coûtera le texte, bouton d'envoi.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun Composer(
     value: TextFieldValue,
@@ -90,6 +92,8 @@ internal fun Composer(
     attachments: List<Attachment> = emptyList(),
     attach: AttachActions? = null,
     onRemoveAttachment: (Attachment) -> Unit = {},
+    /** Appui long sur Envoyer : programmer l'envoi (texte seul). */
+    onSchedule: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val actif = value.text.isNotBlank() || attachments.isNotEmpty()
@@ -215,7 +219,12 @@ internal fun Composer(
                 }
                 .clip(CircleShape)
                 .background(fondEnvoi)
-                .clickable(enabled = actif, onClick = onSend),
+                .combinedClickable(
+                    enabled = actif,
+                    onClick = onSend,
+                    onLongClickLabel = if (onSchedule != null && attachments.isEmpty()) stringResource(R.string.msg_schedule) else null,
+                    onLongClick = if (onSchedule != null && attachments.isEmpty()) onSchedule else null,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

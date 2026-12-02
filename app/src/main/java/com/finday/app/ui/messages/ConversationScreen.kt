@@ -133,6 +133,8 @@ fun ConversationScreen(
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
+    val programmes by vm.scheduled.collectAsStateWithLifecycle()
+    var programmer by remember { mutableStateOf(false) }
     var champ by remember { mutableStateOf(TextFieldValue(texte, TextRange(texte.length))) }
     // Le texte peut changer hors du champ : brouillon chargé, envoi, réponse rapide.
     LaunchedEffect(texte) {
@@ -186,6 +188,21 @@ fun ConversationScreen(
         null
     }
 
+    if (programmer) {
+        ScheduleSheet(
+            onPick = { at ->
+                programmer = false
+                vm.schedule(at, simEnvoi)
+                val quand = com.finday.app.core.util.Dates.day(
+                    at,
+                    today = context.getString(R.string.common_today),
+                    yesterday = context.getString(R.string.common_yesterday),
+                ) + ", " + com.finday.app.core.util.Dates.time(at)
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_scheduled_done, quand)) }
+            },
+            onDismiss = { programmer = false },
+        )
+    }
     // Conversation visible : lue, et pas de notification pour elle tant qu'elle reste affichée.
     val lifecycleOwner = LocalLifecycleOwner.current
     val etat by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
@@ -381,7 +398,22 @@ fun ConversationScreen(
                     action = stringResource(R.string.role_sms_action),
                     onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
                 )
-                else -> Composer(
+                else -> Column {
+                  // Messages programmés de la conversation, au-dessus de la saisie.
+                  programmes.forEach { s ->
+                    ScheduledBubble(
+                        s = s,
+                        onSendNow = { scope.launch { c.scheduled.sendNow(s.id) } },
+                        onEdit = {
+                            // Le texte revient dans la saisie ; l'utilisateur le renvoie ou le reprogramme.
+                            vm.text.value = s.text
+                            scope.launch { c.scheduled.cancel(s.id) }
+                        },
+                        onCancel = { scope.launch { c.scheduled.cancel(s.id) } },
+                    )
+                  }
+                  Composer(
+                    onSchedule = { haptics.longPress(); programmer = true },
                     attachments = pieces,
                     attach = joindre,
                     onRemoveAttachment = { vm.removeAttachment(it) },
@@ -400,7 +432,8 @@ fun ConversationScreen(
                     simLabel = libelleSim,
                     onSimClick = if (sims.size > 1) ({ haptics.tap(); choixSim = true }) else null,
                     onQuickReplies = { haptics.tap(); reponses = true },
-                )
+                  )
+                }
             }
         },
     ) { padding ->

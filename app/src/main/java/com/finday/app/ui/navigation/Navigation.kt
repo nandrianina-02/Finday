@@ -1,5 +1,6 @@
 package com.finday.app.ui.navigation
 
+import com.finday.app.ui.messages.ScheduledScreen
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.theme.FindayTheme
 import androidx.compose.foundation.layout.Row
@@ -105,6 +106,7 @@ object Routes {
     const val CONTACT_EDIT = "contact_edit?id={id}&number={number}"
     const val DUPLICATES = "duplicates"
     const val SETTINGS_SECTION = "settings/{section}"
+    const val SCHEDULED = "scheduled"
 
     val tabs = listOf(MESSAGES, CALLS, CONTACTS, SETTINGS)
 }
@@ -154,6 +156,7 @@ class Navigator(val controller: NavHostController) {
     fun contact(id: Long) = controller.navigate("contact/$id")
     fun editContact(id: Long? = null, number: String? = null) = controller.navigate("contact_edit?id=${id ?: -1L}&number=${enc(number)}")
     fun duplicates() = controller.navigate(Routes.DUPLICATES)
+    fun scheduled() = controller.navigate(Routes.SCHEDULED) { launchSingleTop = true }
     fun settings(section: String) = controller.navigate("settings/$section")
 }
 
@@ -466,6 +469,7 @@ fun FindayNavHost(
                     )
                 }
                 composable(Routes.DUPLICATES) { DuplicatesScreen() }
+                composable(Routes.SCHEDULED) { ScheduledScreen() }
                 composable(
                     Routes.SETTINGS_SECTION,
                     arguments = listOf(navArgument("section") { type = NavType.StringType }),

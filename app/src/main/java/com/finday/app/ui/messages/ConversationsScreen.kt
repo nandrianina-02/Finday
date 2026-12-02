@@ -1,5 +1,6 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.material.icons.outlined.Schedule
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.Haptics
@@ -248,6 +249,14 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                                         onClick = {
                                             menu = false
                                             nav.archived()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_scheduled_title)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Schedule, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.scheduled()
                                         },
                                     )
                                     DropdownMenuItem(

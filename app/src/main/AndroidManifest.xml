@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Envoi programmé à l'heure exacte (Android 12 et plus : autorisation « Alarmes et rappels »). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Finday reste installable sur une tablette sans téléphonie : les
          fonctions concernées sont alors signalées indisponibles (CDC 22). -->
@@ -190,6 +192,23 @@
         <receiver
             android:name=".sms.MmsResultReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".sms.ScheduledSendReceiver"
+            android:exported="false" />
+
+        <!-- Les alarmes ne survivent ni au redémarrage ni à une mise à jour : on les repose. -->
+        <receiver
+            android:name=".sms.ScheduleRestoreReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Après le premier déverrouillage : remplace l'avis sans contenu des
              SMS reçus pendant le verrouillage par les vraies notifications (CDC 19). -->

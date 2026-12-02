@@ -115,4 +115,5 @@
     <string name="call_missed_many">%1$d appels manqués</string>
     <string name="call_missed_last">Dernier : %1$s</string>
     <string name="call_view_photo">Voir la photo</string>
+    <string name="call_dial_sim_ask">Demander</string>
 </resources>
