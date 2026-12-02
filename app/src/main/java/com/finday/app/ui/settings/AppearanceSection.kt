@@ -1,5 +1,8 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -176,7 +179,7 @@ private fun LanguageRow() {
     if (choix) {
         AlertDialog(
             onDismissRequest = { choix = false },
-            title = { Text(stringResource(R.string.set_language)) },
+            title = { Text(stringResource(R.string.set_language), modifier = Modifier.semantics { heading() }) },
             text = {
                 Column {
                     options.forEach { (tag, nom) ->
@@ -184,7 +187,7 @@ private fun LanguageRow() {
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable {
+                                .selectable(selected = tag == langue, role = Role.RadioButton) {
                                     choix = false
                                     if (tag != langue) {
                                         langue = tag

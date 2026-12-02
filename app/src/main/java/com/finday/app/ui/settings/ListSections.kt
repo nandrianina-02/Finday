@@ -1,5 +1,7 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -194,7 +196,7 @@ private fun QuickReplyDialog(
     var texte by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (isNew) R.string.set_qr_new else R.string.set_qr_edit)) },
+        title = { Text(stringResource(if (isNew) R.string.set_qr_new else R.string.set_qr_edit), modifier = Modifier.semantics { heading() }) },
         text = {
             OutlinedTextField(
                 value = texte,

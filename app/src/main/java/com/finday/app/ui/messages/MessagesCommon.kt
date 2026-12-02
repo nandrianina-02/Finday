@@ -1,5 +1,17 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import android.content.Context
 import android.provider.Telephony
 import androidx.compose.animation.Crossfade
@@ -152,11 +164,33 @@ internal fun ConversationRow(
             else -> AnnotatedString(c.snippet.replace('\n', ' '))
         }
     }
+    // Une seule phrase pour TalkBack : nom, non-lus, épingle, aperçu, heure (CDC 20).
+    val resources = LocalContext.current.resources
+    val epinglee = stringResource(R.string.msg_pinned)
+    val quand = Dates.short(c.date, yesterday = stringResource(R.string.common_yesterday))
+    val libelleOuvrir = stringResource(R.string.a11y_open)
+    val libelleSelection = stringResource(R.string.a11y_select)
+    val ouvrir = onClick
+    val choisir = onLongClick
+    val description = listOfNotNull(
+        c.title,
+        if (unread) resources.getQuantityString(R.plurals.a11y_unread, c.unread, c.unread) else null,
+        if (c.pinned) epinglee else null,
+        apercu.text.takeIf { it.isNotBlank() },
+        quand,
+    ).joinToString(", ")
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(fond)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                this.selected = selected
+                // « this. » : le nom désigne l'action d'accessibilité, pas le paramètre homonyme.
+                this.onClick(label = libelleOuvrir) { ouvrir(); true }
+                this.onLongClick(label = libelleSelection) { choisir(); true }
+            }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -236,7 +270,12 @@ internal fun SwipeableRow(
             }
         },
     )
+    // Le balayage n'existe pas pour TalkBack : la même action est proposée
+    // dans le menu des actions de la ligne (CDC 20).
     SwipeToDismissBox(
+        modifier = Modifier.semantics {
+            if (enabled) customActions = listOf(CustomAccessibilityAction(label) { action(); true })
+        },
         state = state,
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = enabled,
@@ -306,15 +345,18 @@ internal fun ArchivesRow(count: Int, onClick: () -> Unit) {
 internal fun CategoryDialog(current: Category?, onPick: (Category) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.msg_change_category)) },
+        title = { Text(stringResource(R.string.msg_change_category), modifier = Modifier.semantics { heading() }) },
         text = {
             Column {
                 Category.entries.forEach { cat ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onPick(cat); onDismiss() }.padding(vertical = 4.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = cat == current, role = Role.RadioButton) { onPick(cat); onDismiss() }
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = cat == current, onClick = { onPick(cat); onDismiss() })
+                        RadioButton(selected = cat == current, onClick = null)
                         Spacer(Modifier.width(8.dp))
                         Text(categoryLabel(cat), style = MaterialTheme.typography.bodyLarge)
                     }

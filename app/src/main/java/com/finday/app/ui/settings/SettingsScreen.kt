@@ -1,5 +1,7 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,7 +74,7 @@ fun SettingsScreen() {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(R.string.nav_settings)) },
+                title = { Text(stringResource(R.string.nav_settings), modifier = Modifier.semantics { heading() }) },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,

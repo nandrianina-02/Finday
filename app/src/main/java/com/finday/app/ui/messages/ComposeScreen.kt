@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -168,7 +170,7 @@ fun ComposeScreen(to: String?, body: String?) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.msg_new_message)) },
+                title = { Text(stringResource(R.string.msg_new_message), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = { quitter() }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))

@@ -1,5 +1,7 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +91,7 @@ fun DuplicatesScreen() {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.contact_duplicates)) },
+                title = { Text(stringResource(R.string.contact_duplicates), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { BackIcon { nav.back() } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )

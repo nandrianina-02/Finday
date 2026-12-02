@@ -89,4 +89,14 @@
 
     <!-- Fandraisana alohan'ny famohana voalohany (CDC 19) -->
     <string name="locked_message_text">Vohay ny finday hamakiana azy.</string>
+
+    <!-- Accessibilité (CDC 20) -->
+    <string name="a11y_open">sokafy</string>
+    <string name="a11y_select">fidio</string>
+    <string name="a11y_insert_plus">ampidiro ny +</string>
+    <string name="a11y_sim_send">SIM handefasana : %1$s</string>
+    <plurals name="a11y_unread">
+        <item quantity="one">hafatra %1$d tsy voavaky</item>
+        <item quantity="other">hafatra %1$d tsy voavaky</item>
+    </plurals>
 </resources>

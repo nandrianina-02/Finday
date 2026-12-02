@@ -1,5 +1,7 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -69,7 +71,7 @@ fun BlockedScreen() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.call_blocked_title)) },
+                title = { Text(stringResource(R.string.call_blocked_title), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
                 },
@@ -124,7 +126,7 @@ fun BlockedScreen() {
         var saisie by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { ajout = false },
-            title = { Text(stringResource(R.string.call_blocked_add)) },
+            title = { Text(stringResource(R.string.call_blocked_add), modifier = Modifier.semantics { heading() }) },
             text = {
                 OutlinedTextField(
                     value = saisie,

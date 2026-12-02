@@ -99,4 +99,14 @@
 
     <!-- Réception avant le premier déverrouillage (CDC 19) -->
     <string name="locked_message_text">Déverrouillez le téléphone pour le lire.</string>
+
+    <!-- Accessibilité (CDC 20) -->
+    <string name="a11y_open">ouvrir</string>
+    <string name="a11y_select">sélectionner</string>
+    <string name="a11y_insert_plus">insérer +</string>
+    <string name="a11y_sim_send">SIM d\'envoi : %1$s</string>
+    <plurals name="a11y_unread">
+        <item quantity="one">%1$d message non lu</item>
+        <item quantity="other">%1$d messages non lus</item>
+    </plurals>
 </resources>

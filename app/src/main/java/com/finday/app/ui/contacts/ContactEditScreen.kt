@@ -1,5 +1,6 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.ui.semantics.heading
 import com.finday.app.core.ui.FindayLoader
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -253,7 +254,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (id == null) R.string.contact_new else R.string.contact_edit)) },
+                title = { Text(stringResource(if (id == null) R.string.contact_new else R.string.contact_edit), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = { quitter() }) {
                         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close))

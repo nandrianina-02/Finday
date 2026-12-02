@@ -1,5 +1,9 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -197,7 +201,7 @@ internal fun GroupsPanel(onClose: () -> Unit) {
     if (nonPris) {
         AlertDialog(
             onDismissRequest = { nonPris = false },
-            title = { Text(stringResource(R.string.contact_group_unsupported_title)) },
+            title = { Text(stringResource(R.string.contact_group_unsupported_title), modifier = Modifier.semantics { heading() }) },
             text = { Text(stringResource(R.string.contact_group_unsupported_text)) },
             confirmButton = { TextButton(onClick = { nonPris = false }) { Text(stringResource(R.string.common_ok)) } },
         )
@@ -224,7 +228,7 @@ private fun GroupList(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.contact_groups)) },
+                title = { Text(stringResource(R.string.contact_groups), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { BackIcon(onBack) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -324,7 +328,7 @@ private fun GroupDetail(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
-                title = { Text(group.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(group.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { BackIcon(onBack) },
                 actions = {
                     // Un SMS individuel à chaque membre : il n'existe pas de groupe en SMS (CDC 7).
@@ -538,7 +542,7 @@ private fun MemberPicker(
                         Modifier
                             .fillMaxWidth()
                             .background(if (coche) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
-                            .clickable { choisis = if (coche) choisis - c.id else choisis + c.id }
+                            .toggleable(value = coche, role = Role.Checkbox) { choisis = if (it) choisis + c.id else choisis - c.id }
                             .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -551,7 +555,7 @@ private fun MemberPicker(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Checkbox(checked = coche, onCheckedChange = { choisis = if (it) choisis + c.id else choisis - c.id })
+                        Checkbox(checked = coche, onCheckedChange = null)
                     }
                 }
             }
@@ -564,7 +568,7 @@ private fun NameDialog(title: String, initial: String, onConfirm: (String) -> Un
     var texte by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(title, modifier = Modifier.semantics { heading() }) },
         text = {
             OutlinedTextField(
                 value = texte,

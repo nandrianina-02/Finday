@@ -1,5 +1,9 @@
 package com.finday.app.core.ui
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -97,7 +101,8 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
+        // Annoncé comme titre : TalkBack permet de sauter de section en section (CDC 20).
+        modifier = modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
     )
 }
 
@@ -121,11 +126,32 @@ fun SettingRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    SettingRowLayout(
+        title, subtitle, icon, enabled,
+        interaction = if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier,
+        trailing = trailing,
+    )
+}
+
+/**
+ * Mise en page commune des lignes de réglage. Titre, sous-titre et élément
+ * de droite sont lus d'un seul tenant par TalkBack (CDC 20).
+ */
+@Composable
+private fun SettingRowLayout(
+    title: String,
+    subtitle: String?,
+    icon: ImageVector?,
+    enabled: Boolean,
+    interaction: Modifier,
+    trailing: (@Composable () -> Unit)?,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(interaction)
+            .semantics(mergeDescendants = true) {}
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -167,8 +193,13 @@ fun SwitchRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
-    SettingRow(title, subtitle, icon, enabled, onClick = { onChange(!checked) }) {
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    // Toute la ligne est l'interrupteur : un seul élément à toucher et à
+    // annoncer (« activé », « désactivé »), pas un interrupteur séparé (CDC 20).
+    SettingRowLayout(
+        title, subtitle, icon, enabled,
+        interaction = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -202,7 +233,7 @@ fun SearchPill(hint: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) {
         Row(Modifier.padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

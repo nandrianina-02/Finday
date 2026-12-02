@@ -1,5 +1,13 @@
 package com.finday.app.telecom
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -199,7 +207,7 @@ private fun RoundAction(
             Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(size * 0.42f)) }
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -435,18 +443,39 @@ private fun OngoingCall(primary: CallInfo, calls: List<CallInfo>, waiting: CallI
 
 /** Case de la grille de commandes : cercle plein quand l'option est active. */
 @Composable
-private fun ControlTile(icon: ImageVector, label: String, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ControlTile(
+    icon: ImageVector,
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    /** Option à deux états (muet, haut-parleur, attente) : TalkBack annonce « activé » ou « désactivé » (CDC 20). */
+    toggle: Boolean = false,
+    onClick: () -> Unit,
+) {
     val fond = if (checked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHigh
     val encre = if (checked) FindayTheme.colors.callBackground else MaterialTheme.colorScheme.onSurface
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(96.dp).alpha(if (enabled) 1f else 0.38f),
     ) {
-        Surface(onClick = onClick, enabled = enabled, shape = CircleShape, color = fond, contentColor = encre, modifier = Modifier.size(64.dp)) {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            color = fond,
+            contentColor = encre,
+            modifier = Modifier.size(64.dp).semantics {
+                if (toggle) {
+                    role = Role.Switch
+                    toggleableState = ToggleableState(checked)
+                }
+            },
+        ) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp)) }
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        // Le libellé est déjà porté par le bouton : on évite qu'il soit lu deux fois.
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -475,7 +504,7 @@ private fun ControlGrid(
 
     Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ControlTile(if (muet) Icons.Rounded.MicOff else Icons.Rounded.Mic, stringResource(R.string.call_mute), muet) {
+            ControlTile(if (muet) Icons.Rounded.MicOff else Icons.Rounded.Mic, stringResource(R.string.call_mute), muet, toggle = true) {
                 CallManager.setMuted(!muet)
             }
             ControlTile(Icons.Rounded.Dialpad, stringResource(R.string.call_keypad), false, onClick = onKeypad)
@@ -483,6 +512,7 @@ private fun ControlGrid(
                 iconeAudio,
                 stringResource(if (bluetooth) R.string.call_audio else R.string.call_speaker),
                 route != CallAudioState.ROUTE_EARPIECE,
+                toggle = !bluetooth,
             ) {
                 // Avec un appareil Bluetooth, trois sorties ou plus : on demande.
                 if (bluetooth) onAudio()
@@ -490,7 +520,7 @@ private fun ControlGrid(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ControlTile(Icons.Rounded.Pause, stringResource(R.string.call_hold), primary.isHolding, enabled = primary.canHold) {
+            ControlTile(Icons.Rounded.Pause, stringResource(R.string.call_hold), primary.isHolding, enabled = primary.canHold, toggle = true) {
                 CallManager.toggleHold(primary)
             }
             ControlTile(Icons.Rounded.AddIcCall, stringResource(R.string.call_add), false, enabled = !plusieurs, onClick = onAdd)
@@ -519,7 +549,7 @@ private fun DtmfKeypad(primary: CallInfo, onClose: () -> Unit) {
             saisie.takeLast(18),
             style = MaterialTheme.typography.headlineMedium,
             maxLines = 1,
-            modifier = Modifier.height(44.dp),
+            modifier = Modifier.heightIn(min = 44.dp),
         )
         touchesDtmf.chunked(3).forEach { ligne ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -569,7 +599,10 @@ private fun AudioRouteDialog(audio: CallAudioState?, onDismiss: () -> Unit) {
                 @Composable
                 fun ligne(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
                     Row(
-                        Modifier.fillMaxWidth().clickable { onClick(); onDismiss() }.padding(vertical = 12.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = selected, role = Role.RadioButton) { onClick(); onDismiss() }
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

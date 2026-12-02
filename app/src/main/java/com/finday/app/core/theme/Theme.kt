@@ -28,10 +28,13 @@ import androidx.compose.ui.unit.sp
  * pour le thème sombre, plus lisible sur fond nuit.
  */
 enum class Accent(val key: String, val light: Color, val dark: Color) {
-    BLEU("bleu", Color(0xFF1E6FE8), Color(0xFF5B9BFF)),
-    SARCELLE("sarcelle", Color(0xFF0B8577), Color(0xFF4CCDBD)),
+    // Variantes claires légèrement assombries par rapport aux teintes de
+    // départ (#1E6FE8, #0B8577, #D2492F) : un lien ou un libellé d'accent sur
+    // le fond doit atteindre un contraste de 4,5:1 (CDC 20).
+    BLEU("bleu", Color(0xFF1C69DE), Color(0xFF5B9BFF)),
+    SARCELLE("sarcelle", Color(0xFF0A7C6F), Color(0xFF4CCDBD)),
     VIOLET("violet", Color(0xFF5E4AD6), Color(0xFFA596FF)),
-    CORAIL("corail", Color(0xFFD2492F), Color(0xFFFF8A70)),
+    CORAIL("corail", Color(0xFFC4432B), Color(0xFFFF8A70)),
     ARDOISE("ardoise", Color(0xFF3F5470), Color(0xFF9DB2CF));
 
     companion object {
@@ -175,7 +178,8 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             onBubbleSent = Color(0xFF1C2430),
             bubbleReceived = Color.White,
             onBubbleReceived = Color(0xFF1C2430),
-            bubbleMeta = Color(0xFF6B7687),
+            // Heure et état dans les bulles : 4,5:1 sur toutes les bulles envoyées (CDC 20).
+            bubbleMeta = Color(0xFF5A6576),
             serviceCard = Color.White,
             serviceCardBorder = Color(0xFFDDE3EC),
             divider = Color(0xFFE3E8F0),
@@ -194,7 +198,7 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             onBubbleSent = Color(0xFFEAF0F8),
             bubbleReceived = Color(0xFF1C2738),
             onBubbleReceived = Color(0xFFE3E9F2),
-            bubbleMeta = Color(0xFF8E9CB0),
+            bubbleMeta = Color(0xFFAAB6C7),
             serviceCard = Color(0xFF172131),
             serviceCardBorder = Color(0xFF263345),
             divider = Color(0xFF1F2A3A),
@@ -202,7 +206,8 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             success = Color(0xFF5BD08A),
             warning = Color(0xFFF2B14B),
             callBackground = Color(0xFF0B111B),
-            callAccept = Color(0xFF27B566),
+            // Icône blanche lisible sur le bouton Répondre (3:1 au moins, CDC 20).
+            callAccept = Color(0xFF1C9150),
             callDecline = Color(0xFFE5483F),
             avatarPalette = avatarsSombres,
             isDark = true,

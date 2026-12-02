@@ -1,5 +1,7 @@
 package com.finday.app.core.ui
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -200,10 +202,10 @@ fun SimPickerDialog(
                 }
                 if (showRemember) {
                     Row(
-                        Modifier.fillMaxWidth().clickable { retenir = !retenir }.padding(top = 8.dp),
+                        Modifier.fillMaxWidth().toggleable(value = retenir, role = Role.Checkbox) { retenir = it }.padding(top = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = retenir, onCheckedChange = { retenir = it }, modifier = Modifier.size(40.dp))
+                        Checkbox(checked = retenir, onCheckedChange = null, modifier = Modifier.size(40.dp))
                         Text(stringResource(R.string.sim_remember), style = MaterialTheme.typography.bodyMedium)
                     }
                 }

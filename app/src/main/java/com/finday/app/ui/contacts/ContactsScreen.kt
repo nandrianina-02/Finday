@@ -1,5 +1,10 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import com.finday.app.core.theme.FindayTheme
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -307,7 +312,7 @@ fun ContactsScreen() {
             ) { enSelection ->
                 if (enSelection) {
                     TopAppBar(
-                        title = { Text(stringResource(R.string.common_selected, selection.size)) },
+                        title = { Text(stringResource(R.string.common_selected, selection.size), modifier = Modifier.semantics { heading() }) },
                         navigationIcon = {
                             IconButton(onClick = { selection = emptySet() }) {
                                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close))
@@ -494,7 +499,8 @@ fun ContactsScreen() {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(MaterialTheme.colorScheme.background)
-                                            .padding(start = 20.dp, top = 10.dp, bottom = 4.dp),
+                                            .padding(start = 20.dp, top = 10.dp, bottom = 4.dp)
+                                            .semantics { heading() },
                                     )
                                 }
                                 is Entry.Item -> item(key = e.key, contentType = "contact") {
@@ -572,7 +578,7 @@ fun ContactsScreen() {
         val (fait, total) = enCours
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.contact_import)) },
+            title = { Text(stringResource(R.string.contact_import), modifier = Modifier.semantics { heading() }) },
             text = {
                 Column {
                     Text(stringResource(R.string.contact_import_progress, fait + 1, total))
@@ -612,7 +618,13 @@ private fun ContactRow(
         modifier
             .fillMaxWidth()
             .background(fond)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onClickLabel = stringResource(R.string.a11y_open),
+                onLongClickLabel = stringResource(R.string.a11y_select),
+            )
+            .semantics { this.selected = selected }
             .padding(start = 16.dp, end = 28.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -659,6 +671,11 @@ private fun FavoriteChip(contact: Contact, onClick: () -> Unit) {
             .width(76.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
+            // Seul le prénom est affiché ; TalkBack lit le nom complet (CDC 20).
+            .clearAndSetSemantics {
+                contentDescription = contact.name
+                role = Role.Button
+            }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -689,7 +706,6 @@ private fun LetterIndex(
     var hauteur by remember { mutableIntStateOf(0) }
     var derniere by remember { mutableStateOf<Char?>(null) }
     val haptic = LocalHapticFeedback.current
-    val description = stringResource(R.string.contact_index)
 
     fun choisir(y: Float) {
         if (hauteur <= 0 || letters.isEmpty()) return
@@ -704,7 +720,9 @@ private fun LetterIndex(
 
     Column(
         modifier
-            .semantics { contentDescription = description }
+            // Ignoré par TalkBack : la liste elle-même se parcourt lettre par
+            // lettre grâce aux en-têtes annoncés comme titres (CDC 20).
+            .clearAndSetSemantics { }
             .onSizeChanged { hauteur = it.height }
             .pointerInput(letters) {
                 detectTapGestures(onTap = { offset ->

@@ -89,4 +89,14 @@
 
     <!-- Reception before first unlock (CDC 19) -->
     <string name="locked_message_text">Unlock your phone to read it.</string>
+
+    <!-- Accessibilité (CDC 20) -->
+    <string name="a11y_open">open</string>
+    <string name="a11y_select">select</string>
+    <string name="a11y_insert_plus">insert +</string>
+    <string name="a11y_sim_send">Sending SIM: %1$s</string>
+    <plurals name="a11y_unread">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
 </resources>

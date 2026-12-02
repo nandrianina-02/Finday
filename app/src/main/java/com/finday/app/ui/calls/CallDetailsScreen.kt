@@ -1,5 +1,7 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,7 +117,7 @@ fun CallDetailsScreen(number: String) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.call_details_title)) },
+                title = { Text(stringResource(R.string.call_details_title), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
                 },
@@ -154,7 +156,7 @@ fun CallDetailsScreen(number: String) {
                         kind = if (PhoneNumbers.isAlphanumeric(number)) AvatarKind.SERVICE else AvatarKind.PERSON,
                     )
                     Spacer(Modifier.height(14.dp))
-                    Text(titre, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                    Text(titre, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
                     if (contact != null) {
                         Text(PhoneNumbers.pretty(number), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

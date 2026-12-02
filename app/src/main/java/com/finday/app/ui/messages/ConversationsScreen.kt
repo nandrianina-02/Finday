@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalConfiguration
@@ -455,7 +457,7 @@ fun ArchivedScreen() {
             ) { normale ->
                 if (normale) {
                     TopAppBar(
-                        title = { Text(stringResource(R.string.msg_archives)) },
+                        title = { Text(stringResource(R.string.msg_archives), modifier = Modifier.semantics { heading() }) },
                         navigationIcon = {
                             IconButton(onClick = { nav.back() }) {
                                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
@@ -624,7 +626,7 @@ private fun SelectionBar(
         navigationIcon = {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
         },
-        title = { Text(stringResource(R.string.common_selected, count)) },
+        title = { Text(stringResource(R.string.common_selected, count), modifier = Modifier.semantics { heading() }) },
         actions = {
             IconButton(onClick = onPin) {
                 Icon(Icons.Outlined.PushPin, stringResource(if (allPinned) R.string.msg_unpin else R.string.msg_pin))

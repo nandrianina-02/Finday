@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -559,7 +561,7 @@ private fun MessageDetailsDialog(m: Message, simLabel: String?, onDismiss: () ->
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.msg_details)) },
+        title = { Text(stringResource(R.string.msg_details), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 lignes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -580,7 +582,7 @@ private fun PhoneLinkDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(PhoneNumbers.pretty(number)) },
+        title = { Text(PhoneNumbers.pretty(number), modifier = Modifier.semantics { heading() }) },
         text = {
             Column {
                 listOf(

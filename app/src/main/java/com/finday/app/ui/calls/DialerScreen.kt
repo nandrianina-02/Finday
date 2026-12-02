@@ -1,5 +1,9 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.annotation.SuppressLint
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -401,7 +405,7 @@ fun DialerScreen(number: String?) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
-                    modifier = Modifier.height(20.dp),
+                    modifier = Modifier.heightIn(min = 20.dp),
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
@@ -520,15 +524,25 @@ fun DialerScreen(number: String?) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DialKey(digit: String, letters: String, onClick: () -> Unit, onLongClick: (() -> Unit)?, showVoicemail: Boolean) {
+    // TalkBack lit le chiffre et ses lettres, et nomme l'appui long :
+    // messagerie vocale sur le 1, « + » sur le 0 (CDC 4, 20).
+    val description = if (letters.isBlank() || showVoicemail) digit else "$digit, ${letters.toList().joinToString(" ")}"
+    val libelleLong = when (digit) {
+        "1" -> stringResource(R.string.call_voicemail)
+        "0" -> stringResource(R.string.a11y_insert_plus)
+        else -> null
+    }
     Column(
         Modifier
-            .size(width = 84.dp, height = 62.dp)
+            .width(84.dp)
+            .heightIn(min = 62.dp)
             .clip(CircleShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = libelleLong)
+            .semantics(mergeDescendants = true) { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(digit, fontSize = 28.sp, fontWeight = FontWeight.Normal, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(digit, fontSize = 28.sp, fontWeight = FontWeight.Normal, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.clearAndSetSemantics { })
         if (showVoicemail) {
             Icon(Icons.Rounded.Voicemail, stringResource(R.string.call_voicemail), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -536,7 +550,8 @@ private fun DialKey(digit: String, letters: String, onClick: () -> Unit, onLongC
                 letters,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.height(14.dp),
+                // Hauteur minimale plutôt que fixe : les lettres restent entières en grand texte (CDC 20).
+                modifier = Modifier.heightIn(min = 14.dp).clearAndSetSemantics { },
             )
         }
     }
@@ -568,7 +583,7 @@ private fun SuggestionRow(
 private fun UssdDialog(state: UssdState, onCopy: (String) -> Unit, onInteractive: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.call_ussd_title)) },
+        title = { Text(stringResource(R.string.call_ussd_title), modifier = Modifier.semantics { heading() }) },
         text = {
             when (state) {
                 UssdState.Running -> Row(verticalAlignment = Alignment.CenterVertically) {

@@ -25,6 +25,35 @@ unitaires et produit une version de test.
 Pile : Kotlin 2.1, Jetpack Compose (Material 3), Room, DataStore,
 WorkManager, Biometric, Coil. Android 8.0 (API 26) minimum, cible API 35.
 
+## Téléchargement
+
+Chaque envoi sur `main` republie la publication « test » du dépôt :
+
+- `finday-test.apk` : version de test (`com.finday.app.test`), environ 14 Mo ;
+- `finday.apk` : version optimisée par R8 (`com.finday.app`), environ 3 Mo,
+  signée pour l'instant avec la clé de test.
+
+Lien direct : https://github.com/nandrianina-02/Finday/releases/download/test/finday-test.apk
+
+Google Play Protect bloque l'installation hors magasin d'une application qui
+demande l'accès aux SMS : désactiver l'analyse le temps d'installer
+(Play Store, Play Protect, réglages).
+
+## Fonctions
+
+- **Messages** : catégories automatiques, filtres, épingles, archives, spam,
+  codes OTP, liens et codes USSD cliquables, réponses rapides, brouillons
+  chiffrés, MMS (réception, téléchargement, envoi de photos, vidéos, fichiers
+  et contacts), partage depuis d'autres applications.
+- **Appels** : journal groupé et filtré, clavier avec recherche T9, USSD,
+  messagerie vocale, écran d'appel (attente, muet, sortie audio, DTMF,
+  conférence), blocage de numéros.
+- **Contacts** : répertoire alphabétique, fiche avec historique unifié,
+  éditeur avec photo, groupes, doublons, import et export VCF.
+- **Général** : recherche globale, double SIM, verrouillage biométrique,
+  sauvegarde locale chiffrée, thèmes et accents, français, malgache et
+  anglais, tablettes et pliables, widget, réception avant déverrouillage.
+
 ## Premier essai sur un téléphone
 
 1. Installer l'APK de test (autoriser les sources inconnues).
@@ -60,6 +89,6 @@ brouillons chiffrés, réponses rapides, catégories corrigées, mots anti-spam)
 |---|---|
 | Android minimum | API 26, comme proposé |
 | Distribution | APK direct par la CI ; Google Play non préparé |
-| Langues | Français seul pour l'instant ; les textes sont dans `res/values/strings*.xml`, prêts à traduire |
+| Langues | Français, malgache et anglais ; le malgache reste à faire relire |
 | RCS | Exclu |
 | Couleur par défaut | Bleu `#1E6FE8`, cinq palettes au choix |

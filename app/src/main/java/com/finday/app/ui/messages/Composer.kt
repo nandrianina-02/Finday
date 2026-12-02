@@ -1,5 +1,10 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -106,22 +111,28 @@ internal fun Composer(
             items(attachments, key = { it.uri.toString() }) { a ->
                 Box {
                     AttachmentThumb(a)
+                    // Pastille de 24 dp, mais zone tactile de 48 dp (CDC 20).
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(scheme.inverseSurface.copy(alpha = 0.8f))
-                            .clickable { onRemoveAttachment(a) },
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) { onRemoveAttachment(a) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Rounded.Close,
-                            stringResource(R.string.msg_attach_remove),
-                            tint = scheme.inverseOnSurface,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Box(
+                            Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(scheme.inverseSurface.copy(alpha = 0.8f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                androidx.compose.material.icons.Icons.Rounded.Close,
+                                stringResource(R.string.msg_attach_remove),
+                                tint = scheme.inverseOnSurface,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -179,14 +190,17 @@ internal fun Composer(
                 )
             }
             if (simLabel != null && onSimClick != null) {
+                val descriptionSim = stringResource(R.string.a11y_sim_send, simLabel)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     simLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.primary,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onSimClick)
+                        .clickable(onClick = onSimClick, onClickLabel = stringResource(R.string.sim_choose), role = Role.Button)
+                        .clearAndSetSemantics { contentDescription = descriptionSim }
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }

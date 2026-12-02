@@ -1,5 +1,7 @@
 package com.finday.app.ui.contacts
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.net.Uri
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -502,7 +504,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
     if (d != null && action != null) {
         AlertDialog(
             onDismissRequest = { choixNumero = null },
-            title = { Text(stringResource(R.string.contact_choose_number)) },
+            title = { Text(stringResource(R.string.contact_choose_number), modifier = Modifier.semantics { heading() }) },
             text = {
                 Column {
                     d.phones.forEach { p ->
@@ -588,6 +590,7 @@ private fun Header(d: ContactDetail) {
             d.name,
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         val sousTitre = listOfNotNull(d.jobTitle, d.organization).joinToString(" · ")
         if (sousTitre.isNotEmpty()) {

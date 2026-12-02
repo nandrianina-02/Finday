@@ -1,5 +1,7 @@
 package com.finday.app.ui.lock
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +72,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         ) {
             FindayLogo(size = 72.dp, animate = false)
             Spacer(Modifier.height(28.dp))
-            Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(R.string.lock_text),

@@ -1,5 +1,10 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -171,7 +176,7 @@ internal fun BackupSection() {
     compteRendu?.let { texte ->
         AlertDialog(
             onDismissRequest = { compteRendu = null },
-            title = { Text(stringResource(R.string.set_backup)) },
+            title = { Text(stringResource(R.string.set_backup), modifier = Modifier.semantics { heading() }) },
             text = { Text(texte) },
             confirmButton = { TextButton(onClick = { compteRendu = null }) { Text(stringResource(R.string.common_ok)) } },
         )
@@ -308,7 +313,8 @@ private fun CheckRow(label: String, checked: Boolean, enabled: Boolean, onChange
         title = label,
         enabled = enabled,
         onClick = { onChange(!checked) },
-        trailing = { Checkbox(checked = checked, onCheckedChange = onChange, enabled = enabled) },
+        // La ligne porte le clic ; la case ne fait qu'afficher l'état (un seul élément annoncé, CDC 20).
+        trailing = { Checkbox(checked = checked, onCheckedChange = null, enabled = enabled) },
     )
 }
 
@@ -335,7 +341,7 @@ private fun RestoreDialog(
     if (confirmeRemplacement) {
         AlertDialog(
             onDismissRequest = { confirmeRemplacement = false },
-            title = { Text(stringResource(R.string.backup_replace_confirm_title)) },
+            title = { Text(stringResource(R.string.backup_replace_confirm_title), modifier = Modifier.semantics { heading() }) },
             text = { Text(stringResource(R.string.backup_replace_confirm_text)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -350,7 +356,7 @@ private fun RestoreDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backup_restore)) },
+        title = { Text(stringResource(R.string.backup_restore), modifier = Modifier.semantics { heading() }) },
         text = {
             Column {
                 if (summary.encrypted) {
@@ -416,16 +422,23 @@ private fun RestoreDialog(
 
 @Composable
 private fun RestoreCheck(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
+    // Ligne entière cochable, annoncée comme case à cocher (CDC 20).
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 private fun RestoreModeRow(label: String, text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {
-        androidx.compose.material3.RadioButton(selected = selected, onClick = onClick)
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 2.dp),
+    ) {
+        androidx.compose.material3.RadioButton(selected = selected, onClick = null)
         Column(Modifier.padding(top = 12.dp)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

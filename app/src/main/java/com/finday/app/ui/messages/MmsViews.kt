@@ -1,5 +1,8 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
@@ -55,7 +58,8 @@ internal fun MmsPendingRow(m: Message, color: Color) {
     val echec = m.id in echecs
 
     Column(Modifier.padding(vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // État du téléchargement annoncé quand il change (CDC 20).
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             when {
                 telechargement -> FindayLoader(size = 20.dp)
                 echec -> Icon(Icons.Rounded.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))

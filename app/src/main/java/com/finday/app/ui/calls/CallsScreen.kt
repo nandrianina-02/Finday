@@ -1,5 +1,8 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import android.telecom.TelecomManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -248,7 +251,7 @@ fun CallsScreen() {
             ) { selectionne ->
                 if (selectionne) {
                     Row(
-                        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
@@ -468,7 +471,14 @@ private fun CallRow(
             Modifier
                 .fillMaxWidth()
                 .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                // TalkBack annonce l'action réelle du toucher (rappeler) et l'état de sélection (CDC 20).
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onClickLabel = stringResource(R.string.common_call),
+                    onLongClickLabel = stringResource(R.string.a11y_select),
+                )
+                .semantics { this.selected = selected }
                 .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -1,5 +1,7 @@
 package com.finday.app.ui.onboarding
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -248,7 +250,7 @@ private fun Welcome() {
     Spacer(Modifier.height(24.dp))
     FindayLogo(size = 88.dp, animate = true)
     Spacer(Modifier.height(28.dp))
-    Text(stringResource(R.string.onb_welcome_title), style = MaterialTheme.typography.headlineMedium)
+    Text(stringResource(R.string.onb_welcome_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(8.dp))
     Text(stringResource(R.string.onb_welcome_text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(28.dp))
@@ -274,7 +276,7 @@ private fun StepTitle(icon: ImageVector, title: String) {
     Spacer(Modifier.height(24.dp))
     Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
     Spacer(Modifier.height(16.dp))
-    Text(title, style = MaterialTheme.typography.headlineSmall)
+    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(16.dp))
 }
 
