@@ -76,6 +76,8 @@ class ScheduleRestoreReceiver : BroadcastReceiver() {
         c.scope.launch(Dispatchers.IO) {
             try {
                 c.scheduled.rearmAll()
+                // Les rappels « Me rappeler de rappeler » suivent la même règle.
+                com.finday.app.telecom.CallReminders.rearmAll(context)
             } finally {
                 enCours.finish()
             }

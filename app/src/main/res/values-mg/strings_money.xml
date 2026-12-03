@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="money_title">Mobile money</string>
+    <string name="money_perm_text">Avy amin\'ireo SMS MVola, Orange Money ary Airtel Money vakiana ao amin\'ny finday no anaovana ny kaonty.</string>
+    <string name="money_empty_title">Tsy misy fifanakalozana hita</string>
+    <string name="money_empty_text">Tsy misy SMS MVola, Orange Money na Airtel Money fantatra ao amin\'ity finday ity.</string>
+    <string name="money_all">Rehetra</string>
+    <string name="money_note">Kajiana avy amin\'ny SMS-nao, mety tsy feno. Tsy misy alefa : mijanona ao amin\'ny finday daholo.</string>
+    <string name="money_balance_at">Ambim-bola farany fantatra, %1$s</string>
+    <string name="money_balance_unknown">Tsy fantatra ny ambim-bola</string>
+    <string name="money_this_month">Ity volana ity</string>
+    <string name="money_in">Niditra</string>
+    <string name="money_out">Nivoaka</string>
+    <string name="money_fees">Sarany</string>
+    <string name="money_received_from">Voaray avy amin\'i %1$s</string>
+    <string name="money_received">Vola voaray</string>
+    <string name="money_sent_to">Nalefa tany amin\'i %1$s</string>
+    <string name="money_sent">Vola nivoaka</string>
+    <string name="money_operation">Fifanakalozana</string>
+    <string name="money_fee_value">sarany %1$s</string>
+    <string name="money_balance_value">ambim-bola %1$s</string>
+</resources>

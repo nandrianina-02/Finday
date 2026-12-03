@@ -1,5 +1,10 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.core.util.Operators
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -64,4 +69,39 @@ fun rememberContactFor(number: String?): Contact? {
         value = if (direct == null && !number.isNullOrBlank()) container.contacts.lookup(number) else null
     }
     return direct ?: recherche
+}
+
+/**
+ * Libellé discret de l'opérateur d'un numéro malgache (« Yas », « Orange »,
+ * « Airtel »). Quand la SIM utilisée est d'un autre opérateur, il passe en
+ * couleur neutre et le lecteur d'écran l'annonce : un appel ou un SMS entre
+ * opérateurs est souvent plus cher.
+ */
+@Composable
+fun OperatorTag(number: String?, simCarrier: String?, modifier: Modifier = Modifier) {
+    val op = Operators.of(number) ?: return
+    val sim = Operators.ofCarrierName(simCarrier)
+    val autre = sim != null && sim != op
+    val description = if (autre) stringResource(R.string.call_operator_other, op.label) else op.label
+    Text(
+        op.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (autre) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        modifier = modifier.semantics { contentDescription = description },
+    )
+}
+
+/**
+ * Nom de l'opérateur de la SIM d'un appel du journal ; en simple SIM, celui
+ * de l'unique carte. Null si inconnu.
+ */
+@Composable
+fun rememberSimCarrier(accountId: String?): String? {
+    val container = LocalContext.current.app
+    val sims by container.sims.sims.collectAsStateWithLifecycle()
+    return remember(sims, accountId) {
+        val sim = container.sims.byAccountId(accountId) ?: sims.singleOrNull()
+        sim?.let { it.carrier + " " + it.label }
+    }
 }

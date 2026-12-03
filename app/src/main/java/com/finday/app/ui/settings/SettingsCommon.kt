@@ -168,6 +168,42 @@ internal fun RadioRow(
     }
 }
 
+/**
+ * Choix exclusif présenté dans une fenêtre, pour les réglages à plusieurs
+ * valeurs qui n'ont pas besoin d'occuper la liste (balayages, délais).
+ */
+@Composable
+internal fun <T> ChoiceDialog(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onPick: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, modifier = Modifier.semantics { heading() }) },
+        text = {
+            Column {
+                options.forEach { (valeur, libelle) ->
+                    RadioRow(
+                        label = libelle,
+                        selected = valeur == selected,
+                        onClick = {
+                            onPick(valeur)
+                            onDismiss()
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
 /** Texte d'explication sous une section, court et discret. */
 @Composable
 internal fun NoteText(text: String) {

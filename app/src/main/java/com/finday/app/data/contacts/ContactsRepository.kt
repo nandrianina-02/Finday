@@ -68,6 +68,8 @@ data class ContactDetail(
     val rawContactIds: List<Long>,
     /** Comptes d'origine (Google, SIM, appareil) : la synchronisation reste gérée par Android (CDC 16). */
     val accounts: List<String>,
+    /** Date d'anniversaire brute (« AAAA-MM-JJ » ou « --MM-JJ »), null si absente. */
+    val birthday: String? = null,
 )
 
 /** Données saisies dans l'éditeur de contact. */
@@ -80,6 +82,8 @@ data class ContactDraft(
     val emails: List<Labeled> = emptyList(),
     val addresses: List<Labeled> = emptyList(),
     val note: String = "",
+    /** Date d'anniversaire au format Android, vide si aucune. */
+    val birthday: String = "",
 )
 
 /**
@@ -189,6 +193,7 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
         var org: String? = null
         var title: String? = null
         var note: String? = null
+        var anniversaire: String? = null
         val phones = mutableListOf<ContactPhone>()
         val emails = mutableListOf<Labeled>()
         val addresses = mutableListOf<Labeled>()
@@ -220,6 +225,9 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
                         title = c.str(Data.DATA4)?.takeIf { it.isNotBlank() } ?: title
                     }
                     CommonDataKinds.Note.CONTENT_ITEM_TYPE -> note = d1?.takeIf { it.isNotBlank() } ?: note
+                    CommonDataKinds.Event.CONTENT_ITEM_TYPE -> if (c.int(Data.DATA2) == CommonDataKinds.Event.TYPE_BIRTHDAY && !d1.isNullOrBlank()) {
+                        anniversaire = anniversaire ?: d1
+                    }
                 }
             }
         }
@@ -236,7 +244,7 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
                 }
             }
         }
-        ContactDetail(id, lookup, name, given, family, photo, starred, org, title, phones, emails, addresses, note, raws.toList(), accounts)
+        ContactDetail(id, lookup, name, given, family, photo, starred, org, title, phones, emails, addresses, note, raws.toList(), accounts, anniversaire)
     }
 
     suspend fun setStarred(id: Long, starred: Boolean) = withContext(Dispatchers.IO) {
@@ -275,6 +283,13 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
                 .withSelection(
                     "${Data.RAW_CONTACT_ID} = ? AND ${Data.MIMETYPE} IN (${types.joinToString(",") { "?" }})",
                     arrayOf(rawContactId.toString()) + types,
+                )
+                .build()
+            // Seul l'anniversaire est réécrit : les autres dates (fête, mariage) restent intactes.
+            ops += ContentProviderOperation.newDelete(Data.CONTENT_URI)
+                .withSelection(
+                    "${Data.RAW_CONTACT_ID} = ? AND ${Data.MIMETYPE} = ? AND ${CommonDataKinds.Event.TYPE} = ?",
+                    arrayOf(rawContactId.toString(), CommonDataKinds.Event.CONTENT_ITEM_TYPE, CommonDataKinds.Event.TYPE_BIRTHDAY.toString()),
                 )
                 .build()
         }
@@ -316,6 +331,12 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
         if (draft.note.isNotBlank()) {
             ops += insert(CommonDataKinds.Note.CONTENT_ITEM_TYPE)
                 .withValue(CommonDataKinds.Note.NOTE, draft.note.trim())
+                .build()
+        }
+        if (draft.birthday.isNotBlank()) {
+            ops += insert(CommonDataKinds.Event.CONTENT_ITEM_TYPE)
+                .withValue(CommonDataKinds.Event.START_DATE, draft.birthday.trim())
+                .withValue(CommonDataKinds.Event.TYPE, CommonDataKinds.Event.TYPE_BIRTHDAY)
                 .build()
         }
         val results = runCatching { resolver.applyBatch(ContactsContract.AUTHORITY, ops) }.getOrNull() ?: return@withContext null
@@ -439,6 +460,65 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
 
     fun addressTypeLabel(type: Int, label: String?): String =
         CommonDataKinds.StructuredPostal.getTypeLabel(context.resources, type, label).toString()
+
+    /**
+     * Anniversaires de tous les contacts visibles. Les noms et photos viennent
+     * de la liste déjà chargée, pour ne pas multiplier les requêtes.
+     */
+    suspend fun birthdays(): List<com.finday.app.data.birthdays.Birthday> = withContext(Dispatchers.IO) {
+        if (!canRead()) return@withContext emptyList()
+        val parId = (contacts.value ?: loadAll()).orEmpty().associateBy { it.id }
+        val vus = HashSet<Long>()
+        resolver.safeQuery(
+            Data.CONTENT_URI,
+            arrayOf(Data.CONTACT_ID, CommonDataKinds.Event.START_DATE),
+            "${Data.MIMETYPE} = ? AND ${CommonDataKinds.Event.TYPE} = ?",
+            arrayOf(CommonDataKinds.Event.CONTENT_ITEM_TYPE, CommonDataKinds.Event.TYPE_BIRTHDAY.toString()),
+            null,
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.long(Data.CONTACT_ID)
+                    val contact = parId[id] ?: continue
+                    val date = com.finday.app.data.birthdays.BirthDate.parse(c.str(CommonDataKinds.Event.START_DATE)) ?: continue
+                    // Un contact synchronisé par plusieurs comptes peut porter la date plusieurs fois.
+                    if (!vus.add(id)) continue
+                    add(com.finday.app.data.birthdays.Birthday(id, contact.name, contact.photoUri, contact.primaryNumber, date))
+                }
+            }
+        }.orEmpty()
+    }
+
+    /**
+     * Fiche « Moi » du téléphone (ContactsContract.Profile), pour « Mon QR
+     * code ». Null si l'utilisateur ne l'a jamais remplie.
+     */
+    suspend fun profile(): ContactDetail? = withContext(Dispatchers.IO) {
+        if (!canRead()) return@withContext null
+        val (pid, nom) = resolver.safeQuery(
+            ContactsContract.Profile.CONTENT_URI,
+            arrayOf(Contacts._ID, Contacts.DISPLAY_NAME_PRIMARY),
+        )?.use { c -> if (c.moveToFirst()) c.long(Contacts._ID) to c.str(Contacts.DISPLAY_NAME_PRIMARY).orEmpty() else null }
+            ?: return@withContext null
+        val phones = mutableListOf<ContactPhone>()
+        val emails = mutableListOf<Labeled>()
+        resolver.safeQuery(
+            Uri.withAppendedPath(ContactsContract.Profile.CONTENT_URI, Contacts.Data.CONTENT_DIRECTORY),
+            arrayOf(Data.MIMETYPE, Data.DATA1, Data.DATA2, Data.DATA3),
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val d1 = c.str(Data.DATA1) ?: continue
+                when (c.str(Data.MIMETYPE)) {
+                    CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> if (phones.none { PhoneNumbers.same(it.number, d1) }) {
+                        phones += ContactPhone(d1, c.int(Data.DATA2), c.str(Data.DATA3))
+                    }
+                    CommonDataKinds.Email.CONTENT_ITEM_TYPE -> emails += Labeled(d1, c.int(Data.DATA2), c.str(Data.DATA3))
+                }
+            }
+        }
+        if (nom.isBlank() && phones.isEmpty()) return@withContext null
+        ContactDetail(pid, "", nom, "", "", null, false, null, null, phones, emails, emptyList(), null, emptyList(), emptyList())
+    }
 
     /** Contacts favoris, accessibles depuis le clavier (CDC 4). */
     fun favorites(): Flow<List<Contact>> = contacts.map { list -> list.orEmpty().filter { it.starred } }

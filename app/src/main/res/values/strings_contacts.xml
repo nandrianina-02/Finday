@@ -125,4 +125,34 @@
         <item quantity="other">%1$d contacts n\'ont pas pu être ajoutés : ils ne sont pas enregistrés dans le compte du groupe.</item>
     </plurals>
     <string name="contact_view_photo">Voir la photo</string>
+    <!-- Anniversaires et QR code (lot 5) -->
+    <string name="contact_birthday">Anniversaire</string>
+    <string name="contact_birthdays_upcoming">Anniversaires à venir</string>
+    <string name="contact_birthday_tomorrow">Demain</string>
+    <string name="contact_birthday_when_age">%1$s · %2$d ans</string>
+    <string name="contact_birthday_clear">Effacer l\'anniversaire</string>
+    <string name="contact_birthday_no_year">Année inconnue</string>
+    <string name="contact_birthday_channel">Anniversaires</string>
+    <string name="contact_birthday_notif_title">Anniversaire de %1$s aujourd\'hui</string>
+    <string name="contact_birthday_notif_text">Pensez à lui souhaiter.</string>
+    <string name="contact_birthday_notif_age">%1$d ans aujourd\'hui. Pensez à lui souhaiter.</string>
+    <string name="contact_birthday_write">Écrire</string>
+    <string name="contact_qr">QR code</string>
+    <string name="contact_qr_scan">Scanner un QR code</string>
+    <string name="contact_qr_mine">Mon QR code</string>
+    <string name="contact_qr_description">QR code de %1$s</string>
+    <string name="contact_qr_hint">À scanner avec l\'appareil photo d\'un autre téléphone pour ajouter ce contact.</string>
+    <string name="contact_qr_camera_title">Accès à l\'appareil photo</string>
+    <string name="contact_qr_camera_text">Pour lire un QR code de contact. Les images ne sont ni enregistrées ni envoyées.</string>
+    <string name="contact_qr_aim">Placez le QR code dans le cadre</string>
+    <string name="contact_qr_found">Contact trouvé</string>
+    <string name="contact_qr_not_contact">Ce QR code ne contient pas de contact</string>
+    <string name="contact_qr_again">Scanner à nouveau</string>
+    <string name="contact_qr_no_profile">Aucune fiche « Moi » sur ce téléphone. Choisissez le contact à partager :</string>
+    <string name="contact_qr_pick_other">Choisir un autre contact</string>
+    <plurals name="contact_birthday_in_days">
+        <item quantity="one">Dans %1$d jour</item>
+        <item quantity="many">Dans %1$d jours</item>
+        <item quantity="other">Dans %1$d jours</item>
+    </plurals>
 </resources>

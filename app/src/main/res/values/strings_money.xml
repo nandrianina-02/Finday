@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="money_title">Mobile money</string>
+    <string name="money_perm_text">Le carnet se calcule à partir des SMS de MVola, Orange Money et Airtel Money, lus sur le téléphone.</string>
+    <string name="money_empty_title">Aucune opération trouvée</string>
+    <string name="money_empty_text">Aucun SMS de MVola, Orange Money ou Airtel Money n\'a été reconnu sur ce téléphone.</string>
+    <string name="money_all">Tous</string>
+    <string name="money_note">Calculé à partir de vos SMS, peut être incomplet. Rien n\'est envoyé : tout reste sur le téléphone.</string>
+    <string name="money_balance_at">Dernier solde connu, %1$s</string>
+    <string name="money_balance_unknown">Solde inconnu</string>
+    <string name="money_this_month">Ce mois-ci</string>
+    <string name="money_in">Entrées</string>
+    <string name="money_out">Sorties</string>
+    <string name="money_fees">Frais</string>
+    <string name="money_received_from">Reçu de %1$s</string>
+    <string name="money_received">Argent reçu</string>
+    <string name="money_sent_to">Envoyé à %1$s</string>
+    <string name="money_sent">Argent sorti</string>
+    <string name="money_operation">Opération</string>
+    <string name="money_fee_value">frais %1$s</string>
+    <string name="money_balance_value">solde %1$s</string>
+</resources>

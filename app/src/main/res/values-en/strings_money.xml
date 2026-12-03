@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="money_title">Mobile money</string>
+    <string name="money_perm_text">The ledger is built from MVola, Orange Money and Airtel Money texts, read on the phone.</string>
+    <string name="money_empty_title">No transactions found</string>
+    <string name="money_empty_text">No MVola, Orange Money or Airtel Money texts were recognised on this phone.</string>
+    <string name="money_all">All</string>
+    <string name="money_note">Calculated from your texts and may be incomplete. Nothing is sent: everything stays on the phone.</string>
+    <string name="money_balance_at">Last known balance, %1$s</string>
+    <string name="money_balance_unknown">Balance unknown</string>
+    <string name="money_this_month">This month</string>
+    <string name="money_in">In</string>
+    <string name="money_out">Out</string>
+    <string name="money_fees">Fees</string>
+    <string name="money_received_from">Received from %1$s</string>
+    <string name="money_received">Money received</string>
+    <string name="money_sent_to">Sent to %1$s</string>
+    <string name="money_sent">Money out</string>
+    <string name="money_operation">Transaction</string>
+    <string name="money_fee_value">fee %1$s</string>
+    <string name="money_balance_value">balance %1$s</string>
+</resources>

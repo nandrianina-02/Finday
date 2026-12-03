@@ -1,5 +1,8 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Schedule
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.SheetBox
@@ -174,6 +177,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf<Set<Long>?>(null) }
     var dialogueCategorie by remember { mutableStateOf<Conversation?>(null) }
+    var sourdinePour by remember { mutableStateOf<Set<Long>?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
@@ -192,17 +196,22 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
     }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
 
+    // Suppression par balayage annulable : la ligne disparaît tout de suite,
+    // la conversation n'est effacée qu'à la fin du délai d'annulation.
+    var enSuppression by remember { mutableStateOf(emptySet<Long>()) }
     val cat = Category.of(categorie)
-    val visibles = remember(all, cat, filtre) {
+    val visibles = remember(all, cat, filtre, enSuppression) {
         all.orEmpty().filter { v ->
-            !v.archived &&
+            !v.archived && !v.hidden && v.threadId !in enSuppression &&
                 (if (filtre == Filtre.SPAM) v.spam else !v.spam) &&
                 (cat == null || v.category == cat) &&
                 (filtre != Filtre.NON_LUS || v.unread > 0) &&
                 (filtre != Filtre.INCONNUS || v.isUnknown)
         }
     }
-    val archivees = remember(all) { all.orEmpty().count { it.archived && !it.spam } }
+    val archivees = remember(all) { all.orEmpty().count { it.archived && !it.spam && !it.hidden } }
+    val privees = remember(all) { all.orEmpty().count { it.hidden } }
+    val aBalayer = rememberSwipeHandler(c, scope, snackbar, settings, onHide = { enSuppression = enSuppression + it }, onShow = { enSuppression = enSuppression - it })
     val choisies = all.orEmpty().filter { it.threadId in selection }
     val haptics = rememberHaptics()
     val actions = remember(c, scope, snackbar, haptics) { SelectionActions(c, scope, snackbar, context.resources, haptics) }
@@ -249,6 +258,35 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                                         onClick = {
                                             menu = false
                                             nav.archived()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_starred_title)) },
+                                        leadingIcon = { Icon(Icons.Outlined.StarOutline, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.starred()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (privees > 0) stringResource(R.string.msg_private_title_count, privees)
+                                                else stringResource(R.string.msg_private_title),
+                                            )
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.privateConversations()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.msg_money_title)) },
+                                        leadingIcon = { Icon(Icons.Outlined.AccountBalanceWallet, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.money()
                                         },
                                     )
                                     DropdownMenuItem(
@@ -334,6 +372,19 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                         },
                         onCategory = { dialogueCategorie = choisies.firstOrNull() },
                         onSelectAll = { selection = visibles.map { it.threadId }.toSet() },
+                        allMuted = choisies.isNotEmpty() && choisies.all { it.muted },
+                        onMute = {
+                            if (choisies.all { it.muted }) {
+                                actions.mute(selection, 0L)
+                                selection = emptySet()
+                            } else {
+                                sourdinePour = selection
+                            }
+                        },
+                        onPrivate = {
+                            actions.hide(selection, true)
+                            selection = emptySet()
+                        },
                     )
                 }
             }
@@ -398,9 +449,10 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                 conversationItems(
                     list = visibles,
                     selected = selection,
-                    swipeIcon = Icons.Outlined.Archive,
-                    swipeLabel = context.getString(R.string.msg_archive),
-                    onSwipe = { v -> actions.archive(setOf(v.threadId), true) },
+                    leftAction = SwipeAction.of(settings.swipeLeft, SwipeAction.ARCHIVE),
+                    rightAction = SwipeAction.of(settings.swipeRight, SwipeAction.NONE),
+                    archivedList = false,
+                    onSwipe = { v, a -> aBalayer.handle(v, a, archivedList = false) },
                     onClick = { v ->
                         if (selection.isNotEmpty()) {
                             selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
@@ -446,6 +498,17 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
             onDismiss = { dialogueCategorie = null },
         )
     }
+    sourdinePour?.let { ids ->
+        MuteDialog(
+            onPick = { until ->
+                actions.mute(ids, until)
+                sourdinePour = null
+                selection = emptySet()
+            },
+            onDismiss = { sourdinePour = null },
+        )
+    }
+    aBalayer.Dialogs()
 }
 
 /** Archives : conversations mises de côté, que l'on peut ressortir (CDC 6). */
@@ -464,7 +527,9 @@ fun ArchivedScreen() {
     val haptics = rememberHaptics()
     val actions = remember(c, scope, snackbar, haptics) { SelectionActions(c, scope, snackbar, context.resources, haptics) }
     var photo by remember { mutableStateOf<Conversation?>(null) }
-    val archivees = remember(all) { all.orEmpty().filter { it.archived && !it.spam } }
+    var enSuppression by remember { mutableStateOf(emptySet<Long>()) }
+    val archivees = remember(all, enSuppression) { all.orEmpty().filter { it.archived && !it.spam && !it.hidden && it.threadId !in enSuppression } }
+    val aBalayer = rememberSwipeHandler(c, scope, snackbar, settings, onHide = { enSuppression = enSuppression + it }, onShow = { enSuppression = enSuppression - it })
     val choisies = archivees.filter { it.threadId in selection }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
 
@@ -541,9 +606,10 @@ fun ArchivedScreen() {
                 conversationItems(
                     list = archivees,
                     selected = selection,
-                    swipeIcon = Icons.Outlined.Unarchive,
-                    swipeLabel = context.getString(R.string.msg_unarchive),
-                    onSwipe = { v -> actions.archive(setOf(v.threadId), false) },
+                    leftAction = SwipeAction.of(settings.swipeLeft, SwipeAction.ARCHIVE),
+                    rightAction = SwipeAction.of(settings.swipeRight, SwipeAction.NONE),
+                    archivedList = true,
+                    onSwipe = { v, a -> aBalayer.handle(v, a, archivedList = true) },
                     onClick = { v ->
                         if (selection.isNotEmpty()) {
                             selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
@@ -577,6 +643,7 @@ fun ArchivedScreen() {
             onDismiss = { confirmerSuppression = null },
         )
     }
+    aBalayer.Dialogs()
 }
 
 /** Puces de catégories et de filtres (CDC 6, 12). */
@@ -648,6 +715,9 @@ private fun SelectionBar(
     onSpam: () -> Unit,
     onCategory: () -> Unit,
     onSelectAll: () -> Unit,
+    allMuted: Boolean = false,
+    onMute: (() -> Unit)? = null,
+    onPrivate: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
@@ -695,6 +765,24 @@ private fun SelectionBar(
                             },
                         )
                     }
+                    if (onMute != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (allMuted) R.string.msg_unmute else R.string.msg_mute)) },
+                            onClick = {
+                                menu = false
+                                onMute()
+                            },
+                        )
+                    }
+                    if (onPrivate != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.msg_make_private)) },
+                            onClick = {
+                                menu = false
+                                onPrivate()
+                            },
+                        )
+                    }
                     if (canCategorize) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.msg_change_category)) },
@@ -718,7 +806,7 @@ private fun SelectionBar(
 }
 
 /** Actions de sélection, communes à la liste et aux archives. */
-private class SelectionActions(
+internal class SelectionActions(
     private val c: AppContainer,
     private val scope: CoroutineScope,
     private val snackbar: SnackbarHostState,
@@ -772,6 +860,23 @@ private class SelectionActions(
             numeros.forEach { c.blocks.block(it.address) }
             c.sms.setSpam(numeros.map { it.threadId }, true)
             snackbar.showSnackbar(res.getString(R.string.msg_blocked_done))
+        }
+    }
+
+    fun mute(ids: Set<Long>, until: Long) {
+        haptics.confirm()
+        scope.launch {
+            c.sms.setMuted(ids, until)
+            snackbar.showSnackbar(res.getString(if (until == 0L) R.string.msg_unmuted_done else R.string.msg_muted_done))
+        }
+    }
+
+    fun hide(ids: Set<Long>, hidden: Boolean) {
+        haptics.confirm()
+        scope.launch {
+            c.sms.setHidden(ids, hidden)
+            ids.forEach { c.messageNotifier.cancel(it) }
+            snackbar.showSnackbar(res.getString(if (hidden) R.string.msg_made_private else R.string.msg_made_public))
         }
     }
 

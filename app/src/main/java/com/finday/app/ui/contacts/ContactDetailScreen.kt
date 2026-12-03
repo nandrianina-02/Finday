@@ -1,5 +1,11 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.core.util.Operators
+import com.finday.app.data.birthdays.BirthDate
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.ui.platform.LocalConfiguration
+import com.finday.app.ui.qr.QrDialog
 import androidx.compose.foundation.shape.CircleShape
 import com.finday.app.core.ui.PhotoViewer
 import com.finday.app.core.ui.revealOnScroll
@@ -189,6 +195,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
     var groupes by remember { mutableStateOf<List<ContactGroup>>(emptyList()) }
     val haptics = rememberHaptics()
     var photoOuverte by remember { mutableStateOf(false) }
+    var qrOuvert by remember { mutableStateOf(false) }
 
     // Relu à chaque retour sur l'écran : le contact a pu être modifié ou
     // supprimé ailleurs, et on n'affiche jamais une donnée disparue (CDC 11).
@@ -297,6 +304,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                     },
                                     onShare = { shareContacts(context, listOf(d.lookupKey).filter { it.isNotEmpty() }) },
                                     onEdit = { nav.editContact(id) },
+                                    onQr = { qrOuvert = true },
                                 )
                                 ListDivider()
                             }
@@ -320,8 +328,11 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                             Spacer(Modifier.width(20.dp))
                                             Column(Modifier.weight(1f)) {
                                                 Text(PhoneNumbers.pretty(p.number), style = MaterialTheme.typography.bodyLarge)
+                                                // Opérateur d'après le préfixe : utile pour savoir si l'appel
+                                                // ou le SMS sera « entre opérateurs ».
+                                                val operateur = Operators.of(p.number)?.label
                                                 Text(
-                                                    container.contacts.typeLabel(p.type, p.label),
+                                                    listOfNotNull(container.contacts.typeLabel(p.type, p.label), operateur).joinToString(" · "),
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
@@ -367,6 +378,26 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                             onLongClick = { Actions.copy(context, a.value) },
                                         )
                                     }
+                                }
+                            }
+                        }
+                        val naissance = d.birthday?.let { BirthDate.parse(it) }
+                        if (naissance != null) {
+                            item(key = "anniversaire") {
+                                val locale = LocalConfiguration.current.locales[0]
+                                val aujourdhui = java.time.LocalDate.now()
+                                val jours = naissance.daysUntil(aujourdhui)
+                                val age = naissance.ageAtNext(aujourdhui)
+                                val quand = birthdayWhen(jours)
+                                Column {
+                                    SectionHeader(stringResource(R.string.contact_birthday))
+                                    InfoRow(
+                                        icon = Icons.Rounded.Cake,
+                                        primary = formatBirthday(naissance, locale),
+                                        secondary = if (age != null) stringResource(R.string.contact_birthday_when_age, quand, age) else quand,
+                                        onClick = null,
+                                        onLongClick = null,
+                                    )
                                 }
                             }
                         }
@@ -590,6 +621,10 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
             PhotoViewer(model = dd.photoUri, title = dd.name, onDismiss = { photoOuverte = false })
         }
     }
+    val fiche = detail
+    if (qrOuvert && fiche != null) {
+        QrDialog(detail = fiche, onDismiss = { qrOuvert = false })
+    }
 }
 
 @Composable
@@ -639,6 +674,7 @@ private fun QuickActions(
     onFavorite: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
+    onQr: () -> Unit,
 ) {
     val aDesNumeros = detail.phones.isNotEmpty()
     Row(
@@ -666,6 +702,7 @@ private fun QuickActions(
             Text(stringResource(R.string.contact_action_favorite), style = MaterialTheme.typography.labelMedium)
         }
         ActionItem(Icons.Rounded.Share, stringResource(R.string.common_share), detail.lookupKey.isNotEmpty(), onShare)
+        ActionItem(Icons.Rounded.QrCode2, stringResource(R.string.contact_qr), aDesNumeros || detail.emails.isNotEmpty(), onQr)
         ActionItem(Icons.Rounded.Edit, stringResource(R.string.contact_action_edit), true, onEdit)
     }
 }

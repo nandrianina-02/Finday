@@ -1,5 +1,8 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.data.birthdays.Birthday
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import com.finday.app.core.ui.PhotoViewer
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.revealOnScroll
@@ -147,6 +150,10 @@ private sealed interface Entry {
         override val key: String get() = "groupes"
     }
 
+    data object Birthdays : Entry {
+        override val key: String get() = "anniversaires"
+    }
+
     data class Count(val n: Int) : Entry {
         override val key: String get() = "nombre"
     }
@@ -227,9 +234,19 @@ fun ContactsScreen() {
     }
     val recherche = query.isNotBlank()
     val favoris = remember(liste) { liste.filter { it.starred } }
+    // Anniversaires des 30 prochains jours, relus quand le répertoire change.
+    var anniversaires by remember { mutableStateOf<List<Birthday>>(emptyList()) }
+    LaunchedEffect(tous) {
+        if (tous == null) return@LaunchedEffect
+        val aujourdhui = java.time.LocalDate.now()
+        anniversaires = container.contacts.birthdays()
+            .filter { it.date.daysUntil(aujourdhui) <= 30 }
+            .sortedBy { it.date.daysUntil(aujourdhui) }
+    }
 
-    val entrees = remember(affiches, favoris, recherche) {
+    val entrees = remember(affiches, favoris, recherche, anniversaires) {
         buildList {
+            if (!recherche && anniversaires.isNotEmpty()) add(Entry.Birthdays)
             if (!recherche && favoris.isNotEmpty()) add(Entry.Favorites)
             if (!recherche) add(Entry.Groups)
             add(Entry.Count(affiches.size))
@@ -406,6 +423,24 @@ fun ContactsScreen() {
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.contact_qr_scan)) },
+                                    leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, contentDescription = null) },
+                                    onClick = {
+                                        haptics.tap()
+                                        menu = false
+                                        nav.qr(scan = true)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.contact_qr_mine)) },
+                                    leadingIcon = { Icon(Icons.Rounded.QrCode2, contentDescription = null) },
+                                    onClick = {
+                                        haptics.tap()
+                                        menu = false
+                                        nav.qr(scan = false)
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.contact_duplicates)) },
                                     leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                     enabled = perm.granted,
@@ -476,6 +511,15 @@ fun ContactsScreen() {
                     ) {
                         entrees.forEach { e ->
                             when (e) {
+                                Entry.Birthdays -> item(key = e.key, contentType = "anniversaires") {
+                                    Column(Modifier.animateItem()) {
+                                        UpcomingBirthdays(anniversaires) { b ->
+                                            if (large) choisi = b.contactId else nav.contact(b.contactId)
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        ListDivider()
+                                    }
+                                }
                                 Entry.Favorites -> item(key = e.key, contentType = "favoris") {
                                     Column(Modifier.animateItem()) {
                                         SectionHeader(stringResource(R.string.contact_favorites))

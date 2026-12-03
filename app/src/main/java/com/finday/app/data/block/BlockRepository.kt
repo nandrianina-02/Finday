@@ -1,5 +1,8 @@
 package com.finday.app.data.block
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import android.content.ContentValues
 import android.content.Context
 import android.provider.BlockedNumberContract
@@ -25,6 +28,8 @@ data class BlockedNumber(
     /** Bloqué par Android (appels et SMS filtrés par le système) ou seulement par Finday. */
     val system: Boolean,
     val systemId: Long? = null,
+    /** Règle de préfixe (« bloquer tous les numéros commençant par… »), propre à Finday. */
+    val prefix: Boolean = false,
 )
 
 /**
@@ -35,6 +40,19 @@ data class BlockedNumber(
 class BlockRepository(private val context: Context, private val db: FindayDatabase) {
 
     private val resolver = context.contentResolver
+
+    /**
+     * Copie en mémoire des blocages propres à Finday. Le service d'appel doit
+     * décider avant la sonnerie, sans attendre une lecture de la base.
+     */
+    @Volatile
+    private var cache: List<LocalBlock> = emptyList()
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { db.localBlocks().observeAll().collect { cache = it } }
+        }
+    }
 
     fun canUseSystem(): Boolean =
         runCatching { BlockedNumberContract.canCurrentUserBlockNumbers(context) }.getOrDefault(false)
@@ -60,7 +78,7 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
             db.localBlocks().observeAll(),
         ) { sys, local ->
             sys + local.filter { l -> sys.none { it.key == l.addressKey } }
-                .map { BlockedNumber(it.display, it.addressKey, false) }
+                .map { BlockedNumber(it.display, it.addressKey, false, prefix = it.addressKey.startsWith(PREFIX)) }
         }.flowOn(Dispatchers.IO)
 
     /** Clés de tous les numéros bloqués, pour filtrer les listes. */
@@ -69,8 +87,36 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
     suspend fun isBlocked(address: String?): Boolean = withContext(Dispatchers.IO) {
         if (address.isNullOrBlank()) return@withContext false
         val key = PhoneNumbers.key(address)
-        if (db.localBlocks().all().any { it.addressKey == key }) return@withContext true
+        val locaux = db.localBlocks().all()
+        if (locaux.any { it.addressKey == key }) return@withContext true
+        if (locaux.any { it.addressKey.startsWith(PREFIX) && matchesPrefix(address, it.addressKey.removePrefix(PREFIX)) }) return@withContext true
         if (canUseSystem()) runCatching { BlockedNumberContract.isBlocked(context, address) }.getOrDefault(false) else false
+    }
+
+    /**
+     * Décision immédiate pour un appel entrant, sur la copie en mémoire : numéro
+     * bloqué par Finday ou préfixe bloqué. Le blocage système, lui, est déjà
+     * appliqué par Android avant que l'appel n'arrive à Finday.
+     */
+    fun isBlockedLocally(address: String?): Boolean {
+        if (address.isNullOrBlank()) return false
+        val key = PhoneNumbers.key(address)
+        return cache.any { b ->
+            if (b.addressKey.startsWith(PREFIX)) matchesPrefix(address, b.addressKey.removePrefix(PREFIX)) else b.addressKey == key
+        }
+    }
+
+    /** Bloque tous les numéros commençant par [prefix] (« +225 », « 0261 »…). */
+    suspend fun blockPrefix(prefix: String): Boolean = withContext(Dispatchers.IO) {
+        val p = cleanPrefix(prefix)
+        if (p.count { it.isDigit() } < 2) return@withContext false
+        db.localBlocks().upsert(LocalBlock(PREFIX + p, p, System.currentTimeMillis()))
+        true
+    }
+
+    /** Retire une entrée de la liste, numéro ou préfixe. */
+    suspend fun unblockEntry(b: BlockedNumber) {
+        if (b.prefix) withContext(Dispatchers.IO) { db.localBlocks().delete(b.key) } else unblock(b.display)
     }
 
     suspend fun block(address: String) = withContext(Dispatchers.IO) {
@@ -110,6 +156,33 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
     suspend fun removeSpamWord(word: String) = db.spamWords().delete(word)
 
     companion object {
+        /** Clé d'une règle de préfixe dans la table des blocages locaux. */
+        const val PREFIX = "p:"
+
+        fun cleanPrefix(prefix: String): String = prefix.trim().filter { it.isDigit() || it == '+' }
+
+        /**
+         * Le numéro commence-t-il par le préfixe ? On compare les écritures
+         * nationale et internationale : « 034 » bloque aussi « +261 34… ».
+         */
+        fun matchesPrefix(number: String, prefix: String): Boolean {
+            val p = cleanPrefix(prefix)
+            if (p.isEmpty()) return false
+            val brut = number.trim().filter { it.isDigit() || it == '+' }
+            val formes = buildSet {
+                add(brut)
+                add(brut.removePrefix("+"))
+                if (brut.startsWith("00")) add("+" + brut.drop(2))
+                com.finday.app.core.util.Operators.national(number)?.let { n ->
+                    add(n)
+                    add("+261" + n.drop(1))
+                    add("261" + n.drop(1))
+                }
+            }
+            val sansPlus = p.removePrefix("+")
+            return formes.any { it.startsWith(p) || (p.startsWith("+") && it.startsWith(sansPlus) && !it.startsWith("0")) }
+        }
+
         fun matchesSpam(body: String?, words: Collection<String>): Boolean {
             if (body.isNullOrBlank() || words.isEmpty()) return false
             val b = body.lowercase()

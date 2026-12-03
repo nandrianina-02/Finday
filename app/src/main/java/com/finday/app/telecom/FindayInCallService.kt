@@ -1,5 +1,18 @@
 package com.finday.app.telecom
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import com.finday.app.core.prefs.Settings as Reglages
+import com.finday.app.R
+import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
+import android.telephony.PhoneNumberUtils
+import com.finday.app.core.util.PhoneNumbers
 import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioAttributes
@@ -30,14 +43,23 @@ class FindayInCallService : InCallService() {
     private var sonnerie: Ringtone? = null
     private var vibreur: Vibrator? = null
     private var boucle: Runnable? = null
+    private val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Réglages de blocage gardés en mémoire : la décision se prend avant la sonnerie. */
+    private var reglages: Reglages? = null
+
+    /** Appels refusés d'office : ils ne passent ni par l'écran ni par le résumé de fin. */
+    private val refuses = mutableSetOf<Int>()
 
     override fun onCreate() {
         super.onCreate()
         CallManager.attach(this)
         CallManager.onChanged = { update() }
+        portee.launch { app.prefs.settings.collect { reglages = it } }
     }
 
     override fun onDestroy() {
+        portee.cancel()
         stopRinging()
         CallManager.onChanged = null
         CallManager.detach()
@@ -47,6 +69,13 @@ class FindayInCallService : InCallService() {
 
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
+        motifDeRefus(call)?.let { motif ->
+            refuses += System.identityHashCode(call)
+            runCatching { call.reject(false, null) }
+            Journal.event("appel", "refusé d'office")
+            app.callNotifier.notifyRefused(motif)
+            return
+        }
         CallManager.add(call)
         Journal.event("appel", "ajout")
         update()
@@ -63,6 +92,7 @@ class FindayInCallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        if (refuses.remove(System.identityHashCode(call))) return
         CallManager.remove(call)
         Journal.event("appel", "fin")
         update()
@@ -77,6 +107,40 @@ class FindayInCallService : InCallService() {
         super.onCallAudioStateChanged(audioState)
         CallManager.setAudioState(audioState)
     }
+
+    /**
+     * Blocage avancé (CDC 5) : numéro masqué, numéro absent du répertoire,
+     * numéro ou préfixe bloqué par Finday. Retourne le libellé à afficher dans
+     * l'avis de refus, ou null pour laisser sonner. Un numéro d'urgence n'est
+     * jamais refusé, et un appel sortant jamais concerné.
+     */
+    private fun motifDeRefus(call: Call): String? {
+        if (CallManager.stateOf(call) != Call.STATE_RINGING) return null
+        val d = call.details ?: return null
+        val numero = d.handle?.schemeSpecificPart.orEmpty()
+        val masque = d.handlePresentation != TelecomManager.PRESENTATION_ALLOWED || numero.isBlank()
+        if (!masque && estUrgence(numero)) return null
+        val s = reglages ?: runBlocking { withTimeoutOrNull(300) { app.prefs.current() } } ?: Reglages()
+        return when {
+            masque -> if (s.blockHiddenCalls) getString(R.string.common_private_number) else null
+            app.blocks.isBlockedLocally(numero) -> PhoneNumbers.pretty(numero)
+            s.blockUnknownCalls -> {
+                val index = app.contacts.index.value
+                // Sans accès au répertoire, on ne sait pas qui est inconnu : on laisse sonner.
+                if (!index.isEmpty && index.find(numero) == null) PhoneNumbers.pretty(numero) else null
+            }
+            else -> null
+        }
+    }
+
+    private fun estUrgence(numero: String): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= 29) {
+            getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(numero) == true
+        } else {
+            @Suppress("DEPRECATION")
+            PhoneNumberUtils.isEmergencyNumber(numero)
+        }
+    }.getOrDefault(true)
 
     /** Sonnerie et notifications suivent l'état de l'ensemble des appels. */
     private fun update() {

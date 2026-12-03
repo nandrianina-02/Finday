@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.Star
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -117,12 +119,22 @@ internal fun LinkText(
     linkColor: Color,
     style: TextStyle,
     onLink: (LinkSpan) -> Unit,
+    /** Terme recherché dans la conversation, surligné partout où il apparaît. */
+    highlight: String? = null,
+    highlightColor: Color = Color.Transparent,
 ) {
     val courant by rememberUpdatedState(onLink)
-    val annote = remember(text, linkColor) {
+    val annote = remember(text, linkColor, highlight, highlightColor) {
         val spans = Links.find(text)
         buildAnnotatedString {
             append(text)
+            if (!highlight.isNullOrBlank()) {
+                var i = text.indexOf(highlight, ignoreCase = true)
+                while (i >= 0) {
+                    addStyle(SpanStyle(background = highlightColor), i, i + highlight.length)
+                    i = text.indexOf(highlight, i + highlight.length, ignoreCase = true)
+                }
+            }
             spans.forEach { s ->
                 addLink(
                     LinkAnnotation.Clickable(
@@ -159,6 +171,12 @@ internal fun MessageItem(
     onDelete: (() -> Unit)?,
     onDetails: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Message marqué important : étoile dans la bulle. */
+    starred: Boolean = false,
+    onToggleStar: (() -> Unit)? = null,
+    /** Terme recherché, et vrai si ce message est le résultat courant. */
+    highlight: String? = null,
+    current: Boolean = false,
 ) {
     val m = item.message
     val sortant = m.isOutgoing
@@ -174,6 +192,8 @@ internal fun MessageItem(
     val libelleOptions = stringResource(R.string.common_more)
     val code = remember(m.body, sortant) { if (sortant) null else Otp.extract(m.body) }
     val largeurMax = (LocalConfiguration.current.screenWidthDp * 0.8f).dp
+    // Le résultat courant est plus marqué que les autres occurrences.
+    val surlignage = scheme.primary.copy(alpha = if (current) 0.45f else 0.2f)
 
     Column(
         modifier = modifier
@@ -200,14 +220,20 @@ internal fun MessageItem(
                     }
                     if (m.mmsPending) MmsPendingRow(m, scheme.onSurface) else MmsParts(m.parts)
                     if (m.body.isNotBlank()) {
-                        LinkText(m.body, scheme.onSurface, scheme.primary, MaterialTheme.typography.bodyLarge, onLink)
+                        LinkText(m.body, scheme.onSurface, scheme.primary, MaterialTheme.typography.bodyLarge, onLink, highlight, surlignage)
                     }
                     Spacer(Modifier.size(6.dp))
-                    Text(
-                        listOfNotNull(simLabel, Dates.time(m.date)).joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = couleurs.bubbleMeta,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (starred) {
+                            Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = couleurs.bubbleMeta, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(
+                            listOfNotNull(simLabel, Dates.time(m.date)).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = couleurs.bubbleMeta,
+                        )
+                    }
                 }
             } else {
                 val grand = 18.dp
@@ -244,13 +270,16 @@ internal fun MessageItem(
                     }
                     if (m.mmsPending) MmsPendingRow(m, texte) else MmsParts(m.parts)
                     if (m.body.isNotBlank()) {
-                        LinkText(m.body, texte, if (sortant) texte else scheme.primary, MaterialTheme.typography.bodyLarge, onLink)
+                        LinkText(m.body, texte, if (sortant) texte else scheme.primary, MaterialTheme.typography.bodyLarge, onLink, highlight, surlignage)
                     }
                     Row(
                         Modifier.align(Alignment.End).padding(top = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (starred) {
+                            Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = couleurs.bubbleMeta, modifier = Modifier.size(13.dp))
+                        }
                         if (simLabel != null) {
                             Text(simLabel, style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                         }
@@ -293,6 +322,17 @@ internal fun MessageItem(
                         onClick = {
                             menu = false
                             onShare()
+                        },
+                    )
+                }
+                if (onToggleStar != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (starred) R.string.msg_unstar else R.string.msg_star)) },
+                        leadingIcon = { Icon(if (starred) Icons.Outlined.StarOutline else Icons.Rounded.Star, null) },
+                        onClick = {
+                            menu = false
+                            haptics.confirm()
+                            onToggleStar()
                         },
                     )
                 }

@@ -24,6 +24,7 @@ import com.finday.app.telecom.CallNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Assemblage des dépendances, sans bibliothèque d'injection : l'application
@@ -68,6 +69,23 @@ class FindayApp : Application() {
         container = AppContainer(this)
         createChannels()
         publishShortcuts()
+        planifierTravaux()
+    }
+
+    /**
+     * Travaux périodiques (mise à jour facultative, sauvegarde automatique…),
+     * replanifiés à chaque démarrage selon les réglages. WorkManager vit dans
+     * le stockage chiffré : rien avant le premier déverrouillage (CDC 19).
+     */
+    private fun planifierTravaux() {
+        val um = getSystemService(android.os.UserManager::class.java)
+        if (um != null && !um.isUserUnlocked) return
+        container.scope.launch {
+            runCatching { com.finday.app.core.update.Updates.scheduleFromSettings(this@FindayApp) }
+            runCatching { com.finday.app.data.backup.AutoBackupWorker.scheduleFromSettings(this@FindayApp) }
+            runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
+            runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }
+        }
     }
 
     /**

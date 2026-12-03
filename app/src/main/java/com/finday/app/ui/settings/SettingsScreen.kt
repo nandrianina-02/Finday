@@ -1,5 +1,6 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.foundation.layout.padding
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.theme.FindayTheme
@@ -182,6 +183,14 @@ fun SettingsScreen() {
                     subtitle = stringResource(R.string.set_storage_summary),
                     icon = Icons.Outlined.Storage,
                     onClick = { nav.settings(SettingsSections.STORAGE) },
+                )
+            }
+            item {
+                SettingRow(
+                    title = stringResource(R.string.set_stats),
+                    subtitle = stringResource(R.string.set_stats_text),
+                    icon = Icons.Outlined.Insights,
+                    onClick = { nav.stats() },
                 )
             }
             item { ListDivider() }

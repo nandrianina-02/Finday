@@ -1,5 +1,6 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.core.util.Operators
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.foundation.horizontalScroll
@@ -266,6 +267,8 @@ fun DialerScreen(number: String?) {
         if (simChoisie == null || simChoisie !in simsPresentes) simChoisie = container.sims.byAccountId(settings.callAccountId)
     }
     val contacts by container.contacts.contacts.collectAsStateWithLifecycle()
+    // Opérateur de la SIM qui servira à l'appel : choisie, sinon l'unique carte.
+    val operateurSim = (simChoisie ?: simsPresentes.singleOrNull())?.let { it.carrier + " " + it.label }
     val propositions = remember(saisie, contacts) { suggestions(saisie, contacts.orEmpty()) }
     val recents by produceState(emptyList<com.finday.app.data.calls.CallEntry>()) {
         value = container.calls.recentNumbers(10).filter { !it.isHidden }
@@ -449,6 +452,7 @@ fun DialerScreen(number: String?) {
                             leading = { Avatar(s.contact.name, s.contact.lookupKey, s.contact.photoUri, size = 40.dp) },
                             modifier = Modifier.animateItem(),
                             onClick = { appeler(s.number) },
+                            trailing = { OperatorTag(s.number, operateurSim, Modifier.padding(end = 4.dp)) },
                         )
                     }
                 }
@@ -475,13 +479,17 @@ fun DialerScreen(number: String?) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 )
-                Text(
-                    exact?.name.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    modifier = Modifier.heightIn(min = 20.dp),
-                )
+                // Nom du contact et opérateur du numéro saisi (« Yas », « Orange »…).
+                Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        exact?.name.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    if (exact != null && Operators.of(saisie) != null) Spacer(Modifier.width(8.dp))
+                    OperatorTag(saisie, operateurSim)
+                }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
                     enter = fadeIn() + expandVertically(),

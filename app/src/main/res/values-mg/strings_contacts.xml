@@ -121,4 +121,33 @@
         <item quantity="other">Mpifandray %1$d tsy tafiditra : tsy voatahiry ao amin\'ny kaontin\'ny vondrona.</item>
     </plurals>
     <string name="contact_view_photo">Hijery ny sary</string>
+    <!-- Anniversaires et QR code (lot 5) -->
+    <string name="contact_birthday">Tsingerin-taona</string>
+    <string name="contact_birthdays_upcoming">Tsingerin-taona ho avy</string>
+    <string name="contact_birthday_tomorrow">Rahampitso</string>
+    <string name="contact_birthday_when_age">%1$s · %2$d taona</string>
+    <string name="contact_birthday_clear">Fafao ny tsingerin-taona</string>
+    <string name="contact_birthday_no_year">Tsy fantatra ny taona</string>
+    <string name="contact_birthday_channel">Tsingerin-taona</string>
+    <string name="contact_birthday_notif_title">Tsingerin-taonan\'i %1$s anio</string>
+    <string name="contact_birthday_notif_text">Aza adino ny mirary azy.</string>
+    <string name="contact_birthday_notif_age">%1$d taona anio. Aza adino ny mirary azy.</string>
+    <string name="contact_birthday_write">Manorata</string>
+    <string name="contact_qr">QR code</string>
+    <string name="contact_qr_scan">Hijery QR code</string>
+    <string name="contact_qr_mine">Ny QR code-ko</string>
+    <string name="contact_qr_description">QR code an\'i %1$s</string>
+    <string name="contact_qr_hint">Jereo amin\'ny fakan-tsarin\'ny finday hafa raha hampiditra ity mpifandray ity.</string>
+    <string name="contact_qr_camera_title">Fidirana amin\'ny fakan-tsary</string>
+    <string name="contact_qr_camera_text">Mba hamakiana QR code mpifandray. Tsy voatahiry na alefa ny sary.</string>
+    <string name="contact_qr_aim">Apetraho ao anaty efajoro ny QR code</string>
+    <string name="contact_qr_found">Mpifandray hita</string>
+    <string name="contact_qr_not_contact">Tsy misy mpifandray ao amin\'ity QR code ity</string>
+    <string name="contact_qr_again">Hijery indray</string>
+    <string name="contact_qr_no_profile">Tsy misy taratasy « Izaho » ato amin\'ity finday ity. Safidio ny mpifandray hozaraina :</string>
+    <string name="contact_qr_pick_other">Misafidy mpifandray hafa</string>
+    <plurals name="contact_birthday_in_days">
+        <item quantity="one">Afaka %1$d andro</item>
+        <item quantity="other">Afaka %1$d andro</item>
+    </plurals>
 </resources>

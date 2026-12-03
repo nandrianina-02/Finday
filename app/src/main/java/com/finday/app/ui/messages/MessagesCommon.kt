@@ -1,5 +1,10 @@
 package com.finday.app.ui.messages
 
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.MarkChatUnread
+import androidx.compose.material.icons.outlined.MarkChatRead
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Unarchive
 import kotlin.math.abs
 import androidx.compose.ui.layout.onSizeChanged
 import com.finday.app.core.ui.revealOnScroll
@@ -158,6 +163,7 @@ internal fun ConversationRow(
     // Une seule phrase pour TalkBack : nom, non-lus, épingle, aperçu, heure (CDC 20).
     val resources = LocalContext.current.resources
     val epinglee = stringResource(R.string.msg_pinned)
+    val sourdine = stringResource(R.string.msg_muted)
     val quand = Dates.short(c.date, yesterday = stringResource(R.string.common_yesterday))
     val libelleOuvrir = stringResource(R.string.a11y_open)
     val libelleSelection = stringResource(R.string.a11y_select)
@@ -170,6 +176,7 @@ internal fun ConversationRow(
         c.title,
         if (unread) resources.getQuantityString(R.plurals.a11y_unread, c.unread, c.unread) else null,
         if (c.pinned) epinglee else null,
+        if (c.muted) sourdine else null,
         apercu.text.takeIf { it.isNotBlank() },
         quand,
     ).joinToString(", ")
@@ -219,6 +226,15 @@ internal fun ConversationRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (c.muted) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Outlined.NotificationsOff,
+                        stringResource(R.string.msg_muted),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     Dates.short(c.date, yesterday = stringResource(R.string.common_yesterday)),
@@ -251,19 +267,51 @@ internal fun ConversationRow(
     }
 }
 
+/** Action d'un balayage de ligne, réglable dans les paramètres (CDC 6). */
+internal enum class SwipeAction(val key: String) {
+    ARCHIVE("archive"), DELETE("delete"), READ("read"), NONE("none");
+
+    companion object {
+        fun of(key: String?, defaut: SwipeAction): SwipeAction = entries.firstOrNull { it.key == key } ?: defaut
+    }
+}
+
+/** Apparence d'une action de balayage pour une conversation donnée. */
+private data class SwipeLook(val icon: ImageVector, val label: String, val destructive: Boolean)
+
+@Composable
+private fun lookOf(action: SwipeAction, c: Conversation, archivedList: Boolean): SwipeLook? = when (action) {
+    SwipeAction.ARCHIVE -> if (archivedList) {
+        SwipeLook(Icons.Outlined.Unarchive, stringResource(R.string.msg_unarchive), false)
+    } else {
+        SwipeLook(Icons.Outlined.Archive, stringResource(R.string.msg_archive), false)
+    }
+    SwipeAction.DELETE -> SwipeLook(Icons.Outlined.Delete, stringResource(R.string.common_delete), true)
+    SwipeAction.READ -> if (c.unread > 0) {
+        SwipeLook(Icons.Outlined.MarkChatRead, stringResource(R.string.msg_mark_read), false)
+    } else {
+        SwipeLook(Icons.Outlined.MarkChatUnread, stringResource(R.string.msg_mark_unread), false)
+    }
+    SwipeAction.NONE -> null
+}
+
 /**
- * Balayage vers la gauche pour archiver ou désarchiver (CDC 6). Volontairement
- * peu sensible : il faut tirer la ligne sur près de la moitié de sa largeur,
- * un simple lancer ne suffit pas, et une vibration signale le moment où
- * relâcher déclenchera l'action.
+ * Balayage d'une ligne de conversation, dans un sens ou dans les deux selon
+ * les réglages (CDC 6). Volontairement peu sensible : il faut tirer la ligne
+ * sur près de la moitié de sa largeur, un simple lancer ne suffit pas, et une
+ * vibration signale le moment où relâcher déclenchera l'action.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeableRow(
     enabled: Boolean,
-    icon: ImageVector,
-    label: String,
-    onSwipe: () -> Unit,
+    conversation: Conversation,
+    /** Action quand la ligne est tirée vers la gauche. */
+    leftAction: SwipeAction,
+    /** Action quand la ligne est tirée vers la droite. */
+    rightAction: SwipeAction,
+    archivedList: Boolean,
+    onSwipe: (SwipeAction) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val action by rememberUpdatedState(onSwipe)
@@ -277,20 +325,26 @@ internal fun SwipeableRow(
         val w = largeur[0]
         return if (w > 0) abs(dx) / w else 0f
     }
+    val gauche by rememberUpdatedState(leftAction)
+    val droite by rememberUpdatedState(rightAction)
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
-            when (v) {
-                SwipeToDismissBoxValue.EndToStart -> {
-                    // Un lancer rapide peut viser l'archivage sans que la ligne ait
-                    // vraiment été tirée : on le refuse sous le seuil.
-                    if (tiree(porteur[0]) >= seuil * 0.95f) {
-                        action()
-                        true
-                    } else {
-                        false
-                    }
+            val choisie = when (v) {
+                SwipeToDismissBoxValue.EndToStart -> gauche
+                SwipeToDismissBoxValue.StartToEnd -> droite
+                SwipeToDismissBoxValue.Settled -> null
+            }
+            when {
+                v == SwipeToDismissBoxValue.Settled -> true
+                choisie == null || choisie == SwipeAction.NONE -> false
+                // Un lancer rapide peut viser l'action sans que la ligne ait
+                // vraiment été tirée : on le refuse sous le seuil.
+                tiree(porteur[0]) >= seuil * 0.95f -> {
+                    action(choisie)
+                    // La ligne revient en place : l'action (archivage, lecture)
+                    // met à jour la liste, ou une confirmation est demandée.
+                    false
                 }
-                SwipeToDismissBoxValue.Settled -> true
                 else -> false
             }
         },
@@ -300,59 +354,83 @@ internal fun SwipeableRow(
     LaunchedEffect(state) {
         snapshotFlow { state.targetValue }
             .drop(1)
-            .collect { if (it == SwipeToDismissBoxValue.EndToStart) haptics.threshold() }
+            .collect { if (it != SwipeToDismissBoxValue.Settled) haptics.threshold() }
     }
-    // Le balayage n'existe pas pour TalkBack : la même action est proposée
+    val lookGauche = lookOf(leftAction, conversation, archivedList)
+    val lookDroite = lookOf(rightAction, conversation, archivedList)
+    // Le balayage n'existe pas pour TalkBack : les mêmes actions sont proposées
     // dans le menu des actions de la ligne (CDC 20).
     SwipeToDismissBox(
         modifier = Modifier.semantics {
-            if (enabled) customActions = listOf(CustomAccessibilityAction(label) { action(); true })
+            if (enabled) {
+                customActions = listOfNotNull(
+                    lookGauche?.let { l -> CustomAccessibilityAction(l.label) { action(leftAction); true } },
+                    lookDroite?.let { l -> CustomAccessibilityAction(l.label) { action(rightAction); true } },
+                )
+            }
         },
         state = state,
-        enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = enabled,
+        enableDismissFromStartToEnd = enabled && lookDroite != null,
+        enableDismissFromEndToStart = enabled && lookGauche != null,
         backgroundContent = {
+            val versGauche = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            val look = if (versGauche) lookGauche else lookDroite
             val p = (tiree(state) / seuil).coerceIn(0f, 1f)
-            val pret = state.targetValue == SwipeToDismissBoxValue.EndToStart
+            val pret = state.targetValue != SwipeToDismissBoxValue.Settled
+            val scheme = MaterialTheme.colorScheme
             val fondBalayage by animateColorAsState(
-                if (pret) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                when {
+                    !pret -> scheme.surfaceContainerHigh
+                    look?.destructive == true -> scheme.errorContainer
+                    else -> scheme.secondaryContainer
+                },
                 tween(160),
                 label = "fondBalayage",
             )
+            val encre = if (look?.destructive == true && pret) scheme.onErrorContainer else scheme.onSecondaryContainer
             Row(
                 Modifier
                     .fillMaxSize()
                     .onSizeChanged { largeur[0] = it.width }
                     .background(fondBalayage)
                     .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = if (versGauche) Arrangement.End else Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier.graphicsLayer {
-                        alpha = p
-                        val e = 0.8f + 0.2f * p
-                        scaleX = e
-                        scaleY = e
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Spacer(Modifier.width(12.dp))
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (look != null) {
+                    Row(
+                        Modifier.graphicsLayer {
+                            alpha = p
+                            val e = 0.8f + 0.2f * p
+                            scaleX = e
+                            scaleY = e
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (versGauche) {
+                            Text(look.label, style = MaterialTheme.typography.labelLarge, color = encre)
+                            Spacer(Modifier.width(12.dp))
+                            Icon(look.icon, null, tint = encre)
+                        } else {
+                            Icon(look.icon, null, tint = encre)
+                            Spacer(Modifier.width(12.dp))
+                            Text(look.label, style = MaterialTheme.typography.labelLarge, color = encre)
+                        }
+                    }
                 }
             }
         },
     ) { content() }
 }
 
-/** Lignes de conversations, partagées par l'onglet Messages et les archives. */
+/** Lignes de conversations, partagées par l'onglet Messages, les archives et les conversations privées. */
 internal fun LazyListScope.conversationItems(
     list: List<Conversation>,
     selected: Set<Long>,
-    swipeIcon: ImageVector,
-    swipeLabel: String,
-    onSwipe: (Conversation) -> Unit,
+    leftAction: SwipeAction,
+    rightAction: SwipeAction,
+    archivedList: Boolean,
+    onSwipe: (Conversation, SwipeAction) -> Unit,
     onClick: (Conversation) -> Unit,
     onLongClick: (Conversation) -> Unit,
     highlighted: Long? = null,
@@ -362,9 +440,11 @@ internal fun LazyListScope.conversationItems(
         Column(Modifier.animateItem().revealOnScroll()) {
             SwipeableRow(
                 enabled = selected.isEmpty(),
-                icon = swipeIcon,
-                label = swipeLabel,
-                onSwipe = { onSwipe(c) },
+                conversation = c,
+                leftAction = leftAction,
+                rightAction = rightAction,
+                archivedList = archivedList,
+                onSwipe = { a -> onSwipe(c, a) },
             ) {
                 ConversationRow(
                     c = c,

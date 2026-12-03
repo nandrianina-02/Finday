@@ -31,7 +31,7 @@ jobs:
       - name: Tests et version de test
         run: |
           set -o pipefail
-          gradle --no-daemon testDebugUnitTest assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # Les erreurs de compilation remontées en annotations : elles se lisent
       # par l'API publique de GitHub, sans ouvrir le journal complet.
@@ -70,6 +70,15 @@ jobs:
         with:
           name: finday-apk-optimisee
           path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # Paquet AAB attendu par Google Play (docs/PLAY_STORE.md). Signé ici avec
+      # la clé de test : pour le Play Store, il faudra la clé d'importation.
+      - name: Paquet pour Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: finday-aab
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
       - name: Version de test

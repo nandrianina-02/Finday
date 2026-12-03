@@ -21,6 +21,10 @@ import com.finday.app.core.util.PhoneNumbers
  */
 class CallNotifier(private val context: Context) {
 
+    private companion object {
+        const val NOTIFICATION_REFUSED = 41
+    }
+
     private val nm = NotificationManagerCompat.from(context)
 
     private fun activityIntent(answer: Boolean = false): PendingIntent {
@@ -152,8 +156,57 @@ class CallNotifier(private val context: Context) {
                 0, context.getString(R.string.common_message),
                 PendingIntent.getActivity(context, 36, sms, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
             )
+            // « Me rappeler de rappeler » directement depuis l'avis (dans une heure).
+            b.addAction(
+                0, context.getString(R.string.call_remind_in_hour_short),
+                PendingIntent.getBroadcast(
+                    context, 39,
+                    Intent(context, CallReminderReceiver::class.java)
+                        .setAction(CallReminderReceiver.ACTION_REMIND_LATER)
+                        .putExtra(CallReminderReceiver.EXTRA_NUMBER, number),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
         }
         post(NotificationIds.MISSED_CALLS, b.build())
+    }
+
+    /** Derniers appels refusés d'office, pour un avis regroupé. */
+    private val refusRecents = ArrayDeque<String>()
+
+    /**
+     * Appel refusé par le blocage avancé : un seul avis discret qui se met à
+     * jour (canal des appels manqués, sans son). Il n'existe que si un
+     * blocage est activé : couper le réglage supprime aussi l'avis.
+     */
+    fun notifyRefused(label: String) {
+        refusRecents.addFirst(label)
+        while (refusRecents.size > 5) refusRecents.removeLast()
+        val n = refusRecents.size
+        val style = NotificationCompat.InboxStyle()
+        refusRecents.forEach { style.addLine(it) }
+        val b = NotificationCompat.Builder(context, Channels.MISSED_CALLS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.call_refused_title))
+            .setContentText(if (n == 1) label else context.getString(R.string.call_refused_count, n))
+            .setStyle(style)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setNumber(n)
+            .setDeleteIntent(broadcast(CallActionReceiver.ACTION_CLEAR_REFUSED, 37))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context, 38, MainActivity.callsIntent(context),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        post(NOTIFICATION_REFUSED, b.build())
+    }
+
+    fun clearRefused() {
+        refusRecents.clear()
+        nm.cancel(NOTIFICATION_REFUSED)
     }
 
     fun cancelMissed() {

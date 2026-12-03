@@ -256,12 +256,43 @@ private val formes = Shapes(
 val SectionLabelStyle: TextStyle
     @Composable get() = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.primary)
 
+/**
+ * Variante « noir profond » du thème sombre (réglage d'Apparence) : fond et
+ * feuille en noir pur, ce qui éteint les pixels des écrans AMOLED et
+ * économise la batterie. Les conteneurs gardent un léger relief pour que
+ * les zones restent distinctes.
+ */
+private fun noirProfond(scheme: ColorScheme): ColorScheme = scheme.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceVariant = Color(0xFF1C1C1C),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF050505),
+    surfaceContainer = Color(0xFF0A0A0A),
+    surfaceContainerHigh = Color(0xFF141414),
+    surfaceContainerHighest = Color(0xFF1C1C1C),
+    surfaceBright = Color(0xFF222222),
+    outlineVariant = Color(0xFF1F1F1F),
+)
+
+private fun noirProfond(c: FindayColors): FindayColors = c.copy(
+    frame = Color(0xFF0A0A0A),
+    sheet = Color.Black,
+    bubbleReceived = Color(0xFF161616),
+    serviceCard = Color(0xFF0D0D0D),
+    serviceCardBorder = Color(0xFF222222),
+    divider = Color(0xFF1A1A1A),
+    callBackground = Color.Black,
+)
+
 @Composable
 fun FindayTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
     accent: Accent = Accent.BLEU,
     textScale: Float = 1f,
     forceDark: Boolean = false,
+    /** Noir profond, appliqué seulement quand le thème est sombre. */
+    pureBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val dark = forceDark || when (mode) {
@@ -269,8 +300,13 @@ fun FindayTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val scheme = remember(dark, accent) { if (dark) darkScheme(accent) else lightScheme(accent) }
-    val couleurs = remember(dark, accent) { findayColors(scheme, accent, dark) }
+    val noir = dark && pureBlack
+    val scheme = remember(dark, accent, noir) {
+        if (dark) darkScheme(accent).let { if (noir) noirProfond(it) else it } else lightScheme(accent)
+    }
+    val couleurs = remember(dark, accent, noir) {
+        findayColors(scheme, accent, dark).let { if (noir) noirProfond(it) else it }
+    }
     val densite = LocalDensity.current
     // Taille du texte réglable dans Finday (CDC 15), cumulée à celle du système.
     val densiteTexte = remember(densite, textScale) {

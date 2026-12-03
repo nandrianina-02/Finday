@@ -1,5 +1,13 @@
 package com.finday.app.ui.messages
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Search
 import com.finday.app.core.ui.pinchToZoom
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.unit.Density
@@ -168,6 +176,11 @@ fun ConversationScreen(
     var categorie by remember { mutableStateOf(false) }
     var lienNumero by remember { mutableStateOf<String?>(null) }
     var bandeauInconnuFerme by rememberSaveable { mutableStateOf(false) }
+    // Recherche dans la conversation : null = barre normale.
+    var recherche by rememberSaveable { mutableStateOf<String?>(null) }
+    var resultat by remember { mutableIntStateOf(0) }
+    var dialogueSourdine by remember { mutableStateOf(false) }
+    val etoiles by vm.starredKeys.collectAsStateWithLifecycle()
 
     val premiere = adresses.firstOrNull().orEmpty()
     val contact = if (adresses.size == 1) index.find(premiere) else null
@@ -261,6 +274,28 @@ fun ConversationScreen(
     val hier = stringResource(R.string.common_yesterday)
     val elements: List<ChatItem> = remember(messages, aujourdhui, hier) { buildItems(messages.orEmpty(), aujourdhui, hier) }
 
+    // Indices (dans la liste inversée) des messages contenant le terme cherché,
+    // du plus récent au plus ancien.
+    val terme = recherche?.trim()?.takeIf { it.isNotEmpty() }
+    val trouves: List<Int> = remember(elements, terme) {
+        if (terme == null) emptyList() else elements.mapIndexedNotNull { i, el ->
+            if (el is MsgItem && el.message.body.contains(terme, ignoreCase = true)) i else null
+        }
+    }
+    LaunchedEffect(terme) { resultat = 0 }
+    LaunchedEffect(trouves, resultat) {
+        trouves.getOrNull(resultat)?.let { listState.animateScrollToItem(it) }
+    }
+    BackHandler(recherche != null) { recherche = null }
+    // Message important ouvert depuis la liste des messages importants : on le montre.
+    val cible = remember { PendingScroll.key.also { PendingScroll.key = null } }
+    LaunchedEffect(elements, cible) {
+        if (cible != null) {
+            val i = elements.indexOfFirst { it.key == cible }
+            if (i >= 0) listState.animateScrollToItem(i)
+        }
+    }
+
     val surLien: (LinkSpan) -> Unit = { s ->
         when (s.type) {
             LinkType.URL -> Actions.openUrl(context, s.value)
@@ -278,6 +313,23 @@ fun ConversationScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
+          if (recherche != null) {
+            ConversationSearchBar(
+                query = recherche.orEmpty(),
+                onQuery = { recherche = it },
+                count = trouves.size,
+                position = resultat,
+                onOlder = {
+                    haptics.tap()
+                    if (trouves.isNotEmpty()) resultat = (resultat + 1) % trouves.size
+                },
+                onNewer = {
+                    haptics.tap()
+                    if (trouves.isNotEmpty()) resultat = (resultat - 1 + trouves.size) % trouves.size
+                },
+                onClose = { recherche = null },
+            )
+          } else {
             TopAppBar(
                 navigationIcon = {
                     if (!embedded) {
@@ -328,6 +380,13 @@ fun ConversationScreen(
                     }
                 },
                 actions = {
+                    if (tid > 0) {
+                        IconButton(onClick = {
+                            haptics.tap()
+                            vm.loadAllForSearch()
+                            recherche = ""
+                        }) { Icon(Icons.Outlined.Search, stringResource(R.string.msg_search_in_conversation)) }
+                    }
                     if (adresses.size == 1 && PhoneNumbers.isDialable(premiere)) {
                         IconButton(onClick = { appeler(premiere) }) {
                             Icon(Icons.Outlined.Call, stringResource(R.string.common_call))
@@ -366,6 +425,41 @@ fun ConversationScreen(
                                 )
                             }
                             if (tid > 0) {
+                                val enSourdine = conv?.muted == true
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (enSourdine) R.string.msg_unmute else R.string.msg_mute)) },
+                                    leadingIcon = { Icon(if (enSourdine) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff, null) },
+                                    onClick = {
+                                        menu = false
+                                        if (enSourdine) {
+                                            haptics.confirm()
+                                            vm.setMuted(0L)
+                                        } else {
+                                            dialogueSourdine = true
+                                        }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.msg_notification_sound)) },
+                                    leadingIcon = { Icon(Icons.Outlined.MusicNote, null) },
+                                    onClick = {
+                                        menu = false
+                                        runCatching { context.startActivity(c.messageNotifier.conversationSoundIntent(tid, titre)) }
+                                    },
+                                )
+                                val privee = conv?.hidden == true
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (privee) R.string.msg_make_public else R.string.msg_make_private)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                    onClick = {
+                                        menu = false
+                                        haptics.confirm()
+                                        vm.setHidden(!privee)
+                                        scope.launch {
+                                            snackbar.showSnackbar(context.getString(if (privee) R.string.msg_made_public else R.string.msg_made_private))
+                                        }
+                                    },
+                                )
                                 val archivee = conv?.archived == true
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (archivee) R.string.msg_unarchive else R.string.msg_archive)) },
@@ -397,6 +491,7 @@ fun ConversationScreen(
                     }
                 },
             )
+          }
         },
         bottomBar = {
             when {
@@ -488,7 +583,7 @@ fun ConversationScreen(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(elements, key = { it.key }, contentType = { if (it is DayItem) 0 else 1 }) { el ->
+                        itemsIndexed(elements, key = { _, it -> it.key }, contentType = { _, it -> if (it is DayItem) 0 else 1 }) { i, el ->
                             when (el) {
                                 is DayItem -> DayHeader(el.label, Modifier.animateItem())
                                 is MsgItem -> MessageItem(
@@ -524,6 +619,10 @@ fun ConversationScreen(
                                     },
                                     onDetails = { details = el.message },
                                     modifier = Modifier.animateItem(),
+                                    starred = el.message.key in etoiles,
+                                    onToggleStar = { vm.setStarred(el.message, el.message.key !in etoiles) },
+                                    highlight = terme,
+                                    current = trouves.getOrNull(resultat) == i,
                                 )
                             }
                         }
@@ -553,6 +652,17 @@ fun ConversationScreen(
             }
         }
     }
+    }
+
+    if (dialogueSourdine) {
+        MuteDialog(
+            onPick = { until ->
+                dialogueSourdine = false
+                haptics.confirm()
+                vm.setMuted(until)
+            },
+            onDismiss = { dialogueSourdine = false },
+        )
     }
 
     if (photoEnGrand && contact != null) {

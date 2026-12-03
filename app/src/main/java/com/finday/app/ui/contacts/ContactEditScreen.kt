@@ -1,5 +1,8 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.data.contacts.PendingContact
+import com.finday.app.data.birthdays.BirthDate
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import com.finday.app.core.ui.PhotoViewer
@@ -141,6 +144,9 @@ fun ContactEditScreen(id: Long?, number: String?) {
     var organisation by remember { mutableStateOf("") }
     var poste by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    // Anniversaire au format d'Android (« AAAA-MM-JJ » ou « --MM-JJ »), vide si aucun.
+    var anniversaire by remember { mutableStateOf("") }
+    var choixAnniversaire by remember { mutableStateOf(false) }
     val numeros = remember { mutableStateListOf<Field>() }
     val emails = remember { mutableStateListOf<Field>() }
     val adresses = remember { mutableStateListOf<Field>() }
@@ -176,6 +182,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
         emails = emails.filter { it.value.isNotBlank() }.map { Labeled(it.value.trim(), it.type, it.label) },
         addresses = adresses.filter { it.value.isNotBlank() }.map { Labeled(it.value.trim(), it.type, it.label) },
         note = note,
+        birthday = anniversaire,
     )
 
     // Préremplissage : la fiche existante, ou le numéro transmis par le
@@ -192,12 +199,27 @@ fun ContactEditScreen(id: Long?, number: String?) {
                 organisation = d.organization.orEmpty()
                 poste = d.jobTitle.orEmpty()
                 note = d.note.orEmpty()
+                anniversaire = d.birthday?.let { BirthDate.parse(it)?.encode() }.orEmpty()
                 d.phones.forEach { numeros += champ(it.number, it.type, it.label) }
                 d.emails.forEach { emails += champ(it.value, it.type, it.label) }
                 d.addresses.forEach { adresses += champ(it.value, it.type, it.label) }
             }
-        } else if (!number.isNullOrBlank()) {
-            numeros += champ(number, CommonDataKinds.Phone.TYPE_MOBILE)
+        } else {
+            // Fiche transmise en mémoire (QR code lu), sinon le numéro passé à l'écran.
+            val attente = PendingContact.take()
+            if (attente != null) {
+                prenom = attente.givenName
+                nom = attente.familyName
+                organisation = attente.organization
+                poste = attente.jobTitle
+                note = attente.note
+                anniversaire = attente.birthday
+                attente.phones.forEach { numeros += champ(it.number, it.type, it.label) }
+                attente.emails.forEach { emails += champ(it.value, it.type, it.label) }
+                attente.addresses.forEach { adresses += champ(it.value, it.type, it.label) }
+            } else if (!number.isNullOrBlank()) {
+                numeros += champ(number, CommonDataKinds.Phone.TYPE_MOBILE)
+            }
         }
         if (numeros.isEmpty()) numeros += champ("", CommonDataKinds.Phone.TYPE_MOBILE)
         initial = brouillon()
@@ -397,6 +419,14 @@ fun ContactEditScreen(id: Long?, number: String?) {
                         }
                     }
 
+                    FieldGroup(Icons.Rounded.Cake) {
+                        BirthdayField(
+                            value = anniversaire,
+                            onOpen = { choixAnniversaire = true },
+                            onClear = { anniversaire = "" },
+                        )
+                    }
+
                     FieldGroup(Icons.Rounded.Notes) {
                         OutlinedTextField(
                             value = note,
@@ -410,6 +440,14 @@ fun ContactEditScreen(id: Long?, number: String?) {
                 }
             }
         }
+    }
+
+    if (choixAnniversaire) {
+        BirthdayPicker(
+            initial = BirthDate.parse(anniversaire),
+            onPick = { anniversaire = it.encode() },
+            onDismiss = { choixAnniversaire = false },
+        )
     }
 
     if (confirmerAbandon) {

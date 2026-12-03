@@ -77,7 +77,7 @@ class MainActivity : FragmentActivity() {
             // Figé à la première lecture : la fin de l'accueil ne doit pas
             // reconstruire le graphe de navigation.
             val accueil = androidx.compose.runtime.remember { !settings.onboardingDone }
-            FindayTheme(mode = settings.theme, accent = settings.accent, textScale = settings.textScale) {
+            FindayTheme(mode = settings.theme, accent = settings.accent, textScale = settings.textScale, pureBlack = settings.pureBlack) {
               androidx.compose.runtime.CompositionLocalProvider(com.finday.app.core.ui.LocalHapticsEnabled provides settings.haptics) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     FindayNavHost(

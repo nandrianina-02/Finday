@@ -1,5 +1,9 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.SystemUpdate
+import com.finday.app.core.update.Updates
+import com.finday.app.core.ui.SwitchRow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -155,6 +159,9 @@ internal fun AboutSection() {
         )
     }
 
+    val s by container.prefs.settings.collectAsStateWithLifecycle(com.finday.app.core.prefs.Settings())
+    val maj = rememberUpdateState()
+
     SectionScaffold(stringResource(R.string.set_about)) {
         item {
             SettingRow(
@@ -163,6 +170,24 @@ internal fun AboutSection() {
                 icon = Icons.Outlined.Info,
             )
         }
+        item { ListDivider() }
+        // Mises à jour (distribution en APK) : désactivées tant que l'utilisateur ne les active pas (CDC 17).
+        item { SectionHeader(stringResource(R.string.set_update_section)) }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_update_auto),
+                subtitle = stringResource(R.string.set_update_auto_text),
+                checked = s.updateCheck,
+                icon = Icons.Outlined.SystemUpdate,
+                onChange = { v ->
+                    scope.launch {
+                        container.prefs.setUpdateCheck(v)
+                        Updates.schedule(context.applicationContext, v)
+                    }
+                },
+            )
+        }
+        item { UpdateRow(maj) }
         item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_privacy_policy)) }
         item {

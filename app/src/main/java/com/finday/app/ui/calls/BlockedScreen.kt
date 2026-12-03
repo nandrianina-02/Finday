@@ -1,5 +1,9 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.data.block.BlockRepository
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.revealOnScroll
@@ -70,6 +74,7 @@ fun BlockedScreen() {
     val scope = rememberCoroutineScope()
     val liste by remember { container.blocks.observe() }.collectAsStateWithLifecycle(emptyList())
     var ajout by remember { mutableStateOf(false) }
+    var ajoutPrefixe by remember { mutableStateOf(false) }
     val systeme = remember { container.blocks.canUseSystem() }
     val haptics = rememberHaptics()
 
@@ -112,6 +117,29 @@ fun BlockedScreen() {
                     }
                 }
             }
+            item(key = "prefixe") {
+                Column {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { haptics.tap(); ajoutPrefixe = true }
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.FilterList, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(20.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.call_block_prefix), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.call_block_prefix_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    ListDivider()
+                }
+            }
             if (liste.isEmpty()) {
                 item(key = "vide") {
                     EmptyState(
@@ -124,11 +152,46 @@ fun BlockedScreen() {
             items(liste, key = { it.key }) { b ->
                 BlockedRow(b, Modifier.animateItem().revealOnScroll()) {
                     haptics.confirm()
-                    scope.launch { container.blocks.unblock(b.display) }
+                    scope.launch { container.blocks.unblockEntry(b) }
                 }
             }
         }
         }
+    }
+
+    if (ajoutPrefixe) {
+        var saisie by remember { mutableStateOf("") }
+        val valide = BlockRepository.cleanPrefix(saisie).count { it.isDigit() } >= 2
+        AlertDialog(
+            onDismissRequest = { ajoutPrefixe = false },
+            title = { Text(stringResource(R.string.call_block_prefix), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.call_block_prefix_text), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = saisie,
+                        onValueChange = { saisie = it.take(12) },
+                        label = { Text(stringResource(R.string.call_block_prefix_field)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valide,
+                    onClick = {
+                        val v = saisie
+                        ajoutPrefixe = false
+                        haptics.reject()
+                        scope.launch { container.blocks.blockPrefix(v) }
+                    },
+                ) { Text(stringResource(R.string.common_block)) }
+            },
+            dismissButton = { TextButton(onClick = { ajoutPrefixe = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
     }
 
     if (ajout) {
@@ -172,9 +235,20 @@ private fun BlockedRow(b: BlockedNumber, modifier: Modifier, onUnblock: () -> Un
             Icon(Icons.Rounded.Block, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(20.dp))
             Column(Modifier.weight(1f)) {
-                Text(PhoneNumbers.pretty(b.display), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    stringResource(if (b.system) R.string.call_blocked_system else R.string.call_blocked_local),
+                    if (b.prefix) stringResource(R.string.call_blocked_prefix_row, b.display) else PhoneNumbers.pretty(b.display),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(
+                        when {
+                            b.prefix -> R.string.call_blocked_prefix_note
+                            b.system -> R.string.call_blocked_system
+                            else -> R.string.call_blocked_local
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

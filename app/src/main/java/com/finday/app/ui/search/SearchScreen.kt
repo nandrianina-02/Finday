@@ -147,11 +147,15 @@ fun SearchScreen() {
                 enCours = true
                 val chiffres = q.filter { it.isDigit() }
                 val contacts = runCatching { container.contacts.search(q) }.getOrDefault(emptyList()).take(20)
-                val convs = (container.sms.conversations.value ?: conversations).orEmpty().filter { c ->
-                    c.title.contains(q, ignoreCase = true) ||
+                val toutes = (container.sms.conversations.value ?: conversations).orEmpty()
+                // Les conversations privées ne sortent jamais dans la recherche globale.
+                val privees = toutes.filter { it.hidden }.map { it.threadId }.toSet()
+                val convs = toutes.filter { c ->
+                    !c.hidden && c.title.contains(q, ignoreCase = true) ||
+                        !c.hidden &&
                         (chiffres.length >= 3 && c.addresses.any { it.filter(Char::isDigit).contains(chiffres) })
                 }.take(10)
-                val messages = runCatching { container.sms.search(q, 40) }.getOrDefault(emptyList())
+                val messages = runCatching { container.sms.search(q, 40) }.getOrDefault(emptyList()).filter { it.threadId !in privees }
                 val appels = withContext(Dispatchers.IO) {
                     container.calls.query(300).orEmpty()
                         .filter { e ->

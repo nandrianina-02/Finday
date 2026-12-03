@@ -1,5 +1,12 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.SwipeLeft
+import androidx.compose.material.icons.outlined.SwipeRight
+import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.PhoneDisabled
+import androidx.compose.material.icons.outlined.PersonOff
+import androidx.compose.material.icons.outlined.MarkChatUnread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -64,7 +71,8 @@ internal fun RoleRow(title: String, isDefault: Boolean, onRequest: () -> Unit, i
 /** Messages (CDC 6, 7, 8, 15). */
 @Composable
 internal fun MessagesSection() {
-    val container = LocalContext.current.app
+    val context = LocalContext.current
+    val container = context.app
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val s by container.prefs.settings.collectAsStateWithLifecycle(Settings())
@@ -73,6 +81,30 @@ internal fun MessagesSection() {
     val snackbar = remember { SnackbarHostState() }
     var confirmeReset by remember { mutableStateOf(false) }
     val msgReset = stringResource(R.string.set_categories_reset_done)
+    var choix by remember { mutableStateOf<String?>(null) }
+
+    val actionsBalayage = listOf(
+        "archive" to stringResource(R.string.set_swipe_archive),
+        "delete" to stringResource(R.string.set_swipe_delete),
+        "read" to stringResource(R.string.set_swipe_read),
+        "none" to stringResource(R.string.set_swipe_none),
+    )
+    val delaisCodes = listOf(
+        0 to stringResource(R.string.set_clean_never),
+        24 to stringResource(R.string.set_clean_24h),
+        168 to stringResource(R.string.set_clean_7d),
+    )
+    val delaisPromos = listOf(
+        0 to stringResource(R.string.set_clean_never),
+        30 to stringResource(R.string.set_clean_30d),
+        90 to stringResource(R.string.set_clean_90d),
+    )
+    when (choix) {
+        "gauche" -> ChoiceDialog(stringResource(R.string.set_swipe_left), actionsBalayage, s.swipeLeft, { v -> scope.launch { container.prefs.setSwipeLeft(v) } }, { choix = null })
+        "droite" -> ChoiceDialog(stringResource(R.string.set_swipe_right), actionsBalayage, s.swipeRight, { v -> scope.launch { container.prefs.setSwipeRight(v) } }, { choix = null })
+        "codes" -> ChoiceDialog(stringResource(R.string.set_clean_otp), delaisCodes, s.autoCleanOtpHours, { v -> scope.launch { container.prefs.setAutoCleanOtpHours(v); com.finday.app.data.cleanup.MessageCleanup.reschedule(context) } }, { choix = null })
+        "promos" -> ChoiceDialog(stringResource(R.string.set_clean_promo), delaisPromos, s.autoCleanPromoDays, { v -> scope.launch { container.prefs.setAutoCleanPromoDays(v); com.finday.app.data.cleanup.MessageCleanup.reschedule(context) } }, { choix = null })
+    }
 
     if (confirmeReset) {
         ConfirmDialog(
@@ -157,6 +189,44 @@ internal fun MessagesSection() {
             )
         }
         item { ListDivider() }
+        // Balayage d'une conversation dans la liste : action choisie pour chaque sens.
+        item { SectionHeader(stringResource(R.string.set_swipe_section)) }
+        item {
+            SettingRow(
+                title = stringResource(R.string.set_swipe_left),
+                subtitle = actionsBalayage.firstOrNull { it.first == s.swipeLeft }?.second,
+                icon = Icons.Outlined.SwipeLeft,
+                onClick = { choix = "gauche" },
+            )
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.set_swipe_right),
+                subtitle = actionsBalayage.firstOrNull { it.first == s.swipeRight }?.second,
+                icon = Icons.Outlined.SwipeRight,
+                onClick = { choix = "droite" },
+            )
+        }
+        item { ListDivider() }
+        item { SectionHeader(stringResource(R.string.set_clean_section)) }
+        item {
+            SettingRow(
+                title = stringResource(R.string.set_clean_otp),
+                subtitle = delaisCodes.firstOrNull { it.first == s.autoCleanOtpHours }?.second,
+                icon = Icons.Outlined.Password,
+                onClick = { choix = "codes" },
+            )
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.set_clean_promo),
+                subtitle = delaisPromos.firstOrNull { it.first == s.autoCleanPromoDays }?.second,
+                icon = Icons.Outlined.CleaningServices,
+                onClick = { choix = "promos" },
+            )
+        }
+        item { NoteText(stringResource(R.string.set_clean_note)) }
+        item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_mms_download)) }
         MmsDownload.entries.forEach { m ->
             item(key = "mms-${m.key}") {
@@ -186,6 +256,19 @@ internal fun CallsSection() {
     val s by container.prefs.settings.collectAsStateWithLifecycle(Settings())
     val sims by container.sims.sims.collectAsStateWithLifecycle()
     val roles = rememberRoleState()
+    val scope = rememberCoroutineScope()
+    var avertirInconnus by remember { mutableStateOf(false) }
+
+    // Refuser tous les inconnus a des conséquences réelles : on prévient avant d'activer.
+    if (avertirInconnus) {
+        ConfirmDialog(
+            title = stringResource(R.string.set_block_unknown),
+            text = stringResource(R.string.set_block_unknown_warning),
+            confirmLabel = stringResource(R.string.set_enable),
+            onConfirm = { scope.launch { container.prefs.setBlockUnknownCalls(true) } },
+            onDismiss = { avertirInconnus = false },
+        )
+    }
 
     SectionScaffold(stringResource(R.string.set_calls)) {
         item {
@@ -217,6 +300,41 @@ internal fun CallsSection() {
                 icon = Icons.Outlined.Block,
                 onClick = { nav.blocked() },
             )
+        }
+        item { ListDivider() }
+        item { SectionHeader(stringResource(R.string.set_block_section)) }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_block_hidden),
+                subtitle = stringResource(R.string.set_block_hidden_text),
+                checked = s.blockHiddenCalls,
+                icon = Icons.Outlined.PhoneDisabled,
+                onChange = { v -> scope.launch { container.prefs.setBlockHiddenCalls(v) } },
+            )
+        }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_block_unknown),
+                subtitle = stringResource(R.string.set_block_unknown_text),
+                checked = s.blockUnknownCalls,
+                icon = Icons.Outlined.PersonOff,
+                onChange = { v ->
+                    if (v) avertirInconnus = true else scope.launch { container.prefs.setBlockUnknownCalls(false) }
+                },
+            )
+        }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_block_unknown_sms),
+                subtitle = stringResource(R.string.set_block_unknown_sms_text),
+                checked = s.unknownSmsToSpam,
+                icon = Icons.Outlined.MarkChatUnread,
+                onChange = { v -> scope.launch { container.prefs.setUnknownSmsToSpam(v) } },
+            )
+        }
+        // Le refus des appels passe par l'écran d'appel de Finday : il faut le rôle Téléphone.
+        if (!roles.dialer) {
+            item { NoteText(stringResource(R.string.role_dialer_text)) }
         }
     }
 }

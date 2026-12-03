@@ -114,6 +114,34 @@ internal class ConversationViewModel(
         }
     }
 
+    /** Clés des messages importants, pour l'étoile des bulles. */
+    val starredKeys: StateFlow<Set<String>> = c.sms.observeStarredKeys()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun setStarred(m: Message, starred: Boolean) {
+        c.scope.launch { c.sms.setStarred(m, starred) }
+    }
+
+    /**
+     * Recherche dans la conversation : on charge tout l'historique (jusqu'à
+     * une limite large) pour que les messages anciens soient trouvés aussi.
+     */
+    fun loadAllForSearch() {
+        if (limit.value < SEARCH_LIMIT) limit.value = SEARCH_LIMIT
+    }
+
+    /** Sourdine de la conversation jusqu'à [until] ; 0 la lève. */
+    fun setMuted(until: Long) {
+        val t = _thread.value
+        if (t > 0) c.scope.launch { c.sms.setMuted(listOf(t), until) }
+    }
+
+    /** Conversation privée : cachée de la liste principale. */
+    fun setHidden(hidden: Boolean) {
+        val t = _thread.value
+        if (t > 0) c.scope.launch { c.sms.setHidden(listOf(t), hidden) }
+    }
+
     fun loadMore() {
         val n = messages.value?.size ?: return
         if (n >= limit.value) limit.value += PAGE
@@ -230,5 +258,8 @@ internal class ConversationViewModel(
 
     companion object {
         const val PAGE = 300
+
+        /** Messages chargés au plus pour une recherche dans la conversation. */
+        const val SEARCH_LIMIT = 5_000
     }
 }

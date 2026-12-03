@@ -97,11 +97,26 @@ data class Conversation(
     val hasError: Boolean,
     val hasAttachment: Boolean,
     val draft: String?,
+    /** Notifications coupées jusqu'à cette date (ms) ; Long.MAX_VALUE = toujours. */
+    val muteUntil: Long = 0L,
+    /** Conversation privée : cachée de la liste principale. */
+    val hidden: Boolean = false,
 ) {
+    val muted: Boolean get() = muteUntil > System.currentTimeMillis()
     val address: String get() = addresses.firstOrNull().orEmpty()
     val isGroup: Boolean get() = addresses.size > 1
     val canReply: Boolean get() = addresses.any { PhoneNumbers.isDialable(it) }
 }
+
+/** Message important tel qu'affiché : copie déchiffrée de son texte. */
+data class StarredItem(
+    val key: String,
+    val threadId: Long,
+    val address: String,
+    val body: String,
+    val date: Long,
+    val outgoing: Boolean,
+)
 
 private data class RawThread(
     val id: Long,
@@ -171,7 +186,7 @@ class SmsRepository(
 
     /** Total de messages non lus hors archives et spam, pour la pastille de l'onglet. */
     val unreadTotal: Flow<Int> = conversations.map { l ->
-        l.orEmpty().filter { !it.archived && !it.spam }.sumOf { it.unread }
+        l.orEmpty().filter { !it.archived && !it.spam && !it.hidden }.sumOf { it.unread }
     }
 
     private fun canonicalAddresses(): Map<Long, String> =
@@ -255,6 +270,8 @@ class SmsRepository(
                 messageCount = t.count,
                 pinned = meta?.pinned == true,
                 archived = meta?.archived == true,
+                muteUntil = meta?.muteUntil ?: 0L,
+                hidden = meta?.hidden == true,
                 spam = spam,
                 category = category,
                 isUnknown = contact == null && addresses.size == 1 && PhoneNumbers.isDialable(first),
@@ -474,6 +491,26 @@ class SmsRepository(
         }
     }
 
+    /**
+     * Remet en non lu le dernier message reçu d'une conversation, pour y
+     * revenir plus tard (balayage « Marquer non lu »).
+     */
+    suspend fun markUnread(threadId: Long) = withContext(Dispatchers.IO) {
+        if (!isDefault()) return@withContext
+        runCatching {
+            val dernier = resolver.safeQuery(
+                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms._ID),
+                "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}",
+                arrayOf(threadId.toString()), "${Telephony.Sms.DATE} DESC",
+            )?.use { c -> if (c.moveToFirst()) c.long(Telephony.Sms._ID) else null } ?: return@runCatching
+            resolver.update(
+                ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, dernier),
+                ContentValues().apply { put(Telephony.Sms.READ, 0) }, null, null,
+            )
+            Unit
+        }
+    }
+
     suspend fun markAllRead() = withContext(Dispatchers.IO) {
         if (!isDefault()) return@withContext
         runCatching {
@@ -556,11 +593,57 @@ class SmsRepository(
         db.threadMeta().upsert(meta(it).copy(spam = spam))
     }
 
+    /** Sourdine jusqu'à [until] (ms) ; 0 la lève, Long.MAX_VALUE la rend permanente. */
+    suspend fun setMuted(ids: Collection<Long>, until: Long) = ids.forEach {
+        db.threadMeta().upsert(meta(it).copy(muteUntil = until))
+    }
+
+    /** Conversations privées : cachées de la liste, visibles après authentification. */
+    suspend fun setHidden(ids: Collection<Long>, hidden: Boolean) = ids.forEach {
+        db.threadMeta().upsert(meta(it).copy(hidden = hidden))
+    }
+
+    suspend fun isMuted(threadId: Long): Boolean = (db.threadMeta().get(threadId)?.muteUntil ?: 0L) > System.currentTimeMillis()
+
+    suspend fun isHidden(threadId: Long): Boolean = db.threadMeta().get(threadId)?.hidden == true
+
     /** Correction de la catégorie d'un expéditeur par l'utilisateur (CDC 6). */
     suspend fun setCategory(address: String, category: Category) =
         db.senderCategories().upsert(SenderCategory(PhoneNumbers.key(address), category.key))
 
     suspend fun resetCategories() = db.senderCategories().clear()
+
+    // --- Messages importants ---
+
+    /** Clés des messages marqués importants, pour l'étoile des bulles. */
+    fun observeStarredKeys(): Flow<Set<String>> = db.starred().observeKeys().map { it.toSet() }
+
+    /** Messages importants déchiffrés, du plus récemment marqué au plus ancien. */
+    fun observeStarred(): Flow<List<StarredItem>> = db.starred().observeAll().map { l ->
+        l.mapNotNull { e ->
+            Vault.decrypt(e.cipherText)?.let { StarredItem(e.key, e.threadId, e.address, it, e.date, e.outgoing) }
+        }
+    }
+
+    suspend fun setStarred(message: Message, starred: Boolean) {
+        if (starred) {
+            db.starred().upsert(
+                com.finday.app.core.db.StarredMessage(
+                    key = message.key,
+                    threadId = message.threadId,
+                    address = message.address,
+                    cipherText = Vault.encrypt(message.body),
+                    date = message.date,
+                    outgoing = message.isOutgoing,
+                    starredAt = System.currentTimeMillis(),
+                ),
+            )
+        } else {
+            db.starred().delete(message.key)
+        }
+    }
+
+    suspend fun unstar(key: String) = db.starred().delete(key)
 
     /** Brouillons conservés pendant la navigation (CDC 7), chiffrés (CDC 17). */
     suspend fun saveDraft(key: String, text: String) {

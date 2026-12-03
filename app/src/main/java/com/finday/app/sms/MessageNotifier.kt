@@ -77,8 +77,12 @@ class MessageNotifier(private val context: Context) {
         if (!canPost()) return
         val c = context.app
         val reglages = c.prefs.current()
-        val contact = c.contacts.lookup(address)
-        val nom = contact?.name ?: PhoneNumbers.pretty(address)
+        // Conversation privée : ni nom ni contenu dans la notification ;
+        // conversation en sourdine : notification silencieuse.
+        val prive = threadId > 0 && c.sms.isHidden(threadId)
+        val sourdine = threadId > 0 && c.sms.isMuted(threadId)
+        val contact = if (prive) null else c.contacts.lookup(address)
+        val nom = if (prive) context.getString(R.string.app_name) else contact?.name ?: PhoneNumbers.pretty(address)
         val nonLus = withContext(Dispatchers.IO) {
             if (threadId > 0) c.sms.loadMessages(threadId, 12).orEmpty() else emptyList()
         }.filter { it.box == Box.RECEIVED && !it.read }.take(6).reversed()
@@ -95,7 +99,7 @@ class MessageNotifier(private val context: Context) {
         } else {
             nonLus.forEach { m ->
                 val texte = when {
-                    !reglages.notificationPreview -> masque
+                    prive || !reglages.notificationPreview -> masque
                     m.body.isBlank() -> mms
                     else -> m.body
                 }
@@ -103,13 +107,18 @@ class MessageNotifier(private val context: Context) {
             }
         }
 
-        val canal = if (code != null) Channels.CODES else Channels.MESSAGES
+        val canalPropre = canalConversation(threadId)
+        val canal = when {
+            code != null && !prive -> Channels.CODES
+            canalPropre != null && !prive -> canalPropre
+            else -> Channels.MESSAGES
+        }
         val b = NotificationCompat.Builder(context, canal)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(couleur())
             .setStyle(style)
             .setContentTitle(nom)
-            .setContentText(if (reglages.notificationPreview) dernier?.body ?: masque else masque)
+            .setContentText(if (reglages.notificationPreview && !prive) dernier?.body ?: masque else masque)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -119,8 +128,9 @@ class MessageNotifier(private val context: Context) {
             .setNumber(nonLus.size)
             .setVisibility(if (reglages.showOnLockScreen) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(versionPublique(canal))
+            .setSilent(sourdine)
 
-        if (PhoneNumbers.isDialable(address)) {
+        if (PhoneNumbers.isDialable(address) && !prive) {
             val saisie = RemoteInput.Builder(KEY_REPLY)
                 .setLabel(context.getString(R.string.msg_notif_reply_hint))
                 .build()
@@ -142,7 +152,7 @@ class MessageNotifier(private val context: Context) {
                     .build(),
             )
         }
-        if (code != null && reglages.otpInNotification) {
+        if (code != null && reglages.otpInNotification && !prive) {
             b.addAction(
                 NotificationCompat.Action.Builder(
                     0,
@@ -205,6 +215,48 @@ class MessageNotifier(private val context: Context) {
         nm.notify(NOTIFICATION_MMS, n)
     }
 
+    /** Canal propre à une conversation (Android 11 et suivants), s'il a été créé. */
+    private fun canalConversation(threadId: Long): String? {
+        if (Build.VERSION.SDK_INT < 30 || threadId <= 0) return null
+        val id = CHANNEL_PREFIX + threadId
+        return id.takeIf { nm.getNotificationChannel(it) != null }
+    }
+
+    /**
+     * Réglage du son d'une conversation. Sur Android 11 et suivants, Finday
+     * crée un canal propre à la conversation, rattaché au canal Messages :
+     * l'utilisateur y choisit sa sonnerie dans les réglages d'Android. Avant
+     * Android 11, le réglage commun du canal Messages est ouvert.
+     */
+    fun conversationSoundIntent(threadId: Long, name: String): Intent {
+        val canal = if (Build.VERSION.SDK_INT >= 30 && threadId > 0) {
+            val id = CHANNEL_PREFIX + threadId
+            if (nm.getNotificationChannel(id) == null) {
+                val parent = nm.getNotificationChannel(Channels.MESSAGES)
+                val nouveau = android.app.NotificationChannel(id, name, android.app.NotificationManager.IMPORTANCE_HIGH).apply {
+                    setConversationId(Channels.MESSAGES, threadId.toString())
+                    parent?.let { p ->
+                        setSound(p.sound, p.audioAttributes)
+                        enableVibration(p.shouldVibrate())
+                    }
+                }
+                nm.createNotificationChannel(nouveau)
+            }
+            id
+        } else {
+            Channels.MESSAGES
+        }
+        return Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, canal)
+            .apply {
+                if (Build.VERSION.SDK_INT >= 30 && threadId > 0) {
+                    putExtra(android.provider.Settings.EXTRA_CONVERSATION_ID, threadId.toString())
+                }
+            }
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
     fun cancel(threadId: Long) {
         nm.cancel(NotificationIds.conversation(threadId))
         // Conversation ouverte ou marquée lue : le compteur du widget baisse (CDC 19).
@@ -213,6 +265,8 @@ class MessageNotifier(private val context: Context) {
     }
 
     companion object {
+        private const val CHANNEL_PREFIX = "conversation_"
+
         const val ACTION_REPLY = "com.finday.app.action.REPLY"
         const val ACTION_MARK_READ = "com.finday.app.action.MARK_READ"
         const val ACTION_COPY_CODE = "com.finday.app.action.COPY_CODE"

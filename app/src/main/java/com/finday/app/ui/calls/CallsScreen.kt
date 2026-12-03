@@ -1,5 +1,9 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.telecom.CallReminders
+import androidx.compose.material.icons.rounded.AlarmAdd
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import com.finday.app.core.ui.PhotoViewer
@@ -173,6 +177,10 @@ fun CallsScreen() {
     val haptics = rememberHaptics()
     // Photo du contact ouverte en grand depuis son avatar.
     var photo by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // « Me rappeler de rappeler » : numéro et nom pour la feuille de choix de l'heure.
+    var aRappeler by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val rappels by remember { CallReminders.observe(context) }.collectAsStateWithLifecycle(emptyList())
+    val index by container.contacts.index.collectAsStateWithLifecycle()
 
     var telephoneParDefaut by remember { mutableStateOf(Roles.isDefaultDialer(context)) }
     var bandeauFerme by rememberSaveable { mutableStateOf(false) }
@@ -271,6 +279,17 @@ fun CallsScreen() {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).padding(start = 8.dp),
                         )
+                        // Un seul appel choisi : on peut poser un rappel sur son numéro.
+                        val seul = groupes.firstOrNull { it.first.id in selection }?.first
+                        if (selection.size == 1 && seul != null && !seul.isHidden) {
+                            IconButton(onClick = {
+                                haptics.tap()
+                                aRappeler = seul.number to (seul.name ?: PhoneNumbers.pretty(seul.number))
+                                selection = emptySet()
+                            }) {
+                                Icon(Icons.Rounded.AlarmAdd, stringResource(R.string.call_remind_action))
+                            }
+                        }
                         IconButton(onClick = {
                             haptics.tap()
                             selection = groupes.map { it.first.id }.toSet()
@@ -288,6 +307,16 @@ fun CallsScreen() {
                             Box {
                                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.money_title)) },
+                                        leadingIcon = { Icon(Icons.Rounded.AccountBalanceWallet, null) },
+                                        onClick = { haptics.tap(); menu = false; navigator.money() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.stats_title)) },
+                                        leadingIcon = { Icon(Icons.Rounded.BarChart, null) },
+                                        onClick = { haptics.tap(); menu = false; navigator.stats() },
+                                    )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.call_blocked_numbers)) },
                                         leadingIcon = { Icon(Icons.Rounded.Block, null) },
@@ -371,6 +400,15 @@ fun CallsScreen() {
                             }
                         }
                     }
+                    if (rappels.isNotEmpty() && selection.isEmpty()) {
+                        item(key = "rappels-titre") { SectionHeader(stringResource(R.string.call_reminders_title), Modifier.animateItem()) }
+                        items(rappels, key = { "rappel" + it.id }) { r ->
+                            ReminderRow(r, index.find(r.number)?.name, Modifier.animateItem().revealOnScroll()) {
+                                haptics.reject()
+                                scope.launch { CallReminders.cancel(context, r.id) }
+                            }
+                        }
+                    }
                     item(key = "filtres") {
                         Filtres(filtre, { haptics.tap(); filtre = it }, periode, { haptics.tap(); periode = it })
                     }
@@ -423,6 +461,20 @@ fun CallsScreen() {
 
     photo?.let { (uri, nom) ->
         PhotoViewer(model = uri, title = nom, onDismiss = { photo = null })
+    }
+
+    aRappeler?.let { (numero, nom) ->
+        CallReminderSheet(
+            name = nom,
+            onPick = { at ->
+                aRappeler = null
+                scope.launch {
+                    CallReminders.schedule(context, numero, at)
+                    snackbar.showSnackbar(context.getString(R.string.call_remind_done, nom))
+                }
+            },
+            onDismiss = { aRappeler = null },
+        )
     }
 
     if (confirmer) {
@@ -564,7 +616,12 @@ private fun CallRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (!e.isHidden) {
+                        Spacer(Modifier.width(6.dp))
+                        OperatorTag(e.number, rememberSimCarrier(e.accountId))
+                    }
                 }
             }
             if (!e.isHidden && selected.not()) {

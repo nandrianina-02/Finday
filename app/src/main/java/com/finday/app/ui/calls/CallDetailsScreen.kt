@@ -1,5 +1,7 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.telecom.CallReminders
+import androidx.compose.material.icons.rounded.AlarmAdd
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import com.finday.app.core.ui.PhotoViewer
@@ -97,6 +99,7 @@ fun CallDetailsScreen(number: String) {
     var confirmer by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     var photo by remember { mutableStateOf(false) }
+    var rappel by remember { mutableStateOf(false) }
 
     val contact = rememberContactFor(number)
     val appels by produceState<List<CallEntry>?>(null, number, version) {
@@ -133,6 +136,13 @@ fun CallDetailsScreen(number: String) {
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (PhoneNumbers.isDialable(number)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.call_remind_action)) },
+                                    leadingIcon = { Icon(Icons.Rounded.AlarmAdd, null) },
+                                    onClick = { haptics.tap(); menu = false; rappel = true },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.call_copy_number)) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
@@ -174,6 +184,7 @@ fun CallDetailsScreen(number: String) {
                     if (contact != null) {
                         Text(PhoneNumbers.pretty(number), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    OperatorTag(number, rememberSimCarrier(appels.orEmpty().firstOrNull()?.accountId), Modifier.padding(top = 2.dp))
                     if (bloque) {
                         Spacer(Modifier.height(6.dp))
                         Text(stringResource(R.string.call_is_blocked), style = MaterialTheme.typography.bodyMedium, color = FindayTheme.colors.missed)
@@ -217,6 +228,20 @@ fun CallDetailsScreen(number: String) {
 
     if (photo) {
         contact?.photoUri?.let { uri -> PhotoViewer(model = uri, title = titre, onDismiss = { photo = false }) }
+    }
+
+    if (rappel) {
+        CallReminderSheet(
+            name = titre,
+            onPick = { at ->
+                rappel = false
+                scope.launch {
+                    CallReminders.schedule(context, number, at)
+                    snackbar.showSnackbar(context.getString(R.string.call_remind_done, titre))
+                }
+            },
+            onDismiss = { rappel = false },
+        )
     }
 
     if (confirmer) {

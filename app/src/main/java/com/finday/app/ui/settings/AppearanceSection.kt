@@ -1,5 +1,7 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Vibration
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
@@ -93,6 +95,18 @@ internal fun AppearanceSection() {
                     selected = s.theme == mode,
                     onClick = { scope.launch { container.prefs.setTheme(mode) } },
                     subtitle = if (mode == ThemeMode.SYSTEM) stringResource(R.string.set_theme_system_hint) else null,
+                )
+            }
+        }
+        // Le noir profond ne concerne que le thème sombre : masqué en thème clair imposé.
+        if (s.theme != ThemeMode.LIGHT) {
+            item(key = "noir-profond") {
+                SwitchRow(
+                    title = stringResource(R.string.set_pure_black),
+                    subtitle = stringResource(R.string.set_pure_black_text),
+                    checked = s.pureBlack,
+                    icon = Icons.Outlined.DarkMode,
+                    onChange = { v -> scope.launch { container.prefs.setPureBlack(v) } },
                 )
             }
         }
@@ -320,6 +334,15 @@ internal fun NotificationsSection() {
                 subtitle = stringResource(R.string.set_notif_otp_text),
                 checked = s.otpInNotification,
                 onChange = { v -> scope.launch { container.prefs.setOtpInNotification(v) } },
+            )
+        }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_birthdays),
+                subtitle = stringResource(R.string.set_birthdays_text),
+                checked = s.birthdayReminders,
+                icon = Icons.Outlined.Cake,
+                onChange = { v -> scope.launch { container.prefs.setBirthdayReminders(v) } },
             )
         }
         item { ListDivider() }

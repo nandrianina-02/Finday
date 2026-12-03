@@ -1,5 +1,7 @@
 package com.finday.app.ui.settings
 
+import com.finday.app.data.backup.AutoBackupWorker
+import androidx.compose.material.icons.outlined.FolderOpen
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -108,6 +110,30 @@ internal fun BackupSection() {
     val msgMmsRestaure = stringResource(R.string.backup_restore_mms_done)
 
     val haptics = rememberHaptics()
+
+    // Sauvegarde automatique : le dossier est choisi une fois, l'accès est
+    // conservé par Android (autorisation persistante) pour les prochaines fois.
+    var frequenceEnAttente by remember { mutableStateOf(0) }
+    val choisirDossier = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) {
+            frequenceEnAttente = 0
+            return@rememberLauncherForActivityResult
+        }
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        scope.launch {
+            container.prefs.setAutoBackupFolder(uri.toString())
+            val jours = if (frequenceEnAttente > 0) frequenceEnAttente else s.autoBackupDays
+            if (frequenceEnAttente > 0) container.prefs.setAutoBackupDays(frequenceEnAttente)
+            frequenceEnAttente = 0
+            AutoBackupWorker.schedule(context.applicationContext, jours, uri.toString())
+            haptics.confirm()
+        }
+    }
 
     fun message(e: Throwable): String = when (e) {
         is BackupException.NotABackup -> msgNotBackup
@@ -279,6 +305,42 @@ internal fun BackupSection() {
             )
         }
         item { ListDivider() }
+        item { SectionHeader(stringResource(R.string.backup_auto_section)) }
+        listOf(
+            0 to R.string.backup_auto_off,
+            1 to R.string.backup_auto_daily,
+            7 to R.string.backup_auto_weekly,
+            30 to R.string.backup_auto_monthly,
+        ).forEach { (jours, libelle) ->
+            item(key = "auto-$jours") {
+                RadioRow(
+                    label = stringResource(libelle),
+                    selected = s.autoBackupDays == jours,
+                    onClick = {
+                        if (jours > 0 && s.autoBackupFolder.isBlank()) {
+                            // Sans dossier, on le demande d'abord ; la fréquence est appliquée au retour.
+                            frequenceEnAttente = jours
+                            runCatching { choisirDossier.launch(null) }
+                        } else {
+                            scope.launch {
+                                container.prefs.setAutoBackupDays(jours)
+                                AutoBackupWorker.schedule(context.applicationContext, jours, s.autoBackupFolder)
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.backup_auto_folder),
+                subtitle = nomDossier(s.autoBackupFolder) ?: stringResource(R.string.backup_auto_folder_none),
+                icon = Icons.Outlined.FolderOpen,
+                onClick = { runCatching { choisirDossier.launch(null) } },
+            )
+        }
+        item { NoteText(stringResource(R.string.backup_auto_note)) }
+        item { ListDivider() }
         item { SectionHeader(stringResource(R.string.backup_reminder_section)) }
         listOf(0, 7, 14, 30).forEach { jours ->
             item(key = "rappel-$jours") {
@@ -296,6 +358,21 @@ internal fun BackupSection() {
         }
         item { NoteText(stringResource(R.string.backup_reminder_note)) }
     }
+}
+
+/** Nom lisible d'un dossier choisi (« Documents/Finday »), d'après son URI d'arborescence. */
+private fun nomDossier(uri: String): String? {
+    if (uri.isBlank()) return null
+    return runCatching {
+        val id = android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(uri))
+        val chemin = id.substringAfter(':', id)
+        val volume = id.substringBefore(':', "")
+        when {
+            chemin.isNotBlank() -> chemin
+            volume.isNotBlank() -> volume
+            else -> id
+        }
+    }.getOrNull()
 }
 
 @Composable

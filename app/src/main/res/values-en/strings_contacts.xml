@@ -121,4 +121,33 @@
         <item quantity="other">%1$d contacts could not be added: they are not saved in the group\'s account.</item>
     </plurals>
     <string name="contact_view_photo">View photo</string>
+    <!-- Anniversaires et QR code (lot 5) -->
+    <string name="contact_birthday">Birthday</string>
+    <string name="contact_birthdays_upcoming">Upcoming birthdays</string>
+    <string name="contact_birthday_tomorrow">Tomorrow</string>
+    <string name="contact_birthday_when_age">%1$s · turns %2$d</string>
+    <string name="contact_birthday_clear">Clear birthday</string>
+    <string name="contact_birthday_no_year">Year unknown</string>
+    <string name="contact_birthday_channel">Birthdays</string>
+    <string name="contact_birthday_notif_title">%1$s\'s birthday today</string>
+    <string name="contact_birthday_notif_text">Don\'t forget to wish them well.</string>
+    <string name="contact_birthday_notif_age">Turns %1$d today. Don\'t forget to wish them well.</string>
+    <string name="contact_birthday_write">Write</string>
+    <string name="contact_qr">QR code</string>
+    <string name="contact_qr_scan">Scan a QR code</string>
+    <string name="contact_qr_mine">My QR code</string>
+    <string name="contact_qr_description">QR code for %1$s</string>
+    <string name="contact_qr_hint">Scan with another phone\'s camera to add this contact.</string>
+    <string name="contact_qr_camera_title">Camera access</string>
+    <string name="contact_qr_camera_text">To read a contact QR code. Images are never saved or sent.</string>
+    <string name="contact_qr_aim">Place the QR code inside the frame</string>
+    <string name="contact_qr_found">Contact found</string>
+    <string name="contact_qr_not_contact">This QR code has no contact</string>
+    <string name="contact_qr_again">Scan again</string>
+    <string name="contact_qr_no_profile">No “Me” card on this phone. Choose the contact to share:</string>
+    <string name="contact_qr_pick_other">Choose another contact</string>
+    <plurals name="contact_birthday_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
 </resources>
