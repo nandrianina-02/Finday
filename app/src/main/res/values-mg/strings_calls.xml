@@ -155,4 +155,21 @@
     <string name="stats_chart_description">Sary : antso %1$d sy SMS %2$d tamin\'io fotoana io</string>
     <string name="stats_legend_calls">Antso</string>
     <string name="stats_legend_sms">SMS</string>
+    <string name="recharge_scan">Hampiditra fahana amin\'ny karatra kosehina</string>
+    <string name="recharge_title">Fampidirana fahana</string>
+    <string name="recharge_hint">Apetraho ao anaty efajoro ny kaody voakosoka. Miditra avy hatrany ny fahana rehefa voavaky ny kaody.</string>
+    <string name="recharge_privacy">Vakiana ao amin\'ny finday ny kaody ary tsy voatahiry mihitsy.</string>
+    <string name="recharge_found">Kaody voavaky</string>
+    <string name="recharge_sending">Ampidirina ny fahana %1$s</string>
+    <string name="recharge_response">Valin\'ny opérateur</string>
+    <string name="recharge_opened_menu">Miseho ao amin\'ny varavarankelin\'i Android ny valin\'ny opérateur.</string>
+    <string name="recharge_again">Hamaky karatra hafa</string>
+    <string name="recharge_torch">Jiro</string>
+    <string name="recharge_camera_title">Fidirana amin\'ny fakantsary</string>
+    <string name="recharge_camera_text">Hamakiana ny kaodin\'ny karatra kosehina. Mijanona ao amin\'ny finday ny sary.</string>
+    <string name="recharge_pick_operator">Opérateur inona ?</string>
+    <string name="recharge_format_title">Kaody fampidirana fahana %1$s</string>
+    <string name="recharge_format_text">Soraty ny kaody tsindrianao rehefa mampiditra karatra %1$s, ka soraty hoe {code} eo amin\'ny toeran\'ny isan\'ny karatra. Indray mandeha ihany no anontaniana.</string>
+    <string name="recharge_format_invalid">Tsy maintsy manomboka amin\'ny * na # ny kaody, mifarana amin\'ny # ary misy {code}.</string>
+    <string name="recharge_format_save">Tehirizo ary ampidiro</string>
 </resources>

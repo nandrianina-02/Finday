@@ -88,6 +88,12 @@ data class Settings(
     val updateCheck: Boolean = false,
     /** Date de la dernière vérification de mise à jour. */
     val lastUpdateCheck: Long = 0L,
+    /** Format USSD de recharge par carte, « {code} » remplacé par le code lu ; vide = à demander. */
+    val rechargeYas: String = "",
+    /** Format USSD de recharge par carte, « {code} » remplacé par le code lu ; vide = à demander. */
+    val rechargeOrange: String = "",
+    /** Format USSD de recharge par carte, « {code} » remplacé par le code lu ; vide = à demander. */
+    val rechargeAirtel: String = "",
 )
 
 class Preferences(private val context: Context) {
@@ -126,6 +132,9 @@ class Preferences(private val context: Context) {
         val pureBlack = booleanPreferencesKey("pure_black")
         val updateCheck = booleanPreferencesKey("update_check")
         val lastUpdateCheck = longPreferencesKey("last_update_check")
+        val rechargeYas = stringPreferencesKey("recharge_yas")
+        val rechargeOrange = stringPreferencesKey("recharge_orange")
+        val rechargeAirtel = stringPreferencesKey("recharge_airtel")
     }
 
     val settings: Flow<Settings> = context.dataStore.data
@@ -166,6 +175,9 @@ class Preferences(private val context: Context) {
                 pureBlack = p[K.pureBlack] ?: d.pureBlack,
                 updateCheck = p[K.updateCheck] ?: d.updateCheck,
                 lastUpdateCheck = p[K.lastUpdateCheck] ?: d.lastUpdateCheck,
+                rechargeYas = p[K.rechargeYas] ?: d.rechargeYas,
+                rechargeOrange = p[K.rechargeOrange] ?: d.rechargeOrange,
+                rechargeAirtel = p[K.rechargeAirtel] ?: d.rechargeAirtel,
             )
         }
 
@@ -204,6 +216,9 @@ class Preferences(private val context: Context) {
     suspend fun setPureBlack(v: Boolean) = context.dataStore.edit { it[K.pureBlack] = v }
     suspend fun setUpdateCheck(v: Boolean) = context.dataStore.edit { it[K.updateCheck] = v }
     suspend fun setLastUpdateCheck(v: Long) = context.dataStore.edit { it[K.lastUpdateCheck] = v }
+    suspend fun setRechargeYas(v: String) = context.dataStore.edit { it[K.rechargeYas] = v }
+    suspend fun setRechargeOrange(v: String) = context.dataStore.edit { it[K.rechargeOrange] = v }
+    suspend fun setRechargeAirtel(v: String) = context.dataStore.edit { it[K.rechargeAirtel] = v }
 
     /** Réinitialisation des préférences (CDC 15) ; garde l'accueil déjà vu. */
     suspend fun reset() = context.dataStore.edit {

@@ -155,4 +155,21 @@
     <string name="stats_chart_description">Chart: %1$d calls and %2$d texts in this period</string>
     <string name="stats_legend_calls">Calls</string>
     <string name="stats_legend_sms">Texts</string>
+    <string name="recharge_scan">Top up with a scratch card</string>
+    <string name="recharge_title">Card top-up</string>
+    <string name="recharge_hint">Place the scratched code inside the frame. The top-up starts as soon as the code is read.</string>
+    <string name="recharge_privacy">The code is read on the phone and never stored.</string>
+    <string name="recharge_found">Code read</string>
+    <string name="recharge_sending">%1$s top-up in progress</string>
+    <string name="recharge_response">Carrier response</string>
+    <string name="recharge_opened_menu">The carrier\'s response is shown in the Android window.</string>
+    <string name="recharge_again">Scan another card</string>
+    <string name="recharge_torch">Flashlight</string>
+    <string name="recharge_camera_title">Camera access</string>
+    <string name="recharge_camera_text">To read the scratch card code. The image stays on the phone.</string>
+    <string name="recharge_pick_operator">Which carrier?</string>
+    <string name="recharge_format_title">%1$s top-up code</string>
+    <string name="recharge_format_text">Enter the code you dial to top up a %1$s card, writing {code} in place of the card digits. You are asked only once.</string>
+    <string name="recharge_format_invalid">The code must start with * or #, end with # and contain {code}.</string>
+    <string name="recharge_format_save">Save and top up</string>
 </resources>

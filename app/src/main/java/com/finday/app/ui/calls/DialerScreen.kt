@@ -1,5 +1,6 @@
 package com.finday.app.ui.calls
 
+import androidx.compose.material.icons.rounded.DocumentScanner
 import com.finday.app.core.util.Operators
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.SimCard
@@ -383,6 +384,10 @@ fun DialerScreen(number: String?) {
                     IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
                 },
                 actions = {
+                    // Recharge par carte à gratter : lecture du code par la caméra.
+                    IconButton(onClick = { haptic.tap(); navigator.recharge() }) {
+                        Icon(Icons.Rounded.DocumentScanner, stringResource(R.string.recharge_scan))
+                    }
                     // hasText ne lit pas le contenu : Android n'affiche pas d'avis de lecture du presse-papiers.
                     if (clipboard.hasText()) {
                         IconButton(onClick = {

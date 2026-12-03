@@ -20,6 +20,9 @@ android {
         versionCode = construction
         versionName = "1.0.$construction"
         vectorDrawables.useSupportLibrary = true
+        // Seulement les architectures des téléphones : la bibliothèque de lecture
+        // de texte embarque du code natif, inutile pour les émulateurs x86 (CDC 19).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -115,6 +118,7 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation(libs.tesseract4android)
 
     testImplementation(libs.junit)
 }

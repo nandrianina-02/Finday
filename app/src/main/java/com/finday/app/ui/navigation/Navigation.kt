@@ -1,5 +1,6 @@
 package com.finday.app.ui.navigation
 
+import com.finday.app.ui.calls.RechargeScreen
 import com.finday.app.ui.money.MoneyScreen
 import com.finday.app.ui.stats.StatsScreen
 import com.finday.app.ui.messages.StarredScreen
@@ -113,6 +114,7 @@ object Routes {
     const val SETTINGS_SECTION = "settings/{section}"
     const val SCHEDULED = "scheduled"
     const val MONEY = "money"
+    const val RECHARGE = "recharge"
     const val STATS = "stats"
     const val STARRED = "starred"
     const val PRIVATE = "private"
@@ -168,6 +170,7 @@ class Navigator(val controller: NavHostController) {
     fun duplicates() = controller.navigate(Routes.DUPLICATES)
     fun scheduled() = controller.navigate(Routes.SCHEDULED) { launchSingleTop = true }
     fun money() = controller.navigate(Routes.MONEY) { launchSingleTop = true }
+    fun recharge() = controller.navigate(Routes.RECHARGE) { launchSingleTop = true }
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
     fun privateConversations() = controller.navigate(Routes.PRIVATE) { launchSingleTop = true }
@@ -486,6 +489,7 @@ fun FindayNavHost(
                 composable(Routes.DUPLICATES) { DuplicatesScreen() }
                 composable(Routes.SCHEDULED) { ScheduledScreen() }
                 composable(Routes.MONEY) { MoneyScreen() }
+                composable(Routes.RECHARGE) { RechargeScreen() }
                 composable(Routes.STATS) { StatsScreen() }
                 composable(Routes.STARRED) { StarredScreen() }
                 composable(Routes.PRIVATE) { PrivateScreen() }

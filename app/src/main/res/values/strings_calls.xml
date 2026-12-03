@@ -161,4 +161,21 @@
     <string name="stats_chart_description">Graphique : %1$d appels et %2$d SMS sur la période</string>
     <string name="stats_legend_calls">Appels</string>
     <string name="stats_legend_sms">SMS</string>
+    <string name="recharge_scan">Recharger avec une carte à gratter</string>
+    <string name="recharge_title">Recharge par carte</string>
+    <string name="recharge_hint">Placez le code gratté dans le cadre. La recharge part dès que le code est lu.</string>
+    <string name="recharge_privacy">Le code est lu sur le téléphone et n\'est jamais enregistré.</string>
+    <string name="recharge_found">Code lu</string>
+    <string name="recharge_sending">Recharge %1$s en cours</string>
+    <string name="recharge_response">Réponse de l\'opérateur</string>
+    <string name="recharge_opened_menu">La réponse de l\'opérateur s\'affiche dans la fenêtre d\'Android.</string>
+    <string name="recharge_again">Scanner une autre carte</string>
+    <string name="recharge_torch">Lampe</string>
+    <string name="recharge_camera_title">Accès à la caméra</string>
+    <string name="recharge_camera_text">Pour lire le code de la carte à gratter. L\'image reste sur le téléphone.</string>
+    <string name="recharge_pick_operator">Quel opérateur ?</string>
+    <string name="recharge_format_title">Code de recharge %1$s</string>
+    <string name="recharge_format_text">Indiquez le code que vous tapez pour recharger une carte %1$s, en écrivant {code} à la place des chiffres de la carte. Il est demandé une seule fois.</string>
+    <string name="recharge_format_invalid">Le code doit commencer par * ou #, finir par # et contenir {code}.</string>
+    <string name="recharge_format_save">Enregistrer et recharger</string>
 </resources>
