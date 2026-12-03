@@ -176,6 +176,7 @@
     <string name="recharge_pick_operator">Quel opérateur ?</string>
     <string name="recharge_format_title">Code de recharge %1$s</string>
     <string name="recharge_format_text">Indiquez le code que vous tapez pour recharger une carte %1$s, en écrivant {code} à la place des chiffres de la carte. Il est demandé une seule fois.</string>
-    <string name="recharge_format_invalid">Le code doit commencer par * ou #, finir par # et contenir {code}.</string>
+    <string name="recharge_format_invalid">Le code doit contenir {code} et seulement des chiffres, * ou # (par exemple #321*{code}# ou 202{code}).</string>
     <string name="recharge_format_save">Enregistrer et recharger</string>
+    <string name="recharge_call_started">Appel de recharge lancé : suivez les indications de l\'opérateur.</string>
 </resources>

@@ -177,6 +177,13 @@ fun RechargeScreen() {
         }
         val sim = simPour(op)
         val ussd = RechargeCode.ussd(modele, code)
+        if (!RechargeCode.isUssd(modele)) {
+            // Recharge par appel (Orange : 202 suivi du code) : l'appel part tout seul.
+            haptics.confirm()
+            Actions.placeCall(context, ussd, sim?.account)
+            etat = Etat.Reponse(code, context.getString(R.string.recharge_call_started))
+            return
+        }
         etat = Etat.Envoi(code, op)
         val base = context.getSystemService(TelephonyManager::class.java)
         val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base
@@ -437,6 +444,11 @@ private fun envoyerAvec(
     onReponse: (String) -> Unit,
 ) {
     val ussd = RechargeCode.ussd(modele, code)
+    if (!RechargeCode.isUssd(modele)) {
+        Actions.placeCall(context, ussd, sim?.account)
+        onReponse(context.getString(R.string.recharge_call_started))
+        return
+    }
     onEtat(Etat.Envoi(code, null))
     val base = context.getSystemService(TelephonyManager::class.java)
     val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base

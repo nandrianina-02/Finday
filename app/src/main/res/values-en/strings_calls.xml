@@ -170,6 +170,7 @@
     <string name="recharge_pick_operator">Which carrier?</string>
     <string name="recharge_format_title">%1$s top-up code</string>
     <string name="recharge_format_text">Enter the code you dial to top up a %1$s card, writing {code} in place of the card digits. You are asked only once.</string>
-    <string name="recharge_format_invalid">The code must start with * or #, end with # and contain {code}.</string>
+    <string name="recharge_format_invalid">The code must contain {code} and only digits, * or # (for example #321*{code}# or 202{code}).</string>
     <string name="recharge_format_save">Save and top up</string>
+    <string name="recharge_call_started">Top-up call started: follow the carrier\'s instructions.</string>
 </resources>

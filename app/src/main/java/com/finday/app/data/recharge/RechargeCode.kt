@@ -26,11 +26,22 @@ object RechargeCode {
         return suites.maxByOrNull { it.length }
     }
 
-    /** Un format valide contient « {code} » et ressemble à un code USSD (« *123*{code}# »). */
+    /**
+     * Un format valide contient « {code} » et n'a que des chiffres, * et # :
+     * soit un code USSD (« #321*{code}# », « *888*{code}# »), soit un numéro
+     * appelé suivi du code (« 202{code} » chez Orange, recharge par appel).
+     */
     fun isValidTemplate(template: String?): Boolean {
         val t = template?.trim().orEmpty()
-        return "{code}" in t && (t.startsWith("*") || t.startsWith("#")) && t.endsWith("#") &&
-            t.replace("{code}", "").all { it.isDigit() || it == '*' || it == '#' }
+        val reste = t.replace("{code}", "")
+        return "{code}" in t && reste.isNotEmpty() && reste.all { it.isDigit() || it == '*' || it == '#' } &&
+            (isUssd(t) || reste.all { it.isDigit() })
+    }
+
+    /** Code USSD (réponse lue par Finday) plutôt que numéro à appeler. */
+    fun isUssd(template: String): Boolean {
+        val t = template.trim()
+        return (t.startsWith("*") || t.startsWith("#")) && t.endsWith("#")
     }
 
     fun ussd(template: String, code: String): String = template.trim().replace("{code}", code)

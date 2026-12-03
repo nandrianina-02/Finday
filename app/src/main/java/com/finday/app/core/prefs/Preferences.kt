@@ -88,12 +88,12 @@ data class Settings(
     val updateCheck: Boolean = false,
     /** Date de la dernière vérification de mise à jour. */
     val lastUpdateCheck: Long = 0L,
-    /** Format USSD de recharge par carte, « {code} » remplacé par le code lu ; vide = à demander. */
-    val rechargeYas: String = "",
-    /** Format USSD de recharge par carte, « {code} » remplacé par le code lu ; vide = à demander. */
-    val rechargeOrange: String = "",
-    /** Format USSD de recharge par carte, « {code} » remplacé par le code lu ; vide = à demander. */
-    val rechargeAirtel: String = "",
+    /** Format de recharge par carte, « {code} » remplacé par le code lu : code USSD, ou numéro appelé (Orange). */
+    val rechargeYas: String = "#321*{code}#",
+    /** Format de recharge par carte, « {code} » remplacé par le code lu : code USSD, ou numéro appelé (Orange). */
+    val rechargeOrange: String = "202{code}",
+    /** Format de recharge par carte, « {code} » remplacé par le code lu : code USSD, ou numéro appelé (Orange). */
+    val rechargeAirtel: String = "*888*{code}#",
 )
 
 class Preferences(private val context: Context) {

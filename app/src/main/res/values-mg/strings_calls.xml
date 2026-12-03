@@ -170,6 +170,7 @@
     <string name="recharge_pick_operator">Opérateur inona ?</string>
     <string name="recharge_format_title">Kaody fampidirana fahana %1$s</string>
     <string name="recharge_format_text">Soraty ny kaody tsindrianao rehefa mampiditra karatra %1$s, ka soraty hoe {code} eo amin\'ny toeran\'ny isan\'ny karatra. Indray mandeha ihany no anontaniana.</string>
-    <string name="recharge_format_invalid">Tsy maintsy manomboka amin\'ny * na # ny kaody, mifarana amin\'ny # ary misy {code}.</string>
+    <string name="recharge_format_invalid">Tsy maintsy misy {code} ny kaody ary isa, * na # ihany (ohatra #321*{code}# na 202{code}).</string>
     <string name="recharge_format_save">Tehirizo ary ampidiro</string>
+    <string name="recharge_call_started">Lasa ny antso fampidirana fahana : araho ny torolalan\'ny opérateur.</string>
 </resources>

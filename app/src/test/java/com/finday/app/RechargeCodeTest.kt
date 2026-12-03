@@ -21,10 +21,15 @@ class RechargeCodeTest {
 
     @Test
     fun formats() {
-        assertTrue(RechargeCode.isValidTemplate("*100*{code}#"))
+        assertTrue(RechargeCode.isValidTemplate("*888*{code}#"))
         assertTrue(RechargeCode.isValidTemplate("#321*{code}#"))
+        assertTrue(RechargeCode.isValidTemplate("202{code}"))
+        assertTrue(RechargeCode.isUssd("#321*{code}#"))
+        assertFalse(RechargeCode.isUssd("202{code}"))
         assertFalse(RechargeCode.isValidTemplate("*100#"))
-        assertFalse(RechargeCode.isValidTemplate("100{code}"))
+        assertFalse(RechargeCode.isValidTemplate("{code}"))
+        assertFalse(RechargeCode.isValidTemplate("abc{code}"))
+        assertEquals("20212345678901234", RechargeCode.ussd("202{code}", "12345678901234"))
         assertEquals("*100*12345678901234#", RechargeCode.ussd("*100*{code}#", "12345678901234"))
     }
 
