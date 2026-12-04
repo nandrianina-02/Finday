@@ -90,6 +90,7 @@ import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Operator
 import com.finday.app.core.util.Operators
+import com.finday.app.data.recharge.CardColors
 import com.finday.app.data.recharge.CardReader
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.StableReading
@@ -259,8 +260,10 @@ fun RechargeScreen() {
                                         val zone = zoneDuCadre(droite, tailleVue.get()) ?: return@setAnalyzer
                                         val code = stable.offer(RechargeCode.extract(lecteur.readDigits(zone)))
                                         if (code != null && analyse.compareAndSet(true, false)) {
-                                            // Une seule lecture du texte libre, pour l'opérateur imprimé sur la carte.
-                                            val marque = RechargeCode.brandOf(lecteur.readText(reduire(droite)))
+                                            // Une seule lecture du texte libre (nom, format de recharge imprimé),
+                                            // puis la couleur de la carte : la carte Yas ne porte aucun nom.
+                                            val petite = reduire(droite)
+                                            val marque = RechargeCode.brandOf(lecteur.readText(petite)) ?: couleurDe(petite)
                                             stable.reset()
                                             ContextCompat.getMainExecutor(context).execute { codeLu(code, marque) }
                                         }
@@ -529,6 +532,16 @@ private fun reduire(source: Bitmap): Bitmap {
     val echelle = 900f / maxOf(source.width, source.height)
     if (echelle >= 1f) return source
     return Bitmap.createScaledBitmap(source, (source.width * echelle).toInt(), (source.height * echelle).toInt(), true)
+}
+
+/** Opérateur d'après la couleur dominante de la carte (rouge Airtel, jaune Yas), sur une vignette. */
+private fun couleurDe(source: Bitmap): Operator? {
+    val l = 64
+    val h = (source.height * l / source.width.coerceAtLeast(1)).coerceAtLeast(1)
+    val vignette = Bitmap.createScaledBitmap(source, l, h, true)
+    val pixels = IntArray(l * h)
+    vignette.getPixels(pixels, 0, l, 0, 0, l, h)
+    return CardColors.brandOf(pixels)
 }
 
 /**
