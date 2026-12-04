@@ -20,6 +20,14 @@ class CardReader(private val context: Context) : Closeable {
     private val api = TessBaseAPI()
     private var pret = false
 
+    private companion object {
+        /** Bande du code : chiffres de taille moyenne, que Tesseract lit le plus juste et le plus vite. */
+        const val LARGEUR_CHIFFRES = 640f
+
+        /** Carte entière : beaucoup de petit texte, qui demande plus de pixels. */
+        const val LARGEUR_TEXTE = 1200f
+    }
+
     /** Prépare le modèle (copié une fois depuis l'APK). Faux si la lecture est indisponible. */
     fun open(): Boolean {
         if (pret) return true
@@ -43,7 +51,7 @@ class CardReader(private val context: Context) : Closeable {
         return runCatching {
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
             api.setVariable(TessBaseAPI.VAR_CHAR_WHITELIST, "0123456789 -")
-            api.setImage(preparer(zone))
+            api.setImage(preparer(zone, LARGEUR_CHIFFRES))
             api.getUTF8Text().also { api.clear() }
         }.getOrNull()
     }
@@ -65,12 +73,14 @@ class CardReader(private val context: Context) : Closeable {
     }
 
     /**
-     * Gris et contraste renforcé, taille ramenée vers 1 200 px de large :
-     * Tesseract lit mieux un texte net de taille moyenne qu'une image brute.
+     * Gris et contraste renforcé, taille ramenée vers [largeurCible] px de
+     * large : Tesseract lit mieux un texte net de taille moyenne qu'une image
+     * brute. Pour les chiffres du code, 640 px : à 1 000 px et plus, mesuré sur
+     * les trois cartes, il ajoute des chiffres, en confond ou ne lit plus rien.
      */
-    private fun preparer(source: Bitmap): Bitmap {
+    private fun preparer(source: Bitmap, largeurCible: Float = LARGEUR_TEXTE): Bitmap {
         val largeur = source.width.coerceAtLeast(1)
-        val echelle = (1200f / largeur).coerceIn(0.5f, 2.5f)
+        val echelle = (largeurCible / largeur).coerceIn(0.5f, 2.5f)
         val w = (source.width * echelle).toInt().coerceAtLeast(1)
         val h = (source.height * echelle).toInt().coerceAtLeast(1)
         val sortie = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

@@ -93,6 +93,58 @@ class RechargeCodeTest {
     }
 
     @Test
+    fun lectureStableTolereUneLectureParasite() {
+        // Une lecture fausse au milieu ne remet plus le compte à zéro.
+        val s = StableReading(3)
+        assertNull(s.offer("A"))
+        assertNull(s.offer("A"))
+        assertNull(s.offer("X"))
+        assertEquals("A", s.offer("A"))
+        // Les lectures vides sont ignorées.
+        s.reset()
+        assertNull(s.offer("B"))
+        assertNull(s.offer(null))
+        assertNull(s.offer("B"))
+        assertNull(s.offer(null))
+        assertEquals("B", s.offer("B"))
+    }
+
+    @Test
+    fun lectureStableRefuseDeuxVersionsQuiAlternent() {
+        val s = StableReading(3)
+        assertNull(s.offer("A"))
+        assertNull(s.offer("B"))
+        assertNull(s.offer("A"))
+        assertNull(s.offer("B"))
+        // 3 contre 2 : trop proche pour envoyer sans confirmation.
+        assertNull(s.offer("A"))
+        // Une lecture de plus tranche : 4 contre 2.
+        assertEquals("A", s.offer("A"))
+    }
+
+    @Test
+    fun lectureStableOublieLesVieillesLectures() {
+        val s = StableReading(3, window = 4)
+        assertNull(s.offer("A"))
+        assertNull(s.offer("A"))
+        assertNull(s.offer("B"))
+        assertNull(s.offer("C"))
+        assertNull(s.offer("D"))
+        // Les deux premiers « A » sont sortis de la fenêtre de 4 lectures.
+        assertNull(s.offer("A"))
+    }
+
+    @Test
+    fun marqueRapideParCouleurEtLongueur() {
+        assertEquals(Operator.AIRTEL, RechargeCode.brandFromColorAndLength(Operator.AIRTEL, 15))
+        assertEquals(Operator.YAS, RechargeCode.brandFromColorAndLength(Operator.YAS, 14))
+        // Couleur et longueur discordent, ou pas de couleur (Orange) : on lit le texte.
+        assertNull(RechargeCode.brandFromColorAndLength(Operator.AIRTEL, 14))
+        assertNull(RechargeCode.brandFromColorAndLength(Operator.YAS, 15))
+        assertNull(RechargeCode.brandFromColorAndLength(null, 14))
+    }
+
+    @Test
     fun lectureStable() {
         val s = StableReading(3)
         assertNull(s.offer("111"))

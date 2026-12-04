@@ -81,6 +81,19 @@ object RechargeCode {
         else -> null
     }
 
+    /**
+     * Opérateur retenu sans lire le texte de la carte (lecture lente, plusieurs
+     * secondes sur un téléphone d'entrée de gamme) : la couleur et la longueur
+     * du code doivent concorder. Les cartes relevées : Airtel rouge, code de 15
+     * chiffres ; Yas jaune, code de 14 chiffres. Orange, crème, 14 chiffres comme
+     * Yas, ne se décide pas ainsi. Dans tous les autres cas, null : on lit le texte.
+     */
+    fun brandFromColorAndLength(couleur: Operator?, longueur: Int): Operator? = when {
+        couleur == Operator.AIRTEL && longueur == 15 -> Operator.AIRTEL
+        couleur == Operator.YAS && longueur == 14 -> Operator.YAS
+        else -> null
+    }
+
     /** Part minimale de pixels de la couleur de marque dans l'image pour la retenir. */
     private const val COULEUR_MIN = 0.12f
 
@@ -125,25 +138,32 @@ object RechargeCode {
 
 /**
  * Lecture stable : un code n'est retenu qu'après avoir été lu à l'identique
- * plusieurs fois de suite. Comme la recharge part dès la lecture, c'est la
- * protection contre un chiffre mal lu sur une image floue.
+ * [required] fois parmi les [window] dernières lectures. Comme la recharge
+ * part dès la lecture, c'est la protection contre un chiffre mal lu sur une
+ * image floue.
+ *
+ * Trois lectures identiques d'affilée valident toujours le code. Les lectures
+ * n'ont plus à se suivre pour autant : une seule lecture parasite ne remet plus
+ * le compte à zéro, ce qui rendait le scan lent sur une image un peu instable.
+ * Mais alors le code doit devancer tout autre d'au moins deux lectures : deux
+ * versions qui alternent (A, B, A, B, A) n'en valident aucune.
  */
-class StableReading(private val required: Int = 3) {
-    private var dernier: String? = null
-    private var compte = 0
+class StableReading(private val required: Int = 3, private val window: Int = 6) {
+    private val recentes = ArrayDeque<String>()
 
-    /** Retourne le code une fois confirmé, sinon null. */
+    /** Retourne le code une fois confirmé, sinon null. Une lecture vide est ignorée. */
     fun offer(code: String?): String? {
         if (code == null) return null
-        if (code == dernier) compte++ else {
-            dernier = code
-            compte = 1
-        }
-        return if (compte >= required) code else null
+        recentes.addLast(code)
+        if (recentes.size > window) recentes.removeFirst()
+        // Le plus sûr : les dernières lectures sont toutes identiques (comportement d'origine).
+        if (recentes.size >= required && recentes.takeLast(required).all { it == code }) return code
+        // Sinon, assez de lectures identiques parmi les récentes, et nettement devant les autres.
+        val comptes = recentes.groupingBy { it }.eachCount()
+        val pour = comptes[code] ?: 0
+        val contre = comptes.filterKeys { it != code }.values.maxOrNull() ?: 0
+        return if (pour >= required && contre <= pour - 2) code else null
     }
 
-    fun reset() {
-        dernier = null
-        compte = 0
-    }
+    fun reset() = recentes.clear()
 }

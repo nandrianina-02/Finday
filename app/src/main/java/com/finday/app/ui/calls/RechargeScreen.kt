@@ -10,6 +10,8 @@ import android.telephony.TelephonyManager
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -247,12 +249,24 @@ fun RechargeScreen() {
                                 val executeur = Executors.newSingleThreadExecutor()
                                 var dernier = 0L
                                 val analyseur = ImageAnalysis.Builder()
+                                    // 1280 x 720 : par défaut CameraX analyse en 640 x 480, trop flou
+                                    // pour des chiffres imprimés petits.
+                                    .setResolutionSelector(
+                                        ResolutionSelector.Builder()
+                                            .setResolutionStrategy(
+                                                ResolutionStrategy(
+                                                    android.util.Size(1280, 720),
+                                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                                                ),
+                                            )
+                                            .build(),
+                                    )
                                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                     .build()
                                 analyseur.setAnalyzer(executeur) { image ->
                                     try {
                                         val maintenant = System.currentTimeMillis()
-                                        if (!analyse.get() || maintenant - dernier < 300) return@setAnalyzer
+                                        if (!analyse.get() || maintenant - dernier < 150) return@setAnalyzer
                                         dernier = maintenant
                                         if (!lecteur.open()) return@setAnalyzer
                                         val brute = image.toBitmap()
@@ -260,10 +274,15 @@ fun RechargeScreen() {
                                         val zone = zoneDuCadre(droite, tailleVue.get()) ?: return@setAnalyzer
                                         val code = stable.offer(RechargeCode.extract(lecteur.readDigits(zone)))
                                         if (code != null && analyse.compareAndSet(true, false)) {
-                                            // Une seule lecture du texte libre (nom, format de recharge imprimé),
-                                            // puis la couleur de la carte : la carte Yas ne porte aucun nom.
+                                            // Chemin rapide : couleur de la carte et longueur du code concordent
+                                            // (Airtel, Yas), sans lire le texte, qui est la partie la plus lente.
+                                            // Sinon une lecture du texte libre (nom, format de recharge imprimé),
+                                            // puis la couleur à défaut : la carte Yas ne porte aucun nom.
                                             val petite = reduire(droite)
-                                            val marque = RechargeCode.brandOf(lecteur.readText(petite)) ?: couleurDe(petite)
+                                            val couleur = couleurDe(petite)
+                                            val marque = RechargeCode.brandFromColorAndLength(couleur, code.length)
+                                                ?: RechargeCode.brandOf(lecteur.readText(petite))
+                                                ?: couleur
                                             stable.reset()
                                             ContextCompat.getMainExecutor(context).execute { codeLu(code, marque) }
                                         }
