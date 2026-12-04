@@ -232,6 +232,28 @@ class Preferences(private val context: Context) {
     suspend fun setChatStyle(threadId: Long, v: ChatStyle) =
         context.dataStore.edit { it[styleDe(threadId)] = v.encode() }
 
+    /** Style commun à toutes les discussions sans choix propre. */
+    val commonChatStyle: Flow<ChatStyle> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { ChatStyle.decode(it[stringPreferencesKey("chat_style")]) }
+
+    /** Change le style commun sans toucher aux discussions personnalisées. */
+    suspend fun setCommonChatStyle(v: ChatStyle) = context.dataStore.edit { it[styleCommun] = v.encode() }
+
+    /** Discussions ayant un style propre, par identifiant. */
+    suspend fun ownChatStyles(): Map<Long, String> = context.dataStore.data.first().asMap()
+        .mapNotNull { (k, v) ->
+            val id = k.name.removePrefix("chat_style_").takeIf { k.name.startsWith("chat_style_") }?.toLongOrNull()
+            if (id != null && v is String) id to v else null
+        }.toMap()
+
+    /** Photos de fond encore utilisées par un style. */
+    suspend fun usedChatPhotos(): Set<String> = context.dataStore.data.first().asMap()
+        .filterKeys { it.name.startsWith("chat_style") }
+        .values.map { ChatStyle.decode(it as? String).photo }
+        .filter { it.isNotEmpty() }
+        .toSet()
+
     /** Retour au style commun. */
     suspend fun clearChatStyle(threadId: Long) = context.dataStore.edit { it.remove(styleDe(threadId)) }
 
@@ -251,6 +273,7 @@ class Preferences(private val context: Context) {
     /** Export brut pour la sauvegarde locale (CDC 16.1). */
     suspend fun exportMap(): Map<String, String> =
         context.dataStore.data.first().asMap().mapKeys { it.key.name }.mapValues { it.value.toString() }
+            .filterKeys { !it.startsWith("chat_style_") }
 
     /** Restauration : on ne relit que les clés connues, avec leur type attendu. */
     suspend fun importMap(values: Map<String, String>) = context.dataStore.edit { p ->
@@ -268,6 +291,7 @@ class Preferences(private val context: Context) {
         values["otp_in_notification"]?.toBooleanStrictOrNull()?.let { p[K.otpInNotification] = it }
         values["search_history"]?.toBooleanStrictOrNull()?.let { p[K.searchHistory] = it }
         values["haptics"]?.toBooleanStrictOrNull()?.let { p[K.haptics] = it }
+        values["chat_style"]?.let { p[styleCommun] = it }
         // Les SIM et le verrouillage dépendent de l'appareil : jamais restaurés.
     }
 }

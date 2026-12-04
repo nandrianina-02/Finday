@@ -208,4 +208,15 @@
     <string name="msg_style_sample_out">Message envoyé</string>
     <string name="msg_style_apply_all">Appliquer à toutes les discussions</string>
     <string name="msg_style_reset">Revenir au style commun</string>
+    <string name="msg_style_color_received">Couleur des bulles reçues</string>
+    <string name="msg_style_neutral">Neutre</string>
+    <string name="msg_style_photo">Photo</string>
+    <string name="msg_style_photo_change">Choisir une autre photo</string>
+    <string name="msg_style_photo_failed">Cette image n\'a pas pu être lue</string>
+    <string name="msg_style_dim">Voile sur la photo</string>
+    <string name="msg_style_pattern">Intensité du motif</string>
+    <string name="msg_style_pattern_soft">Discret</string>
+    <string name="msg_style_pattern_medium">Moyen</string>
+    <string name="msg_style_text_size">Taille du texte</string>
+    <string name="msg_style_text_common">Revenir à la taille commune</string>
 </resources>

@@ -358,4 +358,6 @@
     <string name="set_update_channel">Mises à jour de Finday</string>
     <string name="set_stats">Statistiques</string>
     <string name="set_stats_text">Appels et messages, calculés sur le téléphone</string>
+    <string name="set_chat_style">Apparence des discussions</string>
+    <string name="set_chat_style_hint">Style commun : couleurs, fond et taille du texte</string>
 </resources>

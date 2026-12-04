@@ -338,4 +338,6 @@
     <string name="set_update_channel">Finday updates</string>
     <string name="set_stats">Statistics</string>
     <string name="set_stats_text">Calls and messages, computed on the phone</string>
+    <string name="set_chat_style">Conversation appearance</string>
+    <string name="set_chat_style_hint">Shared style: colors, background and text size</string>
 </resources>

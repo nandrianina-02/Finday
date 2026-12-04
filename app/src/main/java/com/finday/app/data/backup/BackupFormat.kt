@@ -131,7 +131,12 @@ data class BackupFinday(
     val senderCategories: Map<String, String> = emptyMap(),
     val pinned: List<List<String>> = emptyList(),
     val archived: List<List<String>> = emptyList(),
+    val chatStyles: List<BackupChatStyle> = emptyList(),
 )
+
+/** Style propre à une discussion, retrouvée par ses destinataires. Les photos ne sont pas incluses. */
+@Serializable
+data class BackupChatStyle(val addresses: List<String>, val style: String)
 
 /** Erreurs de lecture, distinguées pour un message clair (CDC 23). */
 sealed class BackupException(message: String) : Exception(message) {

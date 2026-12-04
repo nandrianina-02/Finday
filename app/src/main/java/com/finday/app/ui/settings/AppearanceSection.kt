@@ -1,5 +1,8 @@
 package com.finday.app.ui.settings
 
+import com.finday.app.ui.messages.ChatStyleSheet
+import com.finday.app.core.theme.ChatStyle
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Vibration
@@ -131,6 +134,8 @@ internal fun AppearanceSection() {
             }
         }
         item { ListDivider() }
+        item { ChatStyleRow() }
+        item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_text_size)) }
         item {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
@@ -187,6 +192,29 @@ internal fun AppearanceSection() {
                 onChange = { scope.launch { container.prefs.setHaptics(it) } },
             )
         }
+    }
+}
+
+/** Style commun des discussions ; celles personnalisées gardent le leur. */
+@Composable
+private fun ChatStyleRow() {
+    val container = LocalContext.current.app
+    val scope = rememberCoroutineScope()
+    val style by container.prefs.commonChatStyle.collectAsStateWithLifecycle(ChatStyle())
+    var ouvert by remember { mutableStateOf(false) }
+    SettingRow(
+        title = stringResource(R.string.set_chat_style),
+        subtitle = stringResource(R.string.set_chat_style_hint),
+        icon = Icons.Outlined.Palette,
+        onClick = { ouvert = true },
+    )
+    if (ouvert) {
+        ChatStyleSheet(
+            style = style,
+            title = stringResource(R.string.set_chat_style),
+            onChange = { scope.launch { container.prefs.setCommonChatStyle(it) } },
+            onDismiss = { ouvert = false },
+        )
     }
 }
 

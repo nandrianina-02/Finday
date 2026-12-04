@@ -204,4 +204,15 @@
     <string name="msg_style_sample_out">Sent message</string>
     <string name="msg_style_apply_all">Apply to all conversations</string>
     <string name="msg_style_reset">Back to the shared style</string>
+    <string name="msg_style_color_received">Received bubble color</string>
+    <string name="msg_style_neutral">Neutral</string>
+    <string name="msg_style_photo">Photo</string>
+    <string name="msg_style_photo_change">Choose another photo</string>
+    <string name="msg_style_photo_failed">This image could not be read</string>
+    <string name="msg_style_dim">Veil over the photo</string>
+    <string name="msg_style_pattern">Pattern strength</string>
+    <string name="msg_style_pattern_soft">Subtle</string>
+    <string name="msg_style_pattern_medium">Medium</string>
+    <string name="msg_style_text_size">Text size</string>
+    <string name="msg_style_text_common">Back to the shared size</string>
 </resources>

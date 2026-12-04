@@ -338,4 +338,6 @@
     <string name="set_update_channel">Fanavaozana an\'i Finday</string>
     <string name="set_stats">Antontan\'isa</string>
     <string name="set_stats_text">Antso sy hafatra, kajiana ao amin\'ny finday</string>
+    <string name="set_chat_style">Endriky ny resaka</string>
+    <string name="set_chat_style_hint">Endrika iombonana: loko, afara ary haben\'ny soratra</string>
 </resources>

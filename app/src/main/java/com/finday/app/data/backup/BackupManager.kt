@@ -330,7 +330,11 @@ class BackupManager(private val context: Context) {
             if (m.pinned) epingles += adresses
             if (m.archived) archives += adresses
         }
+        val styles = container.prefs.ownChatStyles().mapNotNull { (id, style) ->
+            container.sms.addressesOf(id).takeIf { it.isNotEmpty() }?.let { BackupChatStyle(it, style) }
+        }
         return BackupFinday(
+            chatStyles = styles,
             quickReplies = db.quickReplies().all().map { BackupQuickReply(it.kind, it.text, it.position) },
             spamWords = db.spamWords().all().map { it.word },
             localBlocks = db.localBlocks().all().map { BackupBlock(it.addressKey, it.display, it.addedAt) },
@@ -478,6 +482,10 @@ class BackupManager(private val context: Context) {
         f.pinned.forEach { adresses ->
             val id = container.sms.threadIdFor(adresses)
             if (id > 0) container.sms.setPinned(listOf(id), true)
+        }
+        f.chatStyles.forEach { s ->
+            val id = container.sms.threadIdFor(s.addresses)
+            if (id > 0) container.prefs.setChatStyle(id, com.finday.app.core.theme.ChatStyle.decode(s.style))
         }
         f.archived.forEach { adresses ->
             val id = container.sms.threadIdFor(adresses)

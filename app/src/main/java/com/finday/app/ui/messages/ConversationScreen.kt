@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.theme.ChatAccent
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.mutableIntStateOf
@@ -151,10 +153,9 @@ fun ConversationScreen(
     val listState = rememberLazyListState()
 
     val programmes by vm.scheduled.collectAsStateWithLifecycle()
-    // Zoom du texte des bulles par pincement, mémorisé pour toutes les discussions.
+    // Zoom du texte des bulles par pincement, commun ou propre à la discussion.
     var zoomTexte by remember { mutableFloatStateOf(1f) }
     var indicateurZoom by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { zoomTexte = c.prefs.current().conversationZoom }
     var programmer by remember { mutableStateOf(false) }
     var champ by remember { mutableStateOf(TextFieldValue(texte, TextRange(texte.length))) }
     // Le texte peut changer hors du champ : brouillon chargé, envoi, réponse rapide.
@@ -193,6 +194,8 @@ fun ConversationScreen(
     val style = styleLu ?: ChatStyle()
     // Pas de fondu au premier affichage : le style enregistré apparaît tel quel.
     var stylePret by remember { mutableStateOf(false) }
+    // Taille propre à la discussion, sinon la taille commune.
+    LaunchedEffect(styleLu?.textScale) { zoomTexte = styleLu?.textScale ?: c.prefs.current().conversationZoom }
     LaunchedEffect(styleLu != null) { if (styleLu != null) stylePret = true }
     val premiere = adresses.firstOrNull().orEmpty()
     val contact = if (adresses.size == 1) index.find(premiere) else null
@@ -325,6 +328,7 @@ fun ConversationScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
+          ChatAccent(style.bubble) {
           if (recherche != null) {
             ConversationSearchBar(
                 query = recherche.orEmpty(),
@@ -343,6 +347,14 @@ fun ConversationScreen(
             )
           } else {
             TopAppBar(
+                colors = if (style.bubble == null) {
+                    TopAppBarDefaults.topAppBarColors()
+                } else {
+                    TopAppBarDefaults.topAppBarColors(
+                        navigationIconContentColor = MaterialTheme.colorScheme.primary,
+                        actionIconContentColor = MaterialTheme.colorScheme.primary,
+                    )
+                },
                 navigationIcon = {
                     if (!embedded) {
                         IconButton(onClick = { nav.back() }) {
@@ -512,8 +524,10 @@ fun ConversationScreen(
                 },
             )
           }
+          }
         },
         bottomBar = {
+          ChatAccent(style.bubble) {
             when {
                 !peutRepondre && adresses.isNotEmpty() -> ComposerNotice(stringResource(R.string.msg_cannot_reply))
                 !parDefaut -> ComposerNotice(
@@ -558,6 +572,7 @@ fun ConversationScreen(
                   )
                 }
             }
+          }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -574,7 +589,7 @@ fun ConversationScreen(
                 // Fond sur sa propre couche : il change en fondu sans toucher aux messages.
                 styleLu?.let { lu ->
                     Crossfade(lu, Modifier.matchParentSize(), tween(220), label = "fond") {
-                        Box(Modifier.fillMaxSize().chatBackground(it))
+                        ChatBackdrop(it, Modifier.fillMaxSize())
                     }
                 }
                 when {
@@ -597,13 +612,20 @@ fun ConversationScreen(
                             },
                             onEnd = {
                                 indicateurZoom = false
-                                scope.launch { c.prefs.setConversationZoom(zoomTexte) }
+                                val propre = styleLu?.takeIf { it.textScale != null }
+                                scope.launch {
+                                    if (propre != null && tid > 0) {
+                                        c.prefs.setChatStyle(tid, propre.copy(textScale = zoomTexte))
+                                    } else {
+                                        c.prefs.setConversationZoom(zoomTexte)
+                                    }
+                                }
                             },
                         ),
                     ) {
                       val densite = LocalDensity.current
                       CompositionLocalProvider(LocalDensity provides Density(densite.density, densite.fontScale * zoomTexte)) {
-                      ChatColors(style.bubble, animate = stylePret) {
+                      ChatColors(style.bubble, style.received, animate = stylePret) {
                       LazyColumn(
                         state = listState,
                         reverseLayout = true,
@@ -685,6 +707,7 @@ fun ConversationScreen(
     if (personnaliser) {
         ChatStyleSheet(
             style = style,
+            title = stringResource(R.string.msg_style_title),
             onChange = { scope.launch { c.prefs.setChatStyle(tid, it) } },
             onApplyAll = {
                 haptics.confirm()
