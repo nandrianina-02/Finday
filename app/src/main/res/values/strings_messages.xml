@@ -195,4 +195,17 @@
     <string name="msg_mark_unread">Marquer comme non lu</string>
     <string name="msg_read_needs_role">Finday doit être l\'application SMS par défaut pour changer l\'état de lecture.</string>
     <string name="msg_money_title">Carnet mobile money</string>
+    <string name="msg_style_title">Personnaliser la discussion</string>
+    <string name="msg_style_color">Couleur des bulles envoyées</string>
+    <string name="msg_style_background">Fond</string>
+    <string name="msg_style_default">Application</string>
+    <string name="msg_style_plain">Uni</string>
+    <string name="msg_style_tint">Teinté</string>
+    <string name="msg_style_gradient">Dégradé</string>
+    <string name="msg_style_dots">Points</string>
+    <string name="msg_style_lines">Lignes</string>
+    <string name="msg_style_sample_in">Message reçu</string>
+    <string name="msg_style_sample_out">Message envoyé</string>
+    <string name="msg_style_apply_all">Appliquer à toutes les discussions</string>
+    <string name="msg_style_reset">Revenir au style commun</string>
 </resources>

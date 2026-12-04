@@ -222,6 +222,25 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
         )
     }
 
+/** Remplace la couleur des bulles envoyées dans une discussion personnalisée. */
+@Composable
+fun ChatColors(bubble: Accent?, content: @Composable () -> Unit) {
+    val courantes = LocalFindayColors.current
+    // Mêmes dosages que le thème général, pour garder les contrastes (CDC 20).
+    val couleurs = if (bubble == null) {
+        courantes
+    } else {
+        courantes.copy(
+            bubbleSent = if (courantes.isDark) {
+                lerp(Color(0xFF0F1722), bubble.dark, 0.30f)
+            } else {
+                lerp(Color.White, bubble.light, 0.17f)
+            },
+        )
+    }
+    CompositionLocalProvider(LocalFindayColors provides couleurs, content = content)
+}
+
 private val base = Typography()
 
 /**

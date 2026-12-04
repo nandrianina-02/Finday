@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.finday.app.core.theme.Accent
+import com.finday.app.core.theme.ChatStyle
 import com.finday.app.core.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -219,6 +220,27 @@ class Preferences(private val context: Context) {
     suspend fun setRechargeYas(v: String) = context.dataStore.edit { it[K.rechargeYas] = v }
     suspend fun setRechargeOrange(v: String) = context.dataStore.edit { it[K.rechargeOrange] = v }
     suspend fun setRechargeAirtel(v: String) = context.dataStore.edit { it[K.rechargeAirtel] = v }
+
+    private val styleCommun = stringPreferencesKey("chat_style")
+    private fun styleDe(threadId: Long) = stringPreferencesKey("chat_style_$threadId")
+
+    /** Style d'une discussion : le sien, sinon celui commun à toutes. */
+    fun chatStyle(threadId: Long): Flow<ChatStyle> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { ChatStyle.decode(it[styleDe(threadId)] ?: it[styleCommun]) }
+
+    suspend fun setChatStyle(threadId: Long, v: ChatStyle) =
+        context.dataStore.edit { it[styleDe(threadId)] = v.encode() }
+
+    /** Retour au style commun. */
+    suspend fun clearChatStyle(threadId: Long) = context.dataStore.edit { it.remove(styleDe(threadId)) }
+
+    /** Applique le style partout et efface les choix propres à chaque discussion. */
+    suspend fun setChatStyleForAll(v: ChatStyle) = context.dataStore.edit { p ->
+        p.asMap().keys.map { it.name }.filter { it.startsWith("chat_style_") }
+            .forEach { p.remove(stringPreferencesKey(it)) }
+        p[styleCommun] = v.encode()
+    }
 
     /** Réinitialisation des préférences (CDC 15) ; garde l'accueil déjà vu. */
     suspend fun reset() = context.dataStore.edit {

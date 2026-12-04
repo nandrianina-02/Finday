@@ -191,4 +191,17 @@
     <string name="msg_mark_unread">Mark as unread</string>
     <string name="msg_read_needs_role">Finday must be the default SMS app to change read status.</string>
     <string name="msg_money_title">Mobile money log</string>
+    <string name="msg_style_title">Customize conversation</string>
+    <string name="msg_style_color">Sent bubble color</string>
+    <string name="msg_style_background">Background</string>
+    <string name="msg_style_default">App color</string>
+    <string name="msg_style_plain">Plain</string>
+    <string name="msg_style_tint">Tinted</string>
+    <string name="msg_style_gradient">Gradient</string>
+    <string name="msg_style_dots">Dots</string>
+    <string name="msg_style_lines">Lines</string>
+    <string name="msg_style_sample_in">Received message</string>
+    <string name="msg_style_sample_out">Sent message</string>
+    <string name="msg_style_apply_all">Apply to all conversations</string>
+    <string name="msg_style_reset">Back to the shared style</string>
 </resources>

@@ -191,4 +191,17 @@
     <string name="msg_mark_unread">Mariho ho tsy voavaky</string>
     <string name="msg_read_needs_role">Tsy maintsy ho fampiharana SMS fototra i Finday vao afaka manova ny fanamarihana famakiana.</string>
     <string name="msg_money_title">Rakitra mobile money</string>
+    <string name="msg_style_title">Hanamboatra ny resaka</string>
+    <string name="msg_style_color">Lokon\'ny hafatra nalefa</string>
+    <string name="msg_style_background">Afara</string>
+    <string name="msg_style_default">Loko fototra</string>
+    <string name="msg_style_plain">Tsotra</string>
+    <string name="msg_style_tint">Miloko</string>
+    <string name="msg_style_gradient">Miova tsikelikely</string>
+    <string name="msg_style_dots">Teboka</string>
+    <string name="msg_style_lines">Tsipika</string>
+    <string name="msg_style_sample_in">Hafatra voaray</string>
+    <string name="msg_style_sample_out">Hafatra nalefa</string>
+    <string name="msg_style_apply_all">Ampiharina amin\'ny resaka rehetra</string>
+    <string name="msg_style_reset">Miverina amin\'ny endrika iombonana</string>
 </resources>

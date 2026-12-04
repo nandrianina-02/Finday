@@ -88,6 +88,9 @@ import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
 import com.finday.app.core.system.Roles
+import com.finday.app.core.theme.ChatColors
+import com.finday.app.core.theme.ChatStyle
+import androidx.compose.material.icons.outlined.Palette
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.AvatarKind
@@ -167,6 +170,7 @@ fun ConversationScreen(
     }
 
     var menu by remember { mutableStateOf(false) }
+    var personnaliser by rememberSaveable { mutableStateOf(false) }
     var reponses by remember { mutableStateOf(false) }
     var choixSim by remember { mutableStateOf(false) }
     var simManuelle by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -182,6 +186,8 @@ fun ConversationScreen(
     var dialogueSourdine by remember { mutableStateOf(false) }
     val etoiles by vm.starredKeys.collectAsStateWithLifecycle()
 
+    val styleFlux = remember(tid) { c.prefs.chatStyle(tid) }
+    val style by styleFlux.collectAsStateWithLifecycle(ChatStyle())
     val premiere = adresses.firstOrNull().orEmpty()
     val contact = if (adresses.size == 1) index.find(premiere) else null
     val titre = conv?.title ?: contact?.name ?: adresses.joinToString(", ") { PhoneNumbers.pretty(it) }
@@ -440,6 +446,14 @@ fun ConversationScreen(
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.msg_style_title)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Palette, null) },
+                                    onClick = {
+                                        menu = false
+                                        personnaliser = true
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.msg_notification_sound)) },
                                     leadingIcon = { Icon(Icons.Outlined.MusicNote, null) },
                                     onClick = {
@@ -550,7 +564,7 @@ fun ConversationScreen(
                 onAction = { nav.editContact(number = premiere) },
                 onDismiss = { bandeauInconnuFerme = true },
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().chatBackground(style)) {
                 when {
                     messages == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                     elements.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -577,6 +591,7 @@ fun ConversationScreen(
                     ) {
                       val densite = LocalDensity.current
                       CompositionLocalProvider(LocalDensity provides Density(densite.density, densite.fontScale * zoomTexte)) {
+                      ChatColors(style.bubble) {
                       LazyColumn(
                         state = listState,
                         reverseLayout = true,
@@ -628,6 +643,7 @@ fun ConversationScreen(
                         }
                     }
                       }
+                      }
                       // Pourcentage affiché pendant le pincement, puis effacé.
                       androidx.compose.animation.AnimatedVisibility(
                           visible = indicateurZoom,
@@ -652,6 +668,20 @@ fun ConversationScreen(
             }
         }
     }
+    }
+
+    if (personnaliser) {
+        ChatStyleSheet(
+            style = style,
+            onChange = { scope.launch { c.prefs.setChatStyle(tid, it) } },
+            onApplyAll = {
+                haptics.confirm()
+                personnaliser = false
+                scope.launch { c.prefs.setChatStyleForAll(style) }
+            },
+            onReset = { scope.launch { c.prefs.clearChatStyle(tid) } },
+            onDismiss = { personnaliser = false },
+        )
     }
 
     if (dialogueSourdine) {

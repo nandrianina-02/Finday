@@ -6,7 +6,7 @@
     <string name="chg_intro">Version installée : %1$s. Les changements, du plus récent au plus ancien. Cette liste est intégrée à Finday : elle s\'affiche sans connexion.</string>
 
     <string name="chg_20261204_title">Recharge par carte et historique des versions</string>
-    <string name="chg_20261204_items">Recharge par carte : l\'opérateur est reconnu d\'après le format de recharge imprimé et la couleur de la carte (Yas, Orange, Airtel)\nHistorique des versions dans À propos et aide\nMessages, appels et contacts : le libellé du bouton en bas à droite réapparaît dès que vous remontez dans la liste</string>
+    <string name="chg_20261204_items">Recharge par carte : l\'opérateur est reconnu d\'après le format de recharge imprimé et la couleur de la carte (Yas, Orange, Airtel)\nHistorique des versions dans À propos et aide\nMessages, appels et contacts : le libellé du bouton en bas à droite réapparaît dès que vous remontez dans la liste\nDiscussions : couleur des bulles et fond personnalisables</string>
 
     <string name="chg_20261203_title">Recharge, mobile money et anniversaires</string>
     <string name="chg_20261203_items">Recharge par carte à gratter depuis le clavier : la caméra lit le code\nCodes de recharge par défaut de chaque opérateur ; recharge Orange par appel\nCarnet mobile money calculé sur le téléphone à partir des SMS MVola, Orange Money et Airtel Money\nOpérateur affiché à côté des numéros\nRappel de rappeler, blocage par préfixe, statistiques d\'appels et de SMS\nMessages importants et conversations privées protégées\nAnniversaires et QR code de contact\nThème noir profond, sauvegarde automatique, mise à jour intégrée facultative</string>
