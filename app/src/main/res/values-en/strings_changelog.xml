@@ -6,7 +6,7 @@
     <string name="chg_intro">Installed version: %1$s. Changes, from newest to oldest. This list is built into Finday, so it shows without a connection.</string>
 
     <string name="chg_20261204_title">Card recharge and version history</string>
-    <string name="chg_20261204_items">Card recharge: the operator is recognized from the printed recharge format and the card color (Yas, Orange, Airtel)\nVersion history in About and help</string>
+    <string name="chg_20261204_items">Card recharge: the operator is recognized from the printed recharge format and the card color (Yas, Orange, Airtel)\nVersion history in About and help\nMessages, calls and contacts: the label of the bottom right button comes back as soon as you scroll up</string>
 
     <string name="chg_20261203_title">Recharge, mobile money and birthdays</string>
     <string name="chg_20261203_items">Scratch card recharge from the keypad: the camera reads the code\nDefault recharge codes for each operator; Orange recharge by call\nMobile money ledger computed on the phone from MVola, Orange Money and Airtel Money SMS\nOperator shown next to phone numbers\nCall-back reminders, blocking by prefix, call and SMS statistics\nImportant messages and protected private conversations\nBirthdays and contact QR code\nDeep black theme, automatic backup, optional built-in update</string>

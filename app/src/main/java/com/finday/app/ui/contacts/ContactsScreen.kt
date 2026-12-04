@@ -271,7 +271,10 @@ fun ContactsScreen() {
             (i downTo 0).firstNotNullOfOrNull { (entrees.getOrNull(it) as? Entry.Header)?.letter }
         }
     }
-    val enHaut by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    // Libellé replié en descendant, rouvert dès qu'on remonte (et toujours en haut).
+    val enHaut by remember {
+        derivedStateOf { !listState.canScrollBackward || !listState.lastScrolledForward }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult

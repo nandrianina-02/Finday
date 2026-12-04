@@ -390,7 +390,10 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
             }
         },
         floatingActionButton = {
-            val etendu by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+            // Libellé replié en descendant, rouvert dès qu'on remonte (et toujours en haut).
+            val etendu by remember {
+                derivedStateOf { !listState.canScrollBackward || !listState.lastScrolledForward }
+            }
             androidx.compose.animation.AnimatedVisibility(
                 visible = selection.isEmpty() && perm.granted,
                 enter = scaleIn(tween(200), initialScale = 0.85f) + fadeIn(tween(200)),

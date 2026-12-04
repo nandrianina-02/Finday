@@ -243,7 +243,10 @@ fun CallsScreen() {
         }
     }
 
-    val enHaut by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    // Libellé replié en descendant, rouvert dès qu'on remonte (et toujours en haut).
+    val enHaut by remember {
+        derivedStateOf { !listState.canScrollBackward || !listState.lastScrolledForward }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
