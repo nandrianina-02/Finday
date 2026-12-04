@@ -157,9 +157,10 @@
     <string name="stats_legend_sms">SMS</string>
     <string name="recharge_scan">Hampiditra fahana amin\'ny karatra kosehina</string>
     <string name="recharge_title">Fampidirana fahana</string>
-    <string name="recharge_hint">Apetraho ao anaty efajoro ny kaody voakosoka. Miditra avy hatrany ny fahana rehefa voavaky ny kaody.</string>
+    <string name="recharge_hint">Apetraho ao anaty efajoro ny kaody voakosoka. Aseho vetivety ny kaody voavaky, dia miditra ho azy ny fahana.</string>
     <string name="recharge_privacy">Vakiana ao amin\'ny finday ny kaody ary tsy voatahiry mihitsy.</string>
     <string name="recharge_found">Kaody voavaky</string>
+    <string name="recharge_verify">Fahana %1$s mandeha ho azy. Hamarino ny kaody; mialà amin\'ny efijery raha hanafoana.</string>
     <string name="recharge_sending">Ampidirina ny fahana %1$s</string>
     <string name="recharge_response">Valin\'ny opérateur</string>
     <string name="recharge_opened_menu">Miseho ao amin\'ny varavarankelin\'i Android ny valin\'ny opérateur.</string>

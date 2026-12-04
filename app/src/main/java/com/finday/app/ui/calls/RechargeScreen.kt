@@ -10,6 +10,7 @@ import android.telephony.TelephonyManager
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.Preview
@@ -94,13 +95,17 @@ import com.finday.app.core.util.Operator
 import com.finday.app.core.util.Operators
 import com.finday.app.data.recharge.CardColors
 import com.finday.app.data.recharge.CardReader
+import com.finday.app.core.log.Journal
 import com.finday.app.data.recharge.RechargeCode
+import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.StableReading
 import com.finday.app.data.sim.Sim
 import com.finday.app.ui.navigation.LocalNavigator
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /** Zone lue, en fractions de l'aperçu : une bande horizontale, là où se trouve le code gratté. */
@@ -109,8 +114,12 @@ private const val CADRE_LARGEUR = 0.86f
 private const val CADRE_HAUT = 0.36f
 private const val CADRE_HAUTEUR = 0.14f
 
+/** Durée d'affichage du code lu avant l'envoi automatique : le temps de le lire des yeux, pas plus. */
+private const val DELAI_VERIF_MS = 1200L
+
 private sealed interface Etat {
     data object Lecture : Etat
+    data class Verif(val code: String, val operateur: Operator) : Etat
     data class Envoi(val code: String, val operateur: Operator?) : Etat
     data class Reponse(val code: String, val texte: String) : Etat
 }
@@ -146,6 +155,36 @@ fun RechargeScreen() {
     var choixOperateur by remember { mutableStateOf<String?>(null) }
     val tailleVue = remember { AtomicReference(Size.Zero) }
     val analyse = remember { AtomicBoolean(true) }
+
+    // Lecteurs et fils créés dès l'ouverture : le modèle se charge pendant que la carte est
+    // placée, pas à la première image. Un second lecteur lit le texte de la carte (opérateur)
+    // pendant que le premier lit les chiffres.
+    val lecteur = remember { CardReader(context) }
+    val lecteurMarque = remember { CardReader(context) }
+    val executeur = remember { Executors.newSingleThreadExecutor() }
+    val executeurMarque = remember { Executors.newSingleThreadExecutor() }
+    val stable = remember { StableReading(2) }
+    val marqueTexte = remember { AtomicReference<Operator?>(null) }
+    val marqueEnCours = remember { AtomicBoolean(false) }
+    val tentativesMarque = remember { AtomicInteger(0) }
+    val chrono = remember { AtomicReference(ScanTimer()) }
+    val liaison = remember { AtomicReference<Pair<ProcessCameraProvider, Array<UseCase>>?>(null) }
+    LaunchedEffect(camera.granted) {
+        if (camera.granted) {
+            executeur.execute { lecteur.open() }
+            executeurMarque.execute { lecteurMarque.open() }
+        }
+    }
+
+    /** Nouvelle lecture : l'écran redevient prêt, sans reste de la carte précédente. */
+    fun reprendre() {
+        etat = Etat.Lecture
+        marqueTexte.set(null)
+        tentativesMarque.set(0)
+        chrono.set(ScanTimer())
+        stable.reset()
+        analyse.set(true)
+    }
 
     // L'autorisation d'appeler sert à composer la recharge : demandée dès l'ouverture,
     // pour que l'envoi parte sans interruption une fois le code lu.
@@ -220,7 +259,8 @@ fun RechargeScreen() {
     fun codeLu(code: String, marque: Operator?) {
         haptics.confirm()
         val op = marque ?: operateurDe(simPour(null))
-        if (op == null) choixOperateur = code else envoyer(code, op)
+        // Le code s'affiche un instant avant l'envoi automatique ; quitter l'écran l'annule.
+        if (op == null) choixOperateur = code else etat = Etat.Verif(code, op)
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -244,9 +284,6 @@ fun RechargeScreen() {
                             fournisseur.addListener({
                                 val p = runCatching { fournisseur.get() }.getOrNull() ?: return@addListener
                                 val apercu = Preview.Builder().build().also { it.setSurfaceProvider(vue.surfaceProvider) }
-                                val lecteur = CardReader(context)
-                                val stable = StableReading(3)
-                                val executeur = Executors.newSingleThreadExecutor()
                                 var dernier = 0L
                                 val analyseur = ImageAnalysis.Builder()
                                     // 1280 x 720 : par défaut CameraX analyse en 640 x 480, trop flou
@@ -269,20 +306,71 @@ fun RechargeScreen() {
                                         if (!analyse.get() || maintenant - dernier < 150) return@setAnalyzer
                                         dernier = maintenant
                                         if (!lecteur.open()) return@setAnalyzer
+                                        val minuteur = chrono.get()
+                                        minuteur.imageRecue()
                                         val brute = image.toBitmap()
                                         val droite = tourner(brute, image.imageInfo.rotationDegrees)
                                         val zone = zoneDuCadre(droite, tailleVue.get()) ?: return@setAnalyzer
-                                        val code = stable.offer(RechargeCode.extract(lecteur.readDigits(zone)))
+                                        val debutLecture = System.nanoTime()
+                                        val lu = RechargeCode.extract(lecteur.readDigits(zone))
+                                        minuteur.lecture((System.nanoTime() - debutLecture) / 1_000_000)
+                                        if (lu != null) {
+                                            minuteur.codeVu()
+                                            // La carte est en place : on lit son texte en parallèle, une fois ou deux,
+                                            // pour que l'opérateur soit connu quand le code sera confirmé. La couleur
+                                            // décide déjà Airtel et Yas : seule Orange (carte crème) en a besoin.
+                                            if (tentativesMarque.get() < 2 && marqueTexte.get() == null &&
+                                                marqueEnCours.compareAndSet(false, true)
+                                            ) {
+                                                val vignette = reduire(droite)
+                                                if (couleurDe(vignette) != null) {
+                                                    marqueEnCours.set(false)
+                                                } else {
+                                                    tentativesMarque.incrementAndGet()
+                                                    executeurMarque.execute {
+                                                        try {
+                                                            if (lecteurMarque.open()) {
+                                                                marqueTexte.set(RechargeCode.brandOf(lecteurMarque.readText(vignette)))
+                                                            }
+                                                        } catch (_: Throwable) {
+                                                        } finally {
+                                                            marqueEnCours.set(false)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        val code = stable.offer(lu)
                                         if (code != null && analyse.compareAndSet(true, false)) {
-                                            // Chemin rapide : couleur de la carte et longueur du code concordent
-                                            // (Airtel, Yas), sans lire le texte, qui est la partie la plus lente.
-                                            // Sinon une lecture du texte libre (nom, format de recharge imprimé),
-                                            // puis la couleur à défaut : la carte Yas ne porte aucun nom.
+                                            minuteur.codeConfirme()
+                                            // Opérateur, du plus rapide au plus lent : couleur et longueur du code
+                                            // concordent (Airtel, Yas) ; sinon le texte déjà lu en parallèle (attendu
+                                            // s'il est en cours) ; sinon une lecture directe ; la couleur à défaut :
+                                            // la carte Yas ne porte aucun nom.
+                                            val debutMarque = System.nanoTime()
                                             val petite = reduire(droite)
                                             val couleur = couleurDe(petite)
-                                            val marque = RechargeCode.brandFromColorAndLength(couleur, code.length)
-                                                ?: RechargeCode.brandOf(lecteur.readText(petite))
-                                                ?: couleur
+                                            var etape = "couleur"
+                                            var marque = RechargeCode.brandFromColorAndLength(couleur, code.length)
+                                            if (marque == null) {
+                                                var attente = 0
+                                                while (marqueTexte.get() == null && marqueEnCours.get() && attente < 60) {
+                                                    Thread.sleep(50)
+                                                    attente++
+                                                }
+                                                marque = marqueTexte.get()
+                                                etape = "texte en parallele"
+                                            }
+                                            if (marque == null) {
+                                                marque = RechargeCode.brandOf(lecteur.readText(petite))
+                                                etape = "texte direct"
+                                            }
+                                            if (marque == null && couleur != null) {
+                                                marque = couleur
+                                                etape = "couleur seule"
+                                            }
+                                            if (marque == null) etape = "aucun"
+                                            minuteur.operateur(etape, (System.nanoTime() - debutMarque) / 1_000_000)
                                             stable.reset()
                                             ContextCompat.getMainExecutor(context).execute { codeLu(code, marque) }
                                         }
@@ -295,6 +383,7 @@ fun RechargeScreen() {
                                 runCatching {
                                     p.unbindAll()
                                     cameraActive = p.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, apercu, analyseur)
+                                    liaison.set(p to arrayOf<UseCase>(apercu, analyseur))
                                 }
                             }, ContextCompat.getMainExecutor(context))
                         }
@@ -354,6 +443,15 @@ fun RechargeScreen() {
                             textAlign = TextAlign.Center,
                         )
                     }
+                    is Etat.Verif -> {
+                        CodeAffiche(e.code)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.recharge_verify, e.operateur.label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     is Etat.Envoi -> {
                         CodeAffiche(e.code)
                         Spacer(Modifier.height(12.dp))
@@ -377,8 +475,7 @@ fun RechargeScreen() {
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = {
                             haptics.tap()
-                            etat = Etat.Lecture
-                            analyse.set(true)
+                            reprendre()
                         }) { Text(stringResource(R.string.recharge_again)) }
                     }
                 }
@@ -386,14 +483,35 @@ fun RechargeScreen() {
         }
     }
 
+    // Code affiché un instant, puis envoi automatique. Quitter l'écran annule la tâche : rien ne part.
+    (etat as? Etat.Verif)?.let { v ->
+        LaunchedEffect(v) {
+            delay(DELAI_VERIF_MS)
+            Journal.event("scan_recharge", chrono.get().resume(DELAI_VERIF_MS))
+            envoyer(v.code, v.operateur)
+            // Format ou autorisation manquants : un dialogue ou une demande s'est ouvert, la lecture reprend.
+            if (etat is Etat.Verif) etat = Etat.Lecture
+        }
+    }
+
     DisposableEffect(Unit) {
-        onDispose { runCatching { cameraActive?.cameraControl?.enableTorch(false) } }
+        onDispose {
+            runCatching { cameraActive?.cameraControl?.enableTorch(false) }
+            analyse.set(false)
+            // La caméra s'arrête avec l'écran : sinon l'analyse continuerait en arrière-plan.
+            runCatching { liaison.get()?.let { (p, cas) -> p.unbind(*cas) } }
+            // Chaque lecteur est fermé sur son propre fil, après la lecture en cours, jamais pendant.
+            executeur.execute { lecteur.close() }
+            executeur.shutdown()
+            executeurMarque.execute { lecteurMarque.close() }
+            executeurMarque.shutdown()
+        }
     }
 
     // Opérateur introuvable (carte sans marque lisible, SIM inconnue) : on le demande.
     choixOperateur?.let { code ->
         AlertDialog(
-            onDismissRequest = { choixOperateur = null; etat = Etat.Lecture; analyse.set(true) },
+            onDismissRequest = { choixOperateur = null; reprendre() },
             title = { Text(stringResource(R.string.recharge_pick_operator)) },
             text = {
                 Column {
@@ -410,7 +528,7 @@ fun RechargeScreen() {
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { choixOperateur = null; etat = Etat.Lecture; analyse.set(true) }) { Text(stringResource(R.string.common_cancel)) } },
+            dismissButton = { TextButton(onClick = { choixOperateur = null; reprendre() }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
@@ -419,7 +537,7 @@ fun RechargeScreen() {
         var saisie by remember(op) { mutableStateOf(format(op).ifBlank { "" }) }
         val valide = RechargeCode.isValidTemplate(saisie)
         AlertDialog(
-            onDismissRequest = { formatPour = null; etat = Etat.Lecture; analyse.set(true) },
+            onDismissRequest = { formatPour = null; reprendre() },
             title = { Text(stringResource(R.string.recharge_format_title, op.label)) },
             text = {
                 Column {
@@ -450,7 +568,7 @@ fun RechargeScreen() {
                     }
                 }) { Text(stringResource(R.string.recharge_format_save)) }
             },
-            dismissButton = { TextButton(onClick = { formatPour = null; etat = Etat.Lecture; analyse.set(true) }) { Text(stringResource(R.string.common_cancel)) } },
+            dismissButton = { TextButton(onClick = { formatPour = null; reprendre() }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }

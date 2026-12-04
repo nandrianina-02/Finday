@@ -2,6 +2,7 @@ package com.finday.app
 
 import com.finday.app.core.util.Operator
 import com.finday.app.data.recharge.CardColors
+import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.StableReading
 import org.junit.Assert.assertEquals
@@ -152,5 +153,33 @@ class RechargeCodeTest {
         assertNull(s.offer("112"))
         assertNull(s.offer("112"))
         assertEquals("112", s.offer("112"))
+    }
+}
+
+class ScanTimerTest {
+    @Test
+    fun resumeSansChiffreDeCarte() {
+        var t = 0L
+        val timer = ScanTimer { t }
+        t = 700; timer.imageRecue()
+        t = 900; timer.imageRecue() // seule la première compte
+        t = 2000; timer.codeVu()
+        timer.lecture(300); timer.lecture(500)
+        t = 2800; timer.codeConfirme()
+        timer.operateur("couleur", 4)
+        t = 4000
+        val r = timer.resume(1200)
+        assertEquals(
+            "1re image=700ms, code vu a=2000ms, confirme apres=800ms (lectures=2 moy=400ms max=500ms), " +
+                "operateur=couleur 4ms, verification=1200ms, envoi apres=2000ms depuis le code vu",
+            r,
+        )
+    }
+
+    @Test
+    fun resumeAvantToute_lecture() {
+        val r = ScanTimer { 0L }.resume(1200)
+        assertTrue(r.contains("code vu a=-1ms"))
+        assertTrue(r.contains("lectures=0 moy=0ms"))
     }
 }

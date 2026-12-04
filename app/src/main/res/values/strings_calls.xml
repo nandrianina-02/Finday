@@ -163,9 +163,10 @@
     <string name="stats_legend_sms">SMS</string>
     <string name="recharge_scan">Recharger avec une carte à gratter</string>
     <string name="recharge_title">Recharge par carte</string>
-    <string name="recharge_hint">Placez le code gratté dans le cadre. La recharge part dès que le code est lu.</string>
+    <string name="recharge_hint">Placez le code gratté dans le cadre. Le code lu s\'affiche un instant, puis la recharge part toute seule.</string>
     <string name="recharge_privacy">Le code est lu sur le téléphone et n\'est jamais enregistré.</string>
     <string name="recharge_found">Code lu</string>
+    <string name="recharge_verify">Recharge %1$s automatique. Vérifiez le code ; quittez l\'écran pour annuler.</string>
     <string name="recharge_sending">Recharge %1$s en cours</string>
     <string name="recharge_response">Réponse de l\'opérateur</string>
     <string name="recharge_opened_menu">La réponse de l\'opérateur s\'affiche dans la fenêtre d\'Android.</string>
