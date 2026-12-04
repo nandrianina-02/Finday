@@ -137,6 +137,7 @@ object SettingsSections {
     const val QUICK_REPLIES = "quick_replies"
     const val STORAGE = "storage"
     const val ABOUT = "about"
+    const val CHANGELOG = "changelog"
 }
 
 private fun enc(s: String?): String = Uri.encode(s.orEmpty())

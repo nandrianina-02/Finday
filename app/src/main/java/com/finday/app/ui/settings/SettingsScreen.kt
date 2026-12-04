@@ -224,6 +224,7 @@ fun SettingsSectionScreen(section: String) {
         SettingsSections.QUICK_REPLIES -> QuickRepliesSection()
         SettingsSections.STORAGE -> StorageSection()
         SettingsSections.ABOUT -> AboutSection()
+        SettingsSections.CHANGELOG -> ChangelogSection()
         else -> SettingsScreen()
     }
 }

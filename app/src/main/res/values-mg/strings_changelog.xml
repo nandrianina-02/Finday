@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tantaran'ny dikan-teny : fanovana iray isaky ny andalana. -->
+    <string name="chg_title">Tantaran\'ny dikan-teny</string>
+    <string name="chg_hint">Ny niova tao amin\'ny Finday</string>
+    <string name="chg_intro">Dikan-teny napetraka: %1$s. Ny fanovana, manomboka amin\'ny vaovao indrindra. Ao anaty Finday ity lisitra ity, ka hita na tsy misy fifandraisana.</string>
+
+    <string name="chg_20261204_title">Fampidirana fahana amin\'ny karatra sy tantaran\'ny dikan-teny</string>
+    <string name="chg_20261204_items">Fampidirana fahana amin\'ny karatra: fantatra ny opérateur avy amin\'ny endrika voasoratra sy ny lokon\'ny karatra (Yas, Orange, Airtel)\nTantaran\'ny dikan-teny ao amin\'ny Mombamomba sy fanampiana</string>
+
+    <string name="chg_20261203_title">Fahana, mobile money ary tsingerin-taona</string>
+    <string name="chg_20261203_items">Fampidirana fahana amin\'ny karatra kosehina avy amin\'ny kitendry: vakin\'ny fakan-tsary ny kaody\nKaody fampidirana fahana ho an\'ny opérateur tsirairay; Orange amin\'ny alalan\'ny antso\nMobile money kajiana ao amin\'ny finday avy amin\'ny SMS MVola, Orange Money ary Airtel Money\nAseho eo anilan\'ny laharana ny opérateur\nFampahatsiahivana hiantso indray, antontan\'isa momba ny antso sy ny SMS\nHafatra manan-danja sy resaka miafina voaaro\nTsingerin-taona sy QR code ho an\'ny mpifandray\nLohahevitra mainty lalina, tahiry mandeha ho azy, fanavaozana ao anaty Finday (tsy voatery)</string>
+
+    <string name="chg_20261202_title">Fandefasana voalahatra, MMS ary fidirana mora</string>
+    <string name="chg_20261202_items">Fandefasana SMS voalahatra\nKitendry nohatsaraina, meno USSD sokafan\'i Android, zoom ny resaka\nFanampiana rehefa tsy azo apetraka ho fototra ny Finday\nMMS: rakitra miaraka, vondrona, sarin\'ny mpifandray\nTablette, pliable ary widget\nFidirana mora: soratra lehibe, faritra azo tsindrina, mpamaky efijery\nFanatsarana farany: tsindry-pangovitra, fikarohana mihetsika, mpijery sary</string>
+
+    <string name="chg_20261201_title">Dikan-teny voalohany</string>
+    <string name="chg_20261201_items">Hafatra, antso ary mpifandray\nFikarohana ankapobeny, fanidiana ary tahiry eo an-toerana\nMMS: fandraisana, fisintonana ary fandefasana sary\nFiteny anglisy sy malagasy, fifidianana ny fiteny ao amin\'ny Finday\nHetsika amin\'ny fidirana sy fivoahan\'ny pejy</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Version history: one change per line in each list. -->
+    <string name="chg_title">Version history</string>
+    <string name="chg_hint">What changed in Finday</string>
+    <string name="chg_intro">Installed version: %1$s. Changes, from newest to oldest. This list is built into Finday, so it shows without a connection.</string>
+
+    <string name="chg_20261204_title">Card recharge and version history</string>
+    <string name="chg_20261204_items">Card recharge: the operator is recognized from the printed recharge format and the card color (Yas, Orange, Airtel)\nVersion history in About and help</string>
+
+    <string name="chg_20261203_title">Recharge, mobile money and birthdays</string>
+    <string name="chg_20261203_items">Scratch card recharge from the keypad: the camera reads the code\nDefault recharge codes for each operator; Orange recharge by call\nMobile money ledger computed on the phone from MVola, Orange Money and Airtel Money SMS\nOperator shown next to phone numbers\nCall-back reminders, blocking by prefix, call and SMS statistics\nImportant messages and protected private conversations\nBirthdays and contact QR code\nDeep black theme, automatic backup, optional built-in update</string>
+
+    <string name="chg_20261202_title">Scheduled sending, MMS and accessibility</string>
+    <string name="chg_20261202_items">Scheduled sending of SMS\nImproved keypad, USSD menu opened by Android, conversation zoom\nHelp when the default app role is blocked\nSharing to MMS, attachments, groups, contact photo\nTablets, foldables and widget\nAccessibility: screen reader, contrast, touch targets, large text\nFinishing touches: rounded sheet, vibrations, animated scrolling, photo viewer</string>
+
+    <string name="chg_20261201_title">First versions</string>
+    <string name="chg_20261201_items">Messages, calls and contacts\nGlobal search, lock and local backup\nMMS: receiving, downloading and sending photos\nEnglish and Malagasy, language choice in Finday\nPage enter and exit animations</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Historique des versions : un changement par ligne dans chaque liste. -->
+    <string name="chg_title">Historique des versions</string>
+    <string name="chg_hint">Ce qui a changé dans Finday</string>
+    <string name="chg_intro">Version installée : %1$s. Les changements, du plus récent au plus ancien. Cette liste est intégrée à Finday : elle s\'affiche sans connexion.</string>
+
+    <string name="chg_20261204_title">Recharge par carte et historique des versions</string>
+    <string name="chg_20261204_items">Recharge par carte : l\'opérateur est reconnu d\'après le format de recharge imprimé et la couleur de la carte (Yas, Orange, Airtel)\nHistorique des versions dans À propos et aide</string>
+
+    <string name="chg_20261203_title">Recharge, mobile money et anniversaires</string>
+    <string name="chg_20261203_items">Recharge par carte à gratter depuis le clavier : la caméra lit le code\nCodes de recharge par défaut de chaque opérateur ; recharge Orange par appel\nCarnet mobile money calculé sur le téléphone à partir des SMS MVola, Orange Money et Airtel Money\nOpérateur affiché à côté des numéros\nRappel de rappeler, blocage par préfixe, statistiques d\'appels et de SMS\nMessages importants et conversations privées protégées\nAnniversaires et QR code de contact\nThème noir profond, sauvegarde automatique, mise à jour intégrée facultative</string>
+
+    <string name="chg_20261202_title">Envoi programmé, MMS et accessibilité</string>
+    <string name="chg_20261202_items">Envoi programmé des SMS\nClavier amélioré, menu USSD ouvert par Android, zoom des discussions\nAide quand le rôle d\'application par défaut est bloqué\nPartage vers MMS, pièces jointes, groupes, photo de contact\nTablettes, pliables et widget\nAccessibilité : lecteur d\'écran, contrastes, zones tactiles, grands textes\nFinitions : feuille arrondie, vibrations, défilement animé, visionneuse de photos</string>
+
+    <string name="chg_20261201_title">Premières versions</string>
+    <string name="chg_20261201_items">Messages, appels et contacts\nRecherche globale, verrouillage et sauvegarde locale\nMMS : réception, téléchargement et envoi de photos\nAnglais et malgache, choix de la langue dans Finday\nAnimations d\'entrée et de sortie des pages</string>
+</resources>

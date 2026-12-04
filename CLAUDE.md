@@ -33,6 +33,9 @@ l'APK. Vérifier que la construction est verte après chaque envoi
 
 - Interface, commentaires et messages en français. Commentaires « pourquoi »,
   avec la section du cahier des charges (« CDC 7 »).
+- Historique des versions : à chaque modification visible par l'utilisateur, ajouter une
+  entrée en tête de `core/update/Changelog.kt` et ses textes dans
+  `strings_changelog.xml` (français, anglais, malgache), un changement par ligne.
 - Textes de l'interface dans `res/values/strings*.xml` (un fichier par
   domaine, clés préfixées) pour permettre le malgache et l'anglais (CDC 15).
 - Ne jamais journaliser le contenu d'un message, un numéro, un code OTP ou

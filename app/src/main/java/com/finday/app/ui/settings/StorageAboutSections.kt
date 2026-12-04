@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayCircleOutline
@@ -41,6 +42,8 @@ import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.SettingRow
+import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.navigation.SettingsSections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,6 +122,7 @@ internal fun StorageSection() {
 internal fun AboutSection() {
     val context = LocalContext.current
     val container = context.app
+    val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     var confirmeReset by remember { mutableStateOf(false) }
     var batterieOk by remember { mutableStateOf(Reliability.isIgnoringBatteryOptimizations(context)) }
@@ -168,6 +172,14 @@ internal fun AboutSection() {
                 title = stringResource(R.string.app_name),
                 subtitle = stringResource(R.string.set_about_version, BuildConfig.VERSION_NAME),
                 icon = Icons.Outlined.Info,
+            )
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.chg_title),
+                subtitle = stringResource(R.string.chg_hint),
+                icon = Icons.Outlined.History,
+                onClick = { nav.settings(SettingsSections.CHANGELOG) },
             )
         }
         item { ListDivider() }
