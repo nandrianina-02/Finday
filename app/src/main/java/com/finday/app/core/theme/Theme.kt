@@ -1,6 +1,10 @@
 package com.finday.app.core.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -224,20 +228,17 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
 
 /** Remplace la couleur des bulles envoyées dans une discussion personnalisée. */
 @Composable
-fun ChatColors(bubble: Accent?, content: @Composable () -> Unit) {
+fun ChatColors(bubble: Accent?, animate: Boolean = true, content: @Composable () -> Unit) {
     val courantes = LocalFindayColors.current
     // Mêmes dosages que le thème général, pour garder les contrastes (CDC 20).
-    val couleurs = if (bubble == null) {
-        courantes
-    } else {
-        courantes.copy(
-            bubbleSent = if (courantes.isDark) {
-                lerp(Color(0xFF0F1722), bubble.dark, 0.30f)
-            } else {
-                lerp(Color.White, bubble.light, 0.17f)
-            },
-        )
+    val cible = when {
+        bubble == null -> courantes.bubbleSent
+        courantes.isDark -> lerp(Color(0xFF0F1722), bubble.dark, 0.30f)
+        else -> lerp(Color.White, bubble.light, 0.17f)
     }
+    // Fondu entre deux couleurs ; immédiat à l'ouverture de la discussion.
+    val envoyee by animateColorAsState(cible, if (animate) tween(220) else snap(), label = "bulle")
+    val couleurs = courantes.copy(bubbleSent = envoyee)
     CompositionLocalProvider(LocalFindayColors provides couleurs, content = content)
 }
 

@@ -84,6 +84,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
@@ -187,7 +189,11 @@ fun ConversationScreen(
     val etoiles by vm.starredKeys.collectAsStateWithLifecycle()
 
     val styleFlux = remember(tid) { c.prefs.chatStyle(tid) }
-    val style by styleFlux.collectAsStateWithLifecycle(ChatStyle())
+    val styleLu by styleFlux.collectAsStateWithLifecycle(null as ChatStyle?)
+    val style = styleLu ?: ChatStyle()
+    // Pas de fondu au premier affichage : le style enregistré apparaît tel quel.
+    var stylePret by remember { mutableStateOf(false) }
+    LaunchedEffect(styleLu != null) { if (styleLu != null) stylePret = true }
     val premiere = adresses.firstOrNull().orEmpty()
     val contact = if (adresses.size == 1) index.find(premiere) else null
     val titre = conv?.title ?: contact?.name ?: adresses.joinToString(", ") { PhoneNumbers.pretty(it) }
@@ -564,7 +570,13 @@ fun ConversationScreen(
                 onAction = { nav.editContact(number = premiere) },
                 onDismiss = { bandeauInconnuFerme = true },
             )
-            Box(Modifier.weight(1f).fillMaxWidth().chatBackground(style)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Fond sur sa propre couche : il change en fondu sans toucher aux messages.
+                styleLu?.let { lu ->
+                    Crossfade(lu, Modifier.matchParentSize(), tween(220), label = "fond") {
+                        Box(Modifier.fillMaxSize().chatBackground(it))
+                    }
+                }
                 when {
                     messages == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                     elements.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -591,7 +603,7 @@ fun ConversationScreen(
                     ) {
                       val densite = LocalDensity.current
                       CompositionLocalProvider(LocalDensity provides Density(densite.density, densite.fontScale * zoomTexte)) {
-                      ChatColors(style.bubble) {
+                      ChatColors(style.bubble, animate = stylePret) {
                       LazyColumn(
                         state = listState,
                         reverseLayout = true,

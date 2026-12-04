@@ -8,20 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -34,11 +26,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.semantics.heading
 import com.finday.app.R
+import com.finday.app.core.ui.rememberHaptics
+import com.finday.app.ui.settings.AccentDisk
+import com.finday.app.ui.settings.accentName
 import com.finday.app.core.theme.Accent
 import com.finday.app.core.theme.ChatBackground
 import com.finday.app.core.theme.ChatColors
@@ -99,9 +94,10 @@ internal fun ChatStyleSheet(
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val haptics = rememberHaptics()
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Text(stringResource(R.string.msg_style_title), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
+            Text(stringResource(R.string.msg_style_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             ChatColors(style.bubble) {
                 Column(
                     Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -119,27 +115,30 @@ internal fun ChatStyleSheet(
                 }
             }
             Text(stringResource(R.string.msg_style_color), style = SectionLabelStyle, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                (listOf<Accent?>(null) + Accent.entries).forEach { accent ->
-                    val couleur = accent?.let { if (FindayTheme.colors.isDark) it.dark else it.light }
-                        ?: MaterialTheme.colorScheme.primary
-                    val nom = accent?.key ?: stringResource(R.string.msg_style_default)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(48.dp).clip(CircleShape).background(couleur)
-                                .selectable(selected = style.bubble == accent, role = Role.RadioButton) {
-                                    onChange(style.copy(bubble = accent))
-                                }
-                                .semantics { contentDescription = nom },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (style.bubble == accent) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.surface)
-                        }
-                        // L'accent de l'application est nommé, pour le distinguer des couleurs fixes.
-                        if (accent == null) {
-                            Text(nom, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
-                        }
-                    }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = style.bubble == null,
+                    onClick = {
+                        haptics.tap()
+                        onChange(style.copy(bubble = null))
+                    },
+                    label = { Text(stringResource(R.string.msg_style_default)) },
+                )
+                Accent.entries.forEach { accent ->
+                    // Mêmes pastilles que le réglage de la couleur d'accent.
+                    AccentDisk(
+                        accent = accent,
+                        selected = style.bubble == accent,
+                        label = accentName(accent),
+                        onClick = {
+                            haptics.tap()
+                            onChange(style.copy(bubble = accent))
+                        },
+                    )
                 }
             }
             Text(stringResource(R.string.msg_style_background), style = SectionLabelStyle, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
@@ -147,13 +146,15 @@ internal fun ChatStyleSheet(
                 ChatBackground.entries.forEach { fond ->
                     FilterChip(
                         selected = style.background == fond,
-                        onClick = { onChange(style.copy(background = fond)) },
+                        onClick = {
+                            haptics.tap()
+                            onChange(style.copy(background = fond))
+                        },
                         label = { Text(stringResource(fond.label())) },
                     )
                 }
             }
-            Box(Modifier.height(12.dp).width(1.dp))
-            TextButton(onClick = onApplyAll) { Text(stringResource(R.string.msg_style_apply_all)) }
+            TextButton(onClick = onApplyAll, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.msg_style_apply_all)) }
             TextButton(onClick = onReset) { Text(stringResource(R.string.msg_style_reset)) }
         }
     }

@@ -247,7 +247,7 @@ private fun LanguageRow() {
 }
 
 @Composable
-private fun AccentDisk(accent: Accent, selected: Boolean, label: String, onClick: () -> Unit) {
+internal fun AccentDisk(accent: Accent, selected: Boolean, label: String, onClick: () -> Unit) {
     val couleur = if (FindayTheme.colors.isDark) accent.dark else accent.light
     val anneau by animateDpAsState(if (selected) 3.dp else 0.dp, tween(180), label = "anneau")
     Box(
