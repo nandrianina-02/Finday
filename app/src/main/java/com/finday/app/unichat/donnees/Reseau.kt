@@ -131,6 +131,16 @@ interface UniChatApi {
     @POST("api/cles/liaisons/{canal}/historique")
     suspend fun finirHistorique(@Path("canal") canal: String, @Body fin: FinHistorique)
 
+    // --- Connexion d'un navigateur par QR code (FINDAY.md section 9) ---------------------
+
+    /** 404 : ce n'est pas une connexion en attente (navigateur déjà connecté au compte). */
+    @GET("api/auth/qr/{canal}/infos")
+    suspend fun infosConnexionQr(@Path("canal") canal: String): InfosConnexionQr
+
+    /** Ouvre la session du navigateur sur ce compte ; la liaison standard suit. */
+    @POST("api/auth/qr/{canal}/approuver")
+    suspend fun approuverConnexionQr(@Path("canal") canal: String)
+
     // --- Appareils connectés au compte ---------------------------------------------------
 
     @GET("api/sessions")

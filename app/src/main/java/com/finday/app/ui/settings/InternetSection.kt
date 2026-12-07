@@ -136,8 +136,20 @@ internal fun InternetSection() {
     var etapeLiaison by remember { mutableStateOf<String?>(null) }
     var erreurLiaison by remember { mutableStateOf<String?>(null) }
 
-    fun relier(contenu: String) {
-        if (etapeLiaison != null) return
+    // Navigateur qui attend d'être connecté à ce compte : rien ne part sans un « oui » explicite.
+    var connexionQr by remember { mutableStateOf<Pair<String, com.finday.app.unichat.donnees.InfosConnexionQr>?>(null) }
+
+    fun relier(contenu: String, dejaApprouve: Boolean = false) {
+        if (etapeLiaison != null || connexionQr != null) return
+        if (modeDonneur && !dejaApprouve) {
+            etapeLiaison = context.getString(R.string.internet_liaison_etape_lecture)
+            scope.launch {
+                val infos = internet.connexionNavigateurEnAttente(contenu)
+                etapeLiaison = null
+                if (infos != null) connexionQr = contenu to infos else relier(contenu, dejaApprouve = true)
+            }
+            return
+        }
         etapeLiaison = context.getString(R.string.internet_liaison_etape_lecture)
         erreurLiaison = null
         scope.launch {
@@ -167,6 +179,39 @@ internal fun InternetSection() {
             onFermer = { if (etapeLiaison == null) lecteurOuvert = false },
         )
     }
+
+    // Après le lecteur : la confirmation doit passer au-dessus de lui.
+    connexionQr?.let { (contenu, infos) ->
+        val lieu = listOfNotNull(infos.ville, infos.pays).joinToString(", ")
+        ConfirmDialog(
+            title = stringResource(R.string.web_login_title),
+            text = stringResource(
+                R.string.web_login_text,
+                infos.appareil.ifBlank { stringResource(R.string.web_login_unknown) } + if (lieu.isNotEmpty()) " ($lieu)" else "",
+            ),
+            confirmLabel = stringResource(R.string.web_login_confirm),
+            destructive = false,
+            onConfirm = {
+                connexionQr = null
+                etapeLiaison = context.getString(R.string.internet_liaison_etape_lecture)
+                scope.launch {
+                    when (val r = internet.approuverConnexionNavigateur(contenu)) {
+                        Resultat.Reussi -> {
+                            etapeLiaison = null
+                            relier(contenu, dejaApprouve = true)
+                        }
+                        is Resultat.Echec -> {
+                            haptics.reject()
+                            etapeLiaison = null
+                            erreurLiaison = r.message.ifBlank { context.getString(R.string.internet_erreur_reessayer) }
+                        }
+                    }
+                }
+            },
+            onDismiss = { connexionQr = null },
+        )
+    }
+
 
     if (confirmeDeconnexion) {
         ConfirmDialog(

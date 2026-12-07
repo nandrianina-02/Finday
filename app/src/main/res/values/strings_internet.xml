@@ -136,4 +136,8 @@
     <string name="web_sent_channel">SMS envoyés depuis le web</string>
     <string name="web_sent_notif_title">SMS envoyé depuis UniChat web</string>
     <string name="web_sent_notif_text">À %1$s. Si ce n\'est pas vous, déconnectez le navigateur.</string>
+    <string name="web_login_title">Connecter ce navigateur ?</string>
+    <string name="web_login_text">%1$s sera connecté à votre compte. Il pourra lire vos messages Internet et vos SMS synchronisés, et envoyer des SMS depuis ce téléphone. N\'acceptez que si c\'est votre propre ordinateur.</string>
+    <string name="web_login_confirm">Connecter</string>
+    <string name="web_login_unknown">Un navigateur</string>
 </resources>

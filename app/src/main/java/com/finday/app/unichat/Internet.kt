@@ -436,6 +436,31 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * sous une clé que seuls les deux appareils connaissent. Rien à envoyer
      * comme historique : les messages Internet restent sur les appareils.
      */
+    /**
+     * Le code lu vient-il d'un navigateur qui attend d'être connecté (écran de
+     * connexion d'UniChat web) ? Rend ce qu'il faut montrer pour confirmer,
+     * ou null : code d'une liaison ordinaire, ou serveur injoignable (la
+     * liaison habituelle dira alors ce qui ne va pas).
+     */
+    suspend fun connexionNavigateurEnAttente(contenuQr: String): com.finday.app.unichat.donnees.InfosConnexionQr? {
+        val code = com.finday.app.unichat.chiffrement.lireCode(contenuQr) ?: return null
+        if (code.role != com.finday.app.unichat.chiffrement.RoleLiaison.RECEVEUR || !connecte()) return null
+        return api { infosConnexionQr(code.canal) }.getOrNull()
+    }
+
+    /** Connecte le navigateur à ce compte : sa session s'ouvre, la liaison donneur suit. */
+    suspend fun approuverConnexionNavigateur(contenuQr: String): Resultat {
+        val code = com.finday.app.unichat.chiffrement.lireCode(contenuQr)
+            ?: return Resultat.Echec(contexte.getString(R.string.internet_erreur_reessayer), "code_invalide")
+        return api { approuverConnexionQr(code.canal) }.fold(
+            onSuccess = {
+                Journal.event("internet_connexion_qr", "approuvee")
+                Resultat.Reussi
+            },
+            onFailure = { echec(it) },
+        )
+    }
+
     suspend fun donnerAppareil(contenuQr: String, etape: (String) -> Unit): Resultat {
         if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
         if (_chiffrement.value != EtatChiffrement.PRET) {

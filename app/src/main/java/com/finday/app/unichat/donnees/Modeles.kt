@@ -245,3 +245,12 @@ data class AppareilConnecte(
 
 @Serializable
 data class ListeAppareilsConnectes(val appareils: List<AppareilConnecte> = emptyList())
+
+/** Navigateur qui attend d'être connecté par Finday : ce que l'utilisateur doit reconnaître avant d'accepter. */
+@Serializable
+data class InfosConnexionQr(
+    val appareil: String = "",
+    val ville: String? = null,
+    val pays: String? = null,
+    val expireLe: Long = 0,
+)
