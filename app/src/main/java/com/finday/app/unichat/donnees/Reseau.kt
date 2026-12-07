@@ -49,7 +49,7 @@ class IntercepteurJeton(private val stockage: StockageJeton) : Interceptor {
     }
 }
 
-/** Seules les routes dont la messagerie de Finday a besoin : pas de groupes à créer ni de gestion des appareils connectés. */
+/** Seules les routes dont la messagerie de Finday a besoin : groupes (lecture et création), pas de gestion avancée. */
 interface UniChatApi {
     /** Connexion Google native, première étape : le nonce que Google placera dans son jeton. */
     @POST("api/auth/natif/nonce")
@@ -192,6 +192,14 @@ interface UniChatApi {
     /** Le groupe dans la forme du web (Groupe, packages/shared) : il se range tel quel dans la base. */
     @GET("api/groupes/{id}")
     suspend fun groupe(@Path("id") id: String): JsonObject
+
+    /** Crée le groupe (réponse 201 : le groupe dans la forme du web). Les membres doivent être de mes contacts. */
+    @POST("api/groupes")
+    suspend fun creerGroupe(@Body creation: CreationGroupe): JsonObject
+
+    /** Idempotent côté serveur ; la réponse est la carte de la personne. */
+    @POST("api/contacts")
+    suspend fun ajouterContact(@Body ajout: AjoutContact): JsonObject
 
     // --- Découverte des contacts et réveil ---------------------------------------------
 

@@ -141,4 +141,22 @@
     <string name="web_login_confirm">Ampifandraiso</string>
     <string name="web_login_unknown">Navigateur iray</string>
     <string name="internet_sent_by_internet">Tsy lasa ny SMS : nalefa tamin\'ny Internet ny hafatra.</string>
+
+    <!-- Kaonty tsy fantatra, fanasana ary vondrona Internet -->
+    <string name="internet_compte_sans_nom">Kaonty UniChat</string>
+    <string name="internet_compte_sous_titre">Kaonty Internet, tsy fantatra ny laharana</string>
+    <string name="internet_inviter">Asaivo hampiasa Finday</string>
+    <string name="internet_invite_texte">Mampiasa Finday aho ho an\'ny hafatra sy ny antso. Apetraho eto izy: %1$s</string>
+    <string name="internet_groupe_sans_nom">Vondrona Internet</string>
+    <string name="internet_groupe_sous_titre">Vondrona Internet</string>
+    <string name="internet_groupe_evenement">Hetsika ao amin\'ny vondrona</string>
+    <string name="internet_auteur_inconnu">Mpikambana</string>
+    <string name="internet_groupe_creer">Hamorona vondrona Internet</string>
+    <string name="internet_groupe_creer_aide">Resaka voaaro eo amin\'ireo olona %1$d ireo</string>
+    <string name="internet_groupe_creer_action">Hamorona</string>
+    <string name="internet_groupe_nom">Anaran\'ny vondrona</string>
+    <string name="internet_groupe_nom_requis">Omeo anarana ny vondrona.</string>
+    <string name="internet_groupe_membres_requis">Fidio farafaharatsiny olona iray.</string>
+    <string name="internet_groupe_trop_membres">Mpikambana %1$d ambony indrindra, anao ao anatiny.</string>
+    <string name="internet_inviter_aide">Alefaso ny rohy fametrahana</string>
 </resources>

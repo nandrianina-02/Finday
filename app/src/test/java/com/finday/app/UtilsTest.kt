@@ -37,6 +37,15 @@ class PhoneNumbersTest {
     }
 
     @Test
+    fun adressesInternesNeSontJamaisComposables() {
+        assertTrue(PhoneNumbers.isInternal("unichat:123e4567-e89b-12d3-a456-426614174000"))
+        assertTrue(PhoneNumbers.isInternal("groupe:42"))
+        assertFalse(PhoneNumbers.isDialable("unichat:123e4567-e89b-12d3-a456-426614174000"))
+        assertFalse(PhoneNumbers.isDialable("groupe:4242"))
+        assertFalse(PhoneNumbers.isInternal("+261341234567"))
+    }
+
+    @Test
     fun miseEnForme() {
         assertEquals("034 12 345 67", PhoneNumbers.pretty("0341234567"))
         assertEquals("+261 34 12 345 67", PhoneNumbers.pretty("+261341234567"))

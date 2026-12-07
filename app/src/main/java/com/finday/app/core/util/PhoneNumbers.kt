@@ -35,9 +35,22 @@ object PhoneNumbers {
         return digits.isNotEmpty() && digits.length <= 6 && !address.trim().startsWith("+")
     }
 
+    /** Préfixe de l'adresse interne d'un compte Internet sans numéro connu (« unichat:<utilisateurId> »). */
+    const val INTERNAL_ACCOUNT = "unichat:"
+
+    /** Préfixe de l'adresse interne d'un groupe Internet (« groupe:<id> »). */
+    const val INTERNAL_GROUP = "groupe:"
+
+    /**
+     * Adresse interne de la messagerie Internet : ce n'est pas un numéro, elle
+     * ne doit jamais atteindre un envoi de SMS, un appel ou un blocage.
+     */
+    fun isInternal(address: String?): Boolean =
+        address != null && (address.startsWith(INTERNAL_ACCOUNT) || address.startsWith(INTERNAL_GROUP))
+
     /** Peut-on rappeler ou répondre à cette adresse ? */
     fun isDialable(address: String?): Boolean =
-        !address.isNullOrBlank() && !isAlphanumeric(address) && address.any { it.isDigit() }
+        !address.isNullOrBlank() && !isInternal(address) && !isAlphanumeric(address) && address.any { it.isDigit() }
 
     /** Code USSD ou MMI : commence par * ou #, se termine par #. */
     fun isUssd(input: String?): Boolean {

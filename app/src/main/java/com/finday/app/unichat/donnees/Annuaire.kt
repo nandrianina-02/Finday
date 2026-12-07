@@ -17,6 +17,7 @@ class Annuaire(private val api: UniChatApi, private val base: Base) {
     private val demandees = mutableSetOf<String>()
 
     fun nomPersonne(id: String): String? = base.personne(id)?.texteOuNul("nom")
+    fun pseudoPersonne(id: String): String? = base.personne(id)?.texteOuNul("pseudo")
     fun photoPersonne(id: String): String? = base.personne(id)?.texteOuNul("photo")
     fun nomGroupe(id: String): String? = base.groupe(id)?.texteOuNul("nom")
 

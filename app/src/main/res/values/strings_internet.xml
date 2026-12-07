@@ -141,4 +141,22 @@
     <string name="web_login_confirm">Connecter</string>
     <string name="web_login_unknown">Un navigateur</string>
     <string name="internet_sent_by_internet">Le SMS n\'est pas parti : message envoyé par Internet.</string>
+
+    <!-- Inconnus, invitation et groupes Internet -->
+    <string name="internet_compte_sans_nom">Compte UniChat</string>
+    <string name="internet_compte_sous_titre">Compte Internet, numéro inconnu</string>
+    <string name="internet_inviter">Inviter sur Finday</string>
+    <string name="internet_invite_texte">J\'utilise Finday pour mes messages et mes appels. Installe-le ici : %1$s</string>
+    <string name="internet_groupe_sans_nom">Groupe Internet</string>
+    <string name="internet_groupe_sous_titre">Groupe Internet</string>
+    <string name="internet_groupe_evenement">Activité du groupe</string>
+    <string name="internet_auteur_inconnu">Membre du groupe</string>
+    <string name="internet_groupe_creer">Créer un groupe Internet</string>
+    <string name="internet_groupe_creer_aide">Discussion chiffrée entre ces %1$d personnes</string>
+    <string name="internet_groupe_creer_action">Créer</string>
+    <string name="internet_groupe_nom">Nom du groupe</string>
+    <string name="internet_groupe_nom_requis">Donnez un nom au groupe.</string>
+    <string name="internet_groupe_membres_requis">Choisissez au moins une personne.</string>
+    <string name="internet_groupe_trop_membres">%1$d membres au maximum, vous compris.</string>
+    <string name="internet_inviter_aide">Envoyer le lien d\'installation</string>
 </resources>

@@ -39,7 +39,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Sms
+import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.Invitation
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
@@ -182,6 +185,8 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
     val lecture = rememberPermissionState(Perms.CONTACTS_READ)
     val ecriture = rememberPermissionState(Perms.CONTACTS)
     val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
+    val etatInternet by container.internet.etat.collectAsStateWithLifecycle()
+    val joignables by container.internet.contactsInternet.collectAsStateWithLifecycle()
 
     var detail by remember { mutableStateOf<ContactDetail?>(null) }
     var charge by remember { mutableStateOf(false) }
@@ -347,6 +352,20 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                         }
                                     }
                                 }
+                            }
+                        }
+                        // Messagerie Internet connectée, mais aucun de ses numéros n'est joignable par Internet : invitation par la feuille de partage.
+                        if (etatInternet is EtatCompte.Connecte && d.phones.any { PhoneNumbers.isDialable(it.number) } &&
+                            d.phones.none { joignables.isNotEmpty() && container.internet.contactPour(it.number) != null }
+                        ) {
+                            item(key = "inviter") {
+                                InfoRow(
+                                    icon = Icons.Outlined.PersonAdd,
+                                    primary = stringResource(R.string.internet_inviter),
+                                    secondary = stringResource(R.string.internet_inviter_aide),
+                                    onClick = { Invitation.partager(context) },
+                                    onLongClick = null,
+                                )
                             }
                         }
                         if (d.emails.isNotEmpty()) {
