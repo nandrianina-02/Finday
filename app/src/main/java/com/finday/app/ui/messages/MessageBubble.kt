@@ -202,6 +202,18 @@ internal fun MessageItem(
             .revealOnScroll(),
         horizontalAlignment = if (sortant) Alignment.End else Alignment.Start,
     ) {
+        // Groupe Internet : le nom de l'auteur précède son premier message d'une série (jamais pour les miens).
+        val auteur = m.author
+        if (auteur != null && !sortant && !item.olderSame) {
+            Text(
+                auteur,
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 12.dp, bottom = 2.dp),
+            )
+        }
         Box {
             if (asCard && !sortant) {
                 val forme = RoundedCornerShape(14.dp)

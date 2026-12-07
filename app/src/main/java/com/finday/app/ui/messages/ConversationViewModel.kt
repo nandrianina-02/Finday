@@ -1,5 +1,8 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.R
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.unichat.AdresseInterne
 import com.finday.app.unichat.ContactInternet
 import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.donnees.EtatChiffrement
@@ -49,6 +52,23 @@ internal class ConversationViewModel(
     private val _addresses = MutableStateFlow(listOfNotNull(addressArg?.takeIf { it.isNotBlank() }))
     val addresses: StateFlow<List<String>> = _addresses
 
+    /**
+     * Compte sans numéro (« unichat:<id> ») ou groupe Internet (« groupe:<id> ») : la conversation
+     * n'a ni fil SMS ni numéro. Aucun chemin SMS (fil système, envoi, blocage, programmation)
+     * ne doit la toucher ; seul le canal Internet existe.
+     */
+    private val idCompteInterne = AdresseInterne.idCompte(addressArg)
+    private val idGroupe = AdresseInterne.idGroupe(addressArg)
+    val internetSeul: Boolean = idCompteInterne != null || idGroupe != null
+    val estGroupe: Boolean = idGroupe != null
+
+    /** Nom UniChat du compte ou nom du groupe, quand la conversation est interne. */
+    val nomInterne: StateFlow<String?> = when {
+        idGroupe != null -> c.internet.nomGroupe(idGroupe)
+        idCompteInterne != null -> c.internet.nomPersonne(idCompteInterne)
+        else -> flowOf(null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val limit = MutableStateFlow(PAGE)
 
     private val _attachments = MutableStateFlow<List<Attachment>>(emptyList())
@@ -97,6 +117,16 @@ internal class ConversationViewModel(
             if (etat is EtatCompte.Connecte && adresses.size == 1) c.internet.contactPour(adresses.first()) else null
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /**
+     * Correspondant à un seul numéro, pas joignable par Internet alors que la messagerie est
+     * connectée : on peut l'inviter sur Finday (feuille de partage, jamais de SMS automatique).
+     */
+    val peutInviter: StateFlow<Boolean> =
+        combine(_addresses, c.internet.contactsInternet, c.internet.etat) { adresses, _, etat ->
+            etat is EtatCompte.Connecte && adresses.size == 1 && PhoneNumbers.isDialable(adresses.first()) &&
+                c.internet.contactPour(adresses.first()) == null
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Choix « SMS » forcé par l'utilisateur pour cette conversation (sinon : automatique). */
     private val _forcerSms = MutableStateFlow(false)
     val forcerSms: StateFlow<Boolean> = _forcerSms
@@ -116,8 +146,14 @@ internal class ConversationViewModel(
         if (ci == null) flowOf(emptyList()) else c.internet.messages(ci.utilisateurId)
     }
 
-    val messages: StateFlow<List<Message>?> = combine(messagesSms, messagesInternet, contactInternet) { sms, internet, ci ->
+    private val messagesGroupe = if (idGroupe != null) c.internet.messagesGroupe(idGroupe) else flowOf(emptyList<com.finday.app.unichat.MessageInternet>())
+
+    val messages: StateFlow<List<Message>?> = combine(messagesSms, messagesInternet, messagesGroupe, contactInternet) { sms, internet, groupe, ci ->
         if (sms == null) return@combine null
+        if (idGroupe != null) {
+            val inconnu = c.context.getString(R.string.internet_auteur_inconnu)
+            return@combine groupe.map { it.versMessage(_thread.value, addressArg.orEmpty(), inconnu) }
+        }
         if (internet.isEmpty() || ci == null) return@combine sms
         (sms + internet.map { it.versMessage(_thread.value, ci.numero) }).sortedByDescending { it.date }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -131,7 +167,7 @@ internal class ConversationViewModel(
 
     init {
         viewModelScope.launch {
-            if (_thread.value <= 0 && !addressArg.isNullOrBlank()) {
+            if (_thread.value <= 0 && !addressArg.isNullOrBlank() && !internetSeul) {
                 val t = c.sms.threadIdFor(listOf(addressArg))
                 if (t > 0) _thread.value = t
             }
@@ -142,7 +178,7 @@ internal class ConversationViewModel(
                 c.sms.draft(draftKey())?.let { if (text.value.isEmpty()) text.value = it }
             }
             pret = true
-            _addresses.value.singleOrNull()?.let { _blocked.value = c.blocks.isBlocked(it) }
+            if (!internetSeul) _addresses.value.singleOrNull()?.let { _blocked.value = c.blocks.isBlocked(it) }
         }
         // Brouillon enregistré après 600 ms sans frappe.
         viewModelScope.launch {
@@ -190,6 +226,7 @@ internal class ConversationViewModel(
 
     /** Programme le texte saisi pour [at] (texte seul : les MMS ne sont pas programmables). */
     fun schedule(at: Long, subscriptionId: Int) {
+        if (internetSeul) return
         val corps = text.value.trim()
         val dest = _addresses.value
         if (corps.isEmpty() || dest.isEmpty()) return
@@ -210,6 +247,10 @@ internal class ConversationViewModel(
         val dest = _addresses.value
         val pieces = _attachments.value
         if (corps.isEmpty() && pieces.isEmpty() || dest.isEmpty()) return
+        if (internetSeul) {
+            envoyerParInternet(corps)
+            return
+        }
         text.value = ""
         _attachments.value = emptyList()
         val internet = contactInternet.value?.takeIf { parInternet.value && pieces.isEmpty() }
@@ -241,9 +282,35 @@ internal class ConversationViewModel(
         }
     }
 
+    /**
+     * Envoi d'une conversation sans numéro (compte inconnu, groupe) : Internet seulement. En cas
+     * d'échec le texte revient dans la saisie, jamais de SMS de repli vers une adresse qui n'est pas un numéro.
+     */
+    private fun envoyerParInternet(corps: String) {
+        if (corps.isEmpty()) return
+        text.value = ""
+        _attachments.value = emptyList()
+        c.scope.launch {
+            c.sms.deleteDraft(draftKey())
+            val parti = when {
+                idGroupe != null -> c.internet.envoyerGroupe(idGroupe, corps)
+                idCompteInterne != null -> c.internet.envoyer(idCompteInterne, corps)
+                else -> false
+            }
+            if (!parti) {
+                if (text.value.isEmpty()) text.value = corps
+                _events.emit(ConversationEvent.SEND_FAILED)
+            }
+        }
+    }
+
     fun retry(m: Message) {
         c.scope.launch {
             if (m.viaInternet) {
+                if (internetSeul) {
+                    if (m.internetId == null || !c.internet.reessayer(m.internetId)) _events.emit(ConversationEvent.RETRY_FAILED)
+                    return@launch
+                }
                 val ci = contactInternet.value
                 if (ci == null || !c.internet.envoyer(ci.utilisateurId, m.body)) _events.emit(ConversationEvent.RETRY_FAILED)
                 return@launch
@@ -269,6 +336,7 @@ internal class ConversationViewModel(
     }
 
     fun markRead() {
+        idGroupe?.let { c.internet.marquerLuGroupe(it) }
         contactInternet.value?.let { c.internet.marquerLu(it.utilisateurId) }
         val t = _thread.value
         if (t <= 0) return
@@ -279,6 +347,7 @@ internal class ConversationViewModel(
     }
 
     fun toggleBlock() {
+        if (internetSeul) return
         val a = _addresses.value.singleOrNull() ?: return
         viewModelScope.launch {
             if (_blocked.value) c.blocks.unblock(a) else c.blocks.block(a)
@@ -292,6 +361,7 @@ internal class ConversationViewModel(
     }
 
     fun setCategory(category: Category) {
+        if (internetSeul) return
         val a = _addresses.value.singleOrNull() ?: return
         viewModelScope.launch { c.sms.setCategory(a, category) }
     }

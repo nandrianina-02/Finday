@@ -111,6 +111,7 @@ import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.Box as BoiteMessage
 import com.finday.app.data.sms.Message
 import com.finday.app.sms.MessageNotifier
+import com.finday.app.unichat.Invitation
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.SettingsSections
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -149,6 +150,10 @@ fun ConversationScreen(
     // Messagerie Internet (UniChat) : correspondant joignable, et canal choisi.
     val joignable by vm.contactInternet.collectAsStateWithLifecycle()
     val parInternet by vm.parInternet.collectAsStateWithLifecycle()
+    // Compte sans numéro ou groupe : adresse interne, canal Internet seul, aucun chemin SMS.
+    val internetSeul = vm.internetSeul
+    val nomInterne by vm.nomInterne.collectAsStateWithLifecycle()
+    val peutInviter by vm.peutInviter.collectAsStateWithLifecycle()
     val index by c.contacts.index.collectAsStateWithLifecycle()
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     val sims by c.sims.sims.collectAsStateWithLifecycle()
@@ -201,15 +206,19 @@ fun ConversationScreen(
     LaunchedEffect(styleLu?.textScale) { zoomTexte = styleLu?.textScale ?: c.prefs.current().conversationZoom }
     LaunchedEffect(styleLu != null) { if (styleLu != null) stylePret = true }
     val premiere = adresses.firstOrNull().orEmpty()
-    val contact = if (adresses.size == 1) index.find(premiere) else null
-    val titre = conv?.title ?: contact?.name ?: adresses.joinToString(", ") { PhoneNumbers.pretty(it) }
+    val contact = if (adresses.size == 1 && !internetSeul) index.find(premiere) else null
+    val titre = if (internetSeul) {
+        nomInterne ?: stringResource(if (vm.estGroupe) R.string.internet_groupe_sans_nom else R.string.internet_compte_sans_nom)
+    } else {
+        conv?.title ?: contact?.name ?: adresses.joinToString(", ") { PhoneNumbers.pretty(it) }
+    }
     val categorieActuelle = conv?.category
         ?: Categorizer.categorize(premiere, messages?.firstOrNull { !it.isOutgoing }?.body, contact != null)
     val enCartes = adresses.size == 1 && Categorizer.showsAsCards(categorieActuelle)
-    val peutRepondre = adresses.any { PhoneNumbers.isDialable(it) }
+    val peutRepondre = internetSeul || adresses.any { PhoneNumbers.isDialable(it) }
     val inconnu = adresses.size == 1 && contact == null && PhoneNumbers.isDialable(premiere)
     val kind = when {
-        adresses.size > 1 -> AvatarKind.GROUP
+        adresses.size > 1 || vm.estGroupe -> AvatarKind.GROUP
         PhoneNumbers.isShortCode(premiere) -> AvatarKind.SERVICE
         else -> AvatarKind.PERSON
     }
@@ -250,6 +259,9 @@ fun ConversationScreen(
     LaunchedEffect(visible, tid, dernierMessage) {
         if (visible && tid > 0) {
             MessageNotifier.activeThreadId = tid
+            vm.markRead()
+        } else if (visible && (internetSeul || joignable != null)) {
+            // Conversation sans fil SMS : seuls les messages Internet sont à marquer lus.
             vm.markRead()
         }
     }
@@ -371,7 +383,7 @@ fun ConversationScreen(
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = adresses.size == 1) {
+                            .clickable(enabled = adresses.size == 1 && !internetSeul) {
                                 when {
                                     contact != null -> nav.contact(contact.id)
                                     PhoneNumbers.isDialable(premiere) -> nav.editContact(number = premiere)
@@ -404,6 +416,17 @@ fun ConversationScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
+                            } else if (internetSeul) {
+                                Text(
+                                    when {
+                                        vm.estGroupe -> stringResource(R.string.internet_groupe_sous_titre)
+                                        joignable?.pseudo != null -> "@" + joignable?.pseudo
+                                        else -> stringResource(R.string.internet_compte_sous_titre)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
@@ -421,7 +444,7 @@ fun ConversationScreen(
                             Icon(Icons.Outlined.Call, stringResource(R.string.common_call))
                         }
                     }
-                    Box {
+                    if (!internetSeul) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (inconnu) {
@@ -431,6 +454,16 @@ fun ConversationScreen(
                                     onClick = {
                                         menu = false
                                         nav.editContact(number = premiere)
+                                    },
+                                )
+                            }
+                            if (peutInviter) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.internet_inviter)) },
+                                    leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) },
+                                    onClick = {
+                                        menu = false
+                                        Invitation.partager(context)
                                     },
                                 )
                             }
@@ -534,6 +567,21 @@ fun ConversationScreen(
         bottomBar = {
           ChatAccent(style.bubble) {
             when {
+                internetSeul -> Composer(
+                    value = champ,
+                    onValueChange = {
+                        champ = it
+                        vm.text.value = it.text
+                    },
+                    onSend = {
+                        haptics.confirm()
+                        vm.send(-1)
+                    },
+                    segments = 1,
+                    simLabel = null,
+                    onSimClick = null,
+                    onQuickReplies = { haptics.tap(); reponses = true },
+                )
                 !peutRepondre && adresses.isNotEmpty() -> ComposerNotice(stringResource(R.string.msg_cannot_reply))
                 !parDefaut -> ComposerNotice(
                     text = stringResource(R.string.msg_not_default_compose),
@@ -777,6 +825,7 @@ fun ConversationScreen(
     details?.let { m ->
         MessageDetailsDialog(
             m = m,
+            adresse = if (PhoneNumbers.isInternal(m.address)) (if (m.isOutgoing) titre else m.author ?: titre) else PhoneNumbers.pretty(m.address),
             simLabel = c.sims.shortLabel(c.sims.bySubscription(m.subscriptionId)),
             onDismiss = { details = null },
         )
@@ -843,7 +892,7 @@ fun ConversationScreen(
  */
 private fun buildItems(list: List<Message>, today: String, yesterday: String): List<ChatItem> {
     fun proches(a: Message, b: Message) =
-        a.isOutgoing == b.isOutgoing &&
+        a.isOutgoing == b.isOutgoing && a.author == b.author &&
             abs(a.date - b.date) < 3 * 60_000L &&
             Dates.sameDay(a.date, b.date) &&
             a.box != BoiteMessage.FAILED && b.box != BoiteMessage.FAILED
@@ -865,14 +914,15 @@ private fun buildItems(list: List<Message>, today: String, yesterday: String): L
 
 /** Détails d'un message : date complète, sens, SIM, état réel (CDC 9). */
 @Composable
-private fun MessageDetailsDialog(m: Message, simLabel: String?, onDismiss: () -> Unit) {
+private fun MessageDetailsDialog(m: Message, adresse: String, simLabel: String?, onDismiss: () -> Unit) {
     val lignes = buildList {
-        add(stringResource(if (m.isOutgoing) R.string.msg_detail_to else R.string.msg_detail_from, PhoneNumbers.pretty(m.address)))
+        add(stringResource(if (m.isOutgoing) R.string.msg_detail_to else R.string.msg_detail_from, adresse))
         add(stringResource(if (m.isOutgoing) R.string.msg_detail_sent_at else R.string.msg_detail_received_at, Dates.full(m.date)))
         if (simLabel != null) add(simLabel)
         add(
             stringResource(
                 when {
+                    m.viaInternet -> R.string.internet_channel_internet
                     m.isMms -> R.string.msg_detail_type_mms
                     else -> R.string.msg_detail_type_sms
                 },

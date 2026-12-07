@@ -106,6 +106,7 @@ import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SearchPill
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Category
+import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.Conversation
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.SettingsSections
@@ -344,8 +345,8 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                         allPinned = choisies.isNotEmpty() && choisies.all { it.pinned },
                         allSpam = choisies.isNotEmpty() && choisies.all { it.spam },
                         archived = false,
-                        canCategorize = choisies.size == 1 && !choisies.first().isGroup,
-                        canBlock = choisies.any { !it.isGroup && it.address.isNotBlank() },
+                        canCategorize = choisies.size == 1 && !choisies.first().isGroup && !PhoneNumbers.isInternal(choisies.first().address),
+                        canBlock = choisies.any { !it.isGroup && it.address.isNotBlank() && !PhoneNumbers.isInternal(it.address) },
                         onClose = { selection = emptySet() },
                         onPin = {
                             actions.pin(choisies)
@@ -886,7 +887,7 @@ internal class SelectionActions(
     fun block(list: List<Conversation>) {
         haptics.reject()
         scope.launch {
-            val numeros = list.filter { !it.isGroup && it.address.isNotBlank() }
+            val numeros = list.filter { !it.isGroup && it.address.isNotBlank() && !PhoneNumbers.isInternal(it.address) }
             numeros.forEach { c.blocks.block(it.address) }
             c.sms.setSpam(numeros.map { it.threadId }, true)
             snackbar.showSnackbar(res.getString(R.string.msg_blocked_done))

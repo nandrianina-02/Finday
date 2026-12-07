@@ -9,8 +9,10 @@ import com.finday.app.unichat.chiffrement.deriver
 import com.finday.app.unichat.chiffrement.empreinteSha256
 import com.finday.app.unichat.chiffrement.texteVersOctets
 import com.finday.app.unichat.chiffrement.versHex
+import com.finday.app.unichat.donnees.AjoutContact
 import com.finday.app.unichat.donnees.CarteProfil
 import com.finday.app.unichat.donnees.CodeTelephone
+import com.finday.app.unichat.donnees.CreationGroupe
 import com.finday.app.unichat.donnees.Coffre
 import com.finday.app.unichat.donnees.ConnexionAnnulee
 import com.finday.app.unichat.donnees.DemandeConnexionTelephone
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -136,7 +139,25 @@ data class MessageInternet(
     val date: Long,
     val sortant: Boolean,
     val etat: EtatMessageInternet,
+    /** Nom de l'auteur, renseigné pour les messages reçus d'un groupe ; vide s'il n'est pas encore connu. */
+    val auteur: String = "",
 )
+
+/** Une discussion de groupe Internet, telle que la liste des conversations la montre. */
+data class ConversationGroupe(
+    val id: String,
+    val nom: String,
+    val dernierTexte: String,
+    val date: Long,
+    val nonLus: Int,
+)
+
+/** Issue d'une création de groupe : l'identifiant du groupe, ou le message à montrer. */
+sealed interface ResultatGroupe {
+    data class Cree(val id: String) : ResultatGroupe
+
+    data class Echec(val message: String) : ResultatGroupe
+}
 
 data class ConversationInternet(
     val utilisateurId: String,
@@ -242,9 +263,32 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Compte Internet d'un numéro du répertoire, d'après la dernière découverte. */
-    fun contactPour(numero: String?): ContactInternet? =
-        numero?.let { normaliserTelephone(it) }?.let { _contacts.value[it] }
+    /**
+     * Compte Internet d'un numéro du répertoire, d'après la dernière découverte.
+     * Une adresse interne (« unichat:<id> », compte sans numéro connu) se
+     * résout directement : son « numéro » reste l'adresse interne, jamais un
+     * numéro composable.
+     */
+    fun contactPour(numero: String?): ContactInternet? {
+        if (numero == null) return null
+        AdresseInterne.idCompte(numero)?.let { id ->
+            val annuaire = espace.value?.annuaire
+            return ContactInternet(id, annuaire?.nomPersonne(id) ?: "", annuaire?.pseudoPersonne(id), numero)
+        }
+        return normaliserTelephone(numero)?.let { _contacts.value[it] }
+    }
+
+    /** Nom UniChat d'un compte, suivi dans la base (null tant que le serveur ne l'a pas donné). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nomPersonne(utilisateurId: String): Flow<String?> =
+        espace.flatMapLatest { e ->
+            if (e == null) {
+                flowOf(null)
+            } else {
+                if (e.annuaire.nomPersonne(utilisateurId) == null) scope.launch { runCatching { e.annuaire.completer(listOf(utilisateurId)) } }
+                e.base.version.map { e.annuaire.nomPersonne(utilisateurId) }
+            }
+        }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     /**
      * Appel authentifié à l'API, pour les fonctions Finday qui vivent hors de
@@ -623,7 +667,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     private fun lireConversations(e: EspaceCompte): List<ConversationInternet> {
         val inconnus = mutableListOf<String>()
         val liste = e.base.discussions(e.moi).mapNotNull { d ->
-            // Les discussions de groupe ne font pas partie de ce lot ; une discussion effacée n'a plus d'aperçu.
+            // Les groupes ont leur propre lecture (conversationsGroupes) ; une discussion effacée n'a plus d'aperçu.
             if (!d.conversation.startsWith("d:") || d.dernier.texte("id").isEmpty()) return@mapNotNull null
             val parties = d.conversation.split(":")
             val autre = if (parties.getOrNull(1) == e.moi) parties.getOrNull(2) else parties.getOrNull(1)
@@ -684,6 +728,131 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     fun marquerLu(utilisateurId: String) {
         val e = espace.value ?: return
         e.messagerie.marquerLu(conversationDirecte(e.moi, utilisateurId))
+    }
+
+    // --- Groupes ---------------------------------------------------------------------------
+
+    /** Les discussions de groupe du compte, la plus récente en haut. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun conversationsGroupes(): Flow<List<ConversationGroupe>> =
+        espace.flatMapLatest { e ->
+            if (e == null) {
+                flowOf(emptyList<ConversationGroupe>())
+            } else {
+                e.base.version.map { lireGroupes(e) }
+            }
+        }.flowOn(Dispatchers.IO)
+
+    private fun lireGroupes(e: EspaceCompte): List<ConversationGroupe> {
+        val inconnus = mutableListOf<String>()
+        val liste = e.base.discussions(e.moi).mapNotNull { d ->
+            if (!d.conversation.startsWith("g:") || d.dernier.texte("id").isEmpty()) return@mapNotNull null
+            val id = d.conversation.removePrefix("g:")
+            val dernier = versMessage(d.dernier, e.moi)
+            val apercu = when {
+                // Création, ajout, départ : un événement n'a pas de texte, on dit seulement qu'il y a eu de l'activité.
+                dernier == null -> contexte.getString(R.string.internet_groupe_evenement)
+                dernier.sortant || dernier.texte.isEmpty() -> dernier.texte
+                else -> {
+                    val prenom = e.annuaire.nomPersonne(dernier.de)?.substringBefore(' ')
+                    if (prenom == null) inconnus += dernier.de
+                    if (prenom.isNullOrEmpty()) dernier.texte else "$prenom : ${dernier.texte}"
+                }
+            }
+            ConversationGroupe(
+                id = id,
+                nom = e.annuaire.nomGroupe(id) ?: "",
+                dernierTexte = apercu,
+                date = d.dernier.entier("le") ?: 0L,
+                nonLus = d.nonLus,
+            )
+        }
+        if (inconnus.isNotEmpty()) scope.launch { runCatching { e.annuaire.completer(inconnus) } }
+        return liste
+    }
+
+    /** Nom d'un groupe, suivi dans la base (null tant qu'il n'est pas connu). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nomGroupe(groupeId: String): Flow<String?> =
+        espace.flatMapLatest { e ->
+            if (e == null) flowOf(null) else e.base.version.map { e.annuaire.nomGroupe(groupeId) }
+        }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    /**
+     * Les messages d'un groupe, du plus récent au plus ancien. Les messages
+     * reçus portent le nom de leur auteur ; un nom encore inconnu est demandé
+     * au serveur, et l'écriture dans la base relance la lecture.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun messagesGroupe(groupeId: String): Flow<List<MessageInternet>> =
+        espace.flatMapLatest { e ->
+            if (e == null) {
+                flowOf(emptyList<MessageInternet>())
+            } else {
+                e.base.version.map {
+                    val inconnus = mutableSetOf<String>()
+                    val liste = e.base.messages("g:$groupeId").asReversed().mapNotNull { m ->
+                        val message = versMessage(m, e.moi) ?: return@mapNotNull null
+                        if (message.sortant) return@mapNotNull message
+                        val nom = e.annuaire.nomPersonne(message.de)
+                        if (nom == null) inconnus += message.de
+                        message.copy(auteur = nom ?: "")
+                    }
+                    if (inconnus.isNotEmpty()) scope.launch { runCatching { e.annuaire.completer(inconnus) } }
+                    liste
+                }
+            }
+        }.flowOn(Dispatchers.IO)
+
+    /** Écrit dans un groupe : chiffré pour chaque appareil de chaque membre, même file d'envoi qu'une discussion à deux. */
+    suspend fun envoyerGroupe(groupeId: String, texte: String): Boolean {
+        if (texte.isBlank() || !connecte() || !_messagerieAutorisee.value) return false
+        val e = ouvrirEspace() ?: return false
+        if (_chiffrement.value != EtatChiffrement.PRET) return false
+        e.messagerie.envoyer("g:$groupeId", texte)
+        return true
+    }
+
+    /** Un message en échec repart tel quel (même identifiant) : pas de doublon dans la discussion. */
+    fun reessayer(messageId: String): Boolean {
+        val e = espace.value ?: return false
+        e.messagerie.reessayer(messageId)
+        return true
+    }
+
+    fun marquerLuGroupe(groupeId: String) {
+        val e = espace.value ?: return
+        e.messagerie.marquerLu("g:$groupeId")
+    }
+
+    /**
+     * Crée un groupe avec ces comptes. Le serveur n'admet que mes contacts :
+     * chaque compte est d'abord ajouté à ma liste de contacts du serveur
+     * (sans effet s'il y est déjà), puis le groupe est créé et rangé dans la
+     * base, pour s'ouvrir tout de suite avec son nom.
+     */
+    suspend fun creerGroupe(nom: String, membres: Collection<String>): ResultatGroupe {
+        val propre = nom.trim()
+        if (propre.isEmpty()) return ResultatGroupe.Echec(contexte.getString(R.string.internet_groupe_nom_requis))
+        if (!connecte() || !_messagerieAutorisee.value) return ResultatGroupe.Echec(contexte.getString(R.string.internet_non_connecte))
+        val ids = membres.distinct().filter { it != moiId() }
+        if (ids.isEmpty()) return ResultatGroupe.Echec(contexte.getString(R.string.internet_groupe_membres_requis))
+        // Limite du serveur (LIMITES_GROUPE.membres) : 40 membres, moi compris.
+        if (ids.size > MEMBRES_MAX - 1) return ResultatGroupe.Echec(contexte.getString(R.string.internet_groupe_trop_membres, MEMBRES_MAX))
+        return try {
+            val e = ouvrirEspace() ?: return ResultatGroupe.Echec(contexte.getString(R.string.internet_non_connecte))
+            if (_chiffrement.value != EtatChiffrement.PRET) return ResultatGroupe.Echec(contexte.getString(R.string.internet_erreur_reessayer))
+            for (id in ids) session.connecte { reseau.api.ajouterContact(AjoutContact(id)) }.getOrThrow()
+            val groupe = session.connecte { reseau.api.creerGroupe(CreationGroupe(propre.take(NOM_GROUPE_MAX), ids)) }.getOrThrow()
+            e.annuaire.rangerGroupe(groupe)
+            Journal.event("internet_groupe", "cree")
+            ResultatGroupe.Cree(groupe.texte("id"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_groupe", e.javaClass.simpleName)
+            ResultatGroupe.Echec(messageErreur(contexte, e))
+        }
     }
 
     // --- Temps réel ---------------------------------------------------------------------
@@ -878,6 +1047,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_DECOUVERTE = "decouverte"
         const val CLE_NOTIFICATIONS = "notifications"
         const val SUJET_ANNONCES = "finday-annonces"
+        const val MEMBRES_MAX = 40
+        const val NOM_GROUPE_MAX = 100
     }
 }
 

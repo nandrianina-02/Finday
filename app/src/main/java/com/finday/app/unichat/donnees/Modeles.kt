@@ -99,6 +99,14 @@ data class GroupeCourt(val id: String, val nom: String)
 @Serializable
 data class ListeGroupes(val groupes: List<GroupeCourt>)
 
+/** Création d'un groupe (schemaCreationGroupe, packages/shared) : le nom, et les membres autres que moi. */
+@Serializable
+data class CreationGroupe(val nom: String, val membres: List<String>)
+
+/** Ajout d'une personne à mes contacts du serveur (schemaAjoutContact) : le serveur n'admet dans un groupe que mes contacts. */
+@Serializable
+data class AjoutContact(val id: String)
+
 // --- Envoi chiffré (Chiffreur.chiffrer, apps/web/src/lib/chiffrement.ts) ---------------
 
 @Serializable

@@ -106,7 +106,7 @@ internal fun categoryLabel(c: Category): String = stringResource(
 )
 
 internal fun avatarKind(c: Conversation): AvatarKind = when {
-    c.isGroup -> AvatarKind.GROUP
+    c.isGroup || c.address.startsWith(PhoneNumbers.INTERNAL_GROUP) -> AvatarKind.GROUP
     PhoneNumbers.isShortCode(c.address) -> AvatarKind.SERVICE
     else -> AvatarKind.PERSON
 }

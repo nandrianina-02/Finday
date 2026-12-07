@@ -30,6 +30,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import com.finday.app.core.ui.FindayLoader
+import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.ResultatGroupe
+import com.finday.app.unichat.donnees.EtatChiffrement
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +85,7 @@ import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.sms.SendResult
 import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.unichat.AdresseInterne
 import com.finday.app.ui.navigation.Routes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -107,6 +117,18 @@ fun ComposeScreen(to: String?, body: String?) {
     val conversations by c.sms.conversations.collectAsStateWithLifecycle()
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     val focus = remember { FocusRequester() }
+    // Groupe Internet : proposé quand tous les destinataires sont joignables par Internet.
+    val etatInternet by c.internet.etat.collectAsStateWithLifecycle()
+    val chiffrement by c.internet.chiffrement.collectAsStateWithLifecycle()
+    val autorisee by c.internet.messagerieAutorisee.collectAsStateWithLifecycle()
+    val joignables by c.internet.contactsInternet.collectAsStateWithLifecycle()
+    var dialogueGroupe by rememberSaveable { mutableStateOf(false) }
+    var nomGroupe by rememberSaveable { mutableStateOf("") }
+    var creationEnCours by remember { mutableStateOf(false) }
+    var erreurGroupe by remember { mutableStateOf<String?>(null) }
+    val comptesDuGroupe = destinataires.mapNotNull { d -> c.internet.contactPour(d)?.utilisateurId }.distinct()
+    val peutGroupe = plusieurs && joignables.isNotEmpty() && destinataires.size >= 2 && comptesDuGroupe.size == destinataires.size &&
+        etatInternet is EtatCompte.Connecte && chiffrement == EtatChiffrement.PRET && autorisee
     var resultats by remember { mutableStateOf<List<Contact>>(emptyList()) }
     // Pièces partagées depuis une autre application ou jointes ici (CDC 7, 8) :
     // la conversation choisie les reprend, ou l'envoi groupé les emporte.
@@ -191,6 +213,35 @@ fun ComposeScreen(to: String?, body: String?) {
         },
         bottomBar = {
             if (plusieurs && destinataires.isNotEmpty()) {
+              Column {
+                AnimatedVisibility(peutGroupe) {
+                    Column {
+                        ListDivider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background)
+                                .clickable {
+                                    haptics.tap()
+                                    erreurGroupe = null
+                                    dialogueGroupe = true
+                                }
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.Groups, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.internet_groupe_creer), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    stringResource(R.string.internet_groupe_creer_aide, destinataires.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
                 if (!Roles.isDefaultSms(context)) {
                     ComposerNotice(stringResource(R.string.msg_not_default_compose))
                 } else {
@@ -234,6 +285,7 @@ fun ComposeScreen(to: String?, body: String?) {
                         onQuickReplies = {},
                     )
                 }
+              }
             }
         },
     ) { padding ->
@@ -326,6 +378,51 @@ fun ComposeScreen(to: String?, body: String?) {
                 }
             }
         }
+    }
+
+    if (dialogueGroupe) {
+        AlertDialog(
+            onDismissRequest = { if (!creationEnCours) dialogueGroupe = false },
+            title = { Text(stringResource(R.string.internet_groupe_creer), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nomGroupe,
+                        onValueChange = { nomGroupe = it.take(100); erreurGroupe = null },
+                        label = { Text(stringResource(R.string.internet_groupe_nom)) },
+                        singleLine = true,
+                        enabled = !creationEnCours,
+                        isError = erreurGroupe != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    erreurGroupe?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    if (creationEnCours) FindayLoader(size = 28.dp)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !creationEnCours && nomGroupe.isNotBlank(),
+                    onClick = {
+                        creationEnCours = true
+                        scope.launch {
+                            when (val r = c.internet.creerGroupe(nomGroupe, comptesDuGroupe)) {
+                                is ResultatGroupe.Cree -> {
+                                    haptics.confirm()
+                                    dialogueGroupe = false
+                                    nomGroupe = ""
+                                    ouvrir(AdresseInterne.groupe(r.id), "")
+                                }
+                                is ResultatGroupe.Echec -> erreurGroupe = r.message
+                            }
+                            creationEnCours = false
+                        }
+                    },
+                ) { Text(stringResource(R.string.internet_groupe_creer_action)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !creationEnCours, onClick = { dialogueGroupe = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
     }
 }
 
