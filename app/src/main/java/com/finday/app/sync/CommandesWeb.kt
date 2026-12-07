@@ -1,5 +1,15 @@
 package com.finday.app.sync
 
+import com.finday.app.core.system.Perms
+import com.finday.app.app
+import com.finday.app.R
+import com.finday.app.MainActivity
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.NotificationCompat
+import android.content.Intent
+import android.app.PendingIntent
+import android.app.NotificationManager
+import android.app.NotificationChannel
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.UserManager
@@ -110,12 +120,22 @@ class CommandesWeb(
             return consigner(c.id, ECHEC, memoire)
         }
         val commande = lireSms(contenu) ?: return consigner(c.id, ECHEC, memoire).also { Journal.event("finday_commandes", "refusee") }
+        // La date chiffrée fait foi, pas creeLe : un serveur compromis pourrait resservir
+        // une ancienne commande en la disant récente, une fois oubliée par ce téléphone.
+        val creee = contenu.entier("d")
+        val maintenant = System.currentTimeMillis()
+        if (creee == null || maintenant - creee > VALIDITE || creee - maintenant > AVANCE_MAX) {
+            Journal.event("finday_commandes", "perimee")
+            return consigner(c.id, ECHEC, memoire)
+        }
 
         // Écrit avant l'envoi : si le processus meurt entre l'envoi et l'écriture du résultat, la commande ne repart pas.
         memoire.edit().putString(cleCommande(c.id), ENVOI).commit()
         val envoi = smsSender.send(commande.first, commande.second, sims.defaultSmsSubscriptionId())
         val etat = if (envoi == SendResult.Queued) FAITE else ECHEC
         Journal.event("finday_commandes", etat)
+        // Un navigateur relié peut envoyer des SMS avec cette puce : chaque envoi se voit ici.
+        if (etat == FAITE) notifierEnvoi(commande.first)
         return consigner(c.id, etat, memoire)
     }
 
@@ -136,6 +156,35 @@ class CommandesWeb(
     }
 
     private fun cleCommande(id: String) = "c_$id"
+
+    private fun notifierEnvoi(adresses: List<String>) {
+        if (!Perms.granted(context, Perms.NOTIFICATIONS) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            NotificationChannel(CANAL, context.getString(R.string.web_sent_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val index = context.app.contacts.index.value
+        val noms = adresses.joinToString(", ") { a -> index.find(a)?.name ?: PhoneNumbers.pretty(a) }
+        val ouvrir = PendingIntent.getActivity(
+            context,
+            NOTIF_ID,
+            Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_OPEN_INTERNET)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val texte = context.getString(R.string.web_sent_notif_text, noms)
+        val n = NotificationCompat.Builder(context, CANAL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.web_sent_notif_title))
+            .setContentText(texte)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texte))
+            .setContentIntent(ouvrir)
+            .setAutoCancel(true)
+            .build()
+        // Un identifiant par envoi : plusieurs SMS envoyés depuis le web restent tous visibles.
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIF_ID + (System.currentTimeMillis() % 1000).toInt(), n) }
+    }
 
     private fun consigner(id: String, etat: String, memoire: SharedPreferences): String {
         val e = memoire.edit().putString(cleCommande(id), etat).putLong("t_$id", System.currentTimeMillis())
@@ -163,5 +212,9 @@ class CommandesWeb(
         const val DELAI_SYNCHRO = 3_000L
         const val ADRESSES_MAX = 10
         const val TEXTE_MAX = 1600
+        /** Écart d'horloge toléré entre le navigateur et le téléphone. */
+        const val AVANCE_MAX = 5 * 60 * 1000L
+        const val CANAL = "envois_web"
+        const val NOTIF_ID = 4200
     }
 }

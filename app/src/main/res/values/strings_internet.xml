@@ -123,4 +123,17 @@
     <string name="web_state_attente_cles">En attente : reliez d\'abord ce téléphone à votre compte</string>
     <string name="web_state_erreur">Dernier essai échoué, nouvel essai prévu</string>
     <string name="web_last">Dernière synchronisation : %1$s</string>
+    <string name="web_link_warn_title">Relier un navigateur</string>
+    <string name="web_link_warn_text">Ce navigateur pourra lire vos SMS, vos appels et les noms de vos contacts, et envoyer des SMS depuis ce téléphone. Ne lisez que le code affiché sur votre propre écran, jamais celui qu\'une autre personne vous montre.</string>
+    <string name="web_link_warn_confirm">Lire le code</string>
+    <string name="devices_title">Appareils connectés</string>
+    <string name="devices_this">Cet appareil</string>
+    <string name="devices_seen">Vu %1$s</string>
+    <string name="devices_disconnect">Déconnecter</string>
+    <string name="devices_disconnect_title">Déconnecter cet appareil ?</string>
+    <string name="devices_disconnect_text">%1$s ne pourra plus lire vos messages ni envoyer de SMS depuis ce téléphone.</string>
+    <string name="devices_error">Liste des appareils indisponible. Vérifiez la connexion.</string>
+    <string name="web_sent_channel">SMS envoyés depuis le web</string>
+    <string name="web_sent_notif_title">SMS envoyé depuis UniChat web</string>
+    <string name="web_sent_notif_text">À %1$s. Si ce n\'est pas vous, déconnectez le navigateur.</string>
 </resources>

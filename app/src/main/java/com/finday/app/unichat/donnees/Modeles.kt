@@ -229,3 +229,19 @@ data class ListeCommandes(val commandes: List<CommandeFinday> = emptyList())
 
 @Serializable
 data class ResultatCommande(val etat: String)
+
+/** Session ouverte du compte (navigateur, téléphone) : AppareilConnecte de packages/shared. */
+@Serializable
+data class AppareilConnecte(
+    val id: String,
+    val plateforme: String = "",
+    val appareil: String = "",
+    val ville: String? = null,
+    val pays: String? = null,
+    val creeLe: Long = 0,
+    val vuLe: Long = 0,
+    val actuel: Boolean = false,
+)
+
+@Serializable
+data class ListeAppareilsConnectes(val appareils: List<AppareilConnecte> = emptyList())

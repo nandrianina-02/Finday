@@ -283,7 +283,7 @@ class MoteurSync(
         val cle = internet.cleSynchronisation() ?: return ResultatPasse.VIDE
 
         _phase.value = Phase.EN_COURS
-        val lecture = lire()
+        val lecture = lire(FormatBlocs.cleConversation(cle))
         val souhaits = lecture.blocs.associateBy { it.cle }
         val empreintes = souhaits.mapValues { FormatBlocs.empreinte(it.value.json) }
         // Index absent : il a été perdu (réinstallation, nouvelle liaison). Le serveur a peut-être des blocs
@@ -383,7 +383,7 @@ class MoteurSync(
      * manque n'entre pas dans [Lecture.types] : ses blocs déjà déposés ne sont
      * alors pas pris pour disparus.
      */
-    private suspend fun lire(): Lecture = withContext(Dispatchers.IO) {
+    private suspend fun lire(cleConversation: ByteArray): Lecture = withContext(Dispatchers.IO) {
         val depuis = FormatBlocs.debutFenetre(System.currentTimeMillis())
         val blocs = ArrayList<BlocClair>()
         val types = HashSet<String>()
@@ -399,7 +399,7 @@ class MoteurSync(
                         val messages = sms.loadMessages(cv.threadId, MESSAGES_MAX, depuis).orEmpty().mapNotNull(::versSource)
                         ConversationSource(cv.addresses, cv.date, cv.snippet, cv.unread, messages)
                     }
-                blocs += FormatBlocs.blocsSms(sources, depuis)
+                blocs += FormatBlocs.blocsSms(sources, depuis, cleConversation)
             }
         }
 

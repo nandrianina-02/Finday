@@ -1,5 +1,7 @@
 package com.finday.app.sync
 
+import com.finday.app.unichat.chiffrement.deriver
+import com.finday.app.unichat.chiffrement.authentifier
 import com.finday.app.unichat.chiffrement.empreinteSha256
 import com.finday.app.unichat.chiffrement.texteVersOctets
 import com.finday.app.unichat.chiffrement.versHex
@@ -62,13 +64,18 @@ object FormatBlocs {
     /** Adresse comme le contrat l'entend : numéro malgache en +261, sinon l'adresse telle quelle (« Airtel »). */
     fun adresseNormalisee(adresse: String): String = normaliserTelephone(adresse) ?: adresse.trim()
 
+    /** Clé des identifiants de conversation, tirée de la clé de synchronisation (FINDAY.md section 3). */
+    fun cleConversation(cleSync: ByteArray): ByteArray = deriver(cleSync, ByteArray(32), "Finday-conversation-v1", 32)
+
     /**
      * Identifiant opaque d'une conversation : 16 premiers hexadécimaux du
-     * SHA-256 des adresses normalisées, triées, jointes par une virgule.
+     * HMAC-SHA256 des adresses normalisées, triées, jointes par une virgule.
+     * Sous clé : une simple empreinte se retrouverait en essayant tous les
+     * numéros malgaches, et le serveur saurait à qui l'on écrit.
      */
-    fun identifiantConversation(adresses: Collection<String>): String {
+    fun identifiantConversation(adresses: Collection<String>, cleConversation: ByteArray): String {
         val liste = adresses.map(::adresseNormalisee).distinct().sorted().joinToString(",")
-        return versHex(empreinteSha256(texteVersOctets(liste))).take(16)
+        return versHex(authentifier(cleConversation, texteVersOctets(liste))).take(16)
     }
 
     /** AAAAMM en heure locale du téléphone. */
@@ -107,12 +114,12 @@ object FormatBlocs {
      * le même identifiant (« 034… » et « +261 34… ») sont fondus en une seule
      * conversation, comme le web les montrera.
      */
-    fun blocsSms(conversations: List<ConversationSource>, depuis: Long): List<BlocClair> {
+    fun blocsSms(conversations: List<ConversationSource>, depuis: Long, cleConversation: ByteArray): List<BlocClair> {
         val groupes = LinkedHashMap<String, Groupe>()
         for (cv in conversations) {
             val adresses = cv.adresses.map(::adresseNormalisee).filter { it.isNotEmpty() }.distinct().sorted()
             if (adresses.isEmpty()) continue
-            val c = identifiantConversation(adresses)
+            val c = identifiantConversation(adresses, cleConversation)
             val g = groupes.getOrPut(c) { Groupe(adresses) }
             if (cv.date >= g.date) {
                 g.date = cv.date

@@ -131,6 +131,14 @@ interface UniChatApi {
     @POST("api/cles/liaisons/{canal}/historique")
     suspend fun finirHistorique(@Path("canal") canal: String, @Body fin: FinHistorique)
 
+    // --- Appareils connectés au compte ---------------------------------------------------
+
+    @GET("api/sessions")
+    suspend fun appareilsConnectes(): ListeAppareilsConnectes
+
+    @DELETE("api/sessions/{id}")
+    suspend fun deconnecterAppareil(@Path("id") id: String)
+
     // --- Finday dans UniChat (docs/FINDAY.md, section 6) -------------------------------
 
     @GET("api/finday/config")

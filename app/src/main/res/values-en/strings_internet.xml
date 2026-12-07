@@ -123,4 +123,17 @@
     <string name="web_state_attente_cles">Waiting: link this phone to your account first</string>
     <string name="web_state_erreur">Last attempt failed, a new try is planned</string>
     <string name="web_last">Last sync: %1$s</string>
+    <string name="web_link_warn_title">Link a browser</string>
+    <string name="web_link_warn_text">This browser will be able to read your SMS, calls and contact names, and send SMS from this phone. Only scan the code shown on your own screen, never one someone else shows you.</string>
+    <string name="web_link_warn_confirm">Scan the code</string>
+    <string name="devices_title">Connected devices</string>
+    <string name="devices_this">This device</string>
+    <string name="devices_seen">Seen %1$s</string>
+    <string name="devices_disconnect">Disconnect</string>
+    <string name="devices_disconnect_title">Disconnect this device?</string>
+    <string name="devices_disconnect_text">%1$s will no longer be able to read your messages or send SMS from this phone.</string>
+    <string name="devices_error">Device list unavailable. Check your connection.</string>
+    <string name="web_sent_channel">SMS sent from the web</string>
+    <string name="web_sent_notif_title">SMS sent from UniChat web</string>
+    <string name="web_sent_notif_text">To %1$s. If this was not you, disconnect the browser.</string>
 </resources>

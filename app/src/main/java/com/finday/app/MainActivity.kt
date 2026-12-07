@@ -150,6 +150,7 @@ class MainActivity : FragmentActivity() {
             ACTION_OPEN_MESSAGES -> DeepLink.Tab(Routes.MESSAGES)
             ACTION_OPEN_CONTACTS -> DeepLink.Tab(Routes.CONTACTS)
             ACTION_OPEN_AGENT -> DeepLink.Agent
+            ACTION_OPEN_INTERNET -> DeepLink.Section(com.finday.app.ui.navigation.SettingsSections.INTERNET)
             Intent.ACTION_DIAL, Intent.ACTION_VIEW -> if (data?.scheme == "tel") DeepLink.Dial(data.schemeSpecificPart) else if (intent.action == Intent.ACTION_DIAL) DeepLink.Dial(null) else null
             Intent.ACTION_SENDTO, Intent.ACTION_SEND -> {
                 val texte = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -212,6 +213,7 @@ class MainActivity : FragmentActivity() {
         const val ACTION_OPEN_MESSAGES = "com.finday.app.action.OPEN_MESSAGES"
         const val ACTION_OPEN_CONTACTS = "com.finday.app.action.OPEN_CONTACTS"
         const val ACTION_OPEN_AGENT = "com.finday.app.action.OPEN_AGENT"
+        const val ACTION_OPEN_INTERNET = "com.finday.app.action.OPEN_INTERNET"
         const val EXTRA_THREAD_ID = "thread_id"
 
         fun threadIntent(context: android.content.Context, threadId: Long): Intent =

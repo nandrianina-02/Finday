@@ -123,4 +123,17 @@
     <string name="web_state_attente_cles">Miandry : ampifandraiso amin\'ny kaontinao aloha ity findaina ity</string>
     <string name="web_state_erreur">Tsy lasa ny fiezahana farany, hiezaka indray</string>
     <string name="web_last">Synchronisation farany : %1$s</string>
+    <string name="web_link_warn_title">Hampifandray navigateur</string>
+    <string name="web_link_warn_text">Ity navigateur ity dia afaka mamaky ny SMS, ny antso ary ny anaran\'ny mpifandray aminao, ary mandefa SMS avy amin\'ity telefaonina ity. Ny kaody hita eo amin\'ny efijery anao ihany no vakio, fa tsy izay asehon\'olon-kafa anao.</string>
+    <string name="web_link_warn_confirm">Vakio ny kaody</string>
+    <string name="devices_title">Fitaovana mifandray</string>
+    <string name="devices_this">Ity fitaovana ity</string>
+    <string name="devices_seen">Hita %1$s</string>
+    <string name="devices_disconnect">Esory</string>
+    <string name="devices_disconnect_title">Hesorina ve ity fitaovana ity?</string>
+    <string name="devices_disconnect_text">Tsy ho afaka hamaky ny hafatrao na handefa SMS avy amin\'ity telefaonina ity intsony %1$s.</string>
+    <string name="devices_error">Tsy azo ny lisitry ny fitaovana. Hamarino ny fifandraisana.</string>
+    <string name="web_sent_channel">SMS nalefa avy amin\'ny web</string>
+    <string name="web_sent_notif_title">SMS nalefa avy amin\'i UniChat web</string>
+    <string name="web_sent_notif_text">Ho an\'i %1$s. Raha tsy ianao izany dia esory ilay navigateur.</string>
 </resources>

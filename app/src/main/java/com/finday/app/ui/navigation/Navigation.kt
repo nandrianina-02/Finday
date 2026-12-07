@@ -192,6 +192,7 @@ sealed interface DeepLink {
     data class Tab(val route: String) : DeepLink
     data object NewContact : DeepLink
     data object Agent : DeepLink
+    data class Section(val section: String) : DeepLink
 }
 
 /*
@@ -329,6 +330,7 @@ fun FindayNavHost(
             is DeepLink.Tab -> navigator.tab(l.route)
             DeepLink.NewContact -> navigator.editContact()
             DeepLink.Agent -> navigator.agent()
+            is DeepLink.Section -> navigator.settings(l.section)
         }
         onDeepLinkHandled()
     }

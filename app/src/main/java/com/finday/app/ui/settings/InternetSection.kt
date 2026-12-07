@@ -1,5 +1,6 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.Computer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -96,6 +97,18 @@ internal fun InternetSection() {
     var navigateurRelie by remember { mutableStateOf(false) }
     // Le lecteur de QR sert deux liaisons : recevoir les clés (A_RELIER) ou les donner à un navigateur.
     var modeDonneur by remember { mutableStateOf(false) }
+    var avertirLiaison by remember { mutableStateOf(false) }
+    // Sessions du compte : un navigateur relié par erreur se déconnecte ici.
+    var appareils by remember { mutableStateOf<List<com.finday.app.unichat.donnees.AppareilConnecte>?>(null) }
+    var erreurAppareils by remember { mutableStateOf(false) }
+    var aDeconnecter by remember { mutableStateOf<com.finday.app.unichat.donnees.AppareilConnecte?>(null) }
+    LaunchedEffect(etat is EtatCompte.Connecte, navigateurRelie) {
+        if (etat is EtatCompte.Connecte) {
+            internet.api { appareilsConnectes() }
+                .onSuccess { appareils = it.appareils; erreurAppareils = false }
+                .onFailure { erreurAppareils = true }
+        }
+    }
     val activationEnCours by c.activation.enCours.collectAsStateWithLifecycle()
     val erreurActivation by c.activation.erreur.collectAsStateWithLifecycle()
 
@@ -173,6 +186,38 @@ internal fun InternetSection() {
             destructive = false,
             onConfirm = { c.sync.activer() },
             onDismiss = { consentement = false },
+        )
+    }
+
+    if (avertirLiaison) {
+        ConfirmDialog(
+            title = stringResource(R.string.web_link_warn_title),
+            text = stringResource(R.string.web_link_warn_text),
+            confirmLabel = stringResource(R.string.web_link_warn_confirm),
+            destructive = false,
+            onConfirm = {
+                erreurLiaison = null
+                navigateurRelie = false
+                modeDonneur = true
+                lecteurOuvert = true
+            },
+            onDismiss = { avertirLiaison = false },
+        )
+    }
+
+    aDeconnecter?.let { a ->
+        ConfirmDialog(
+            title = stringResource(R.string.devices_disconnect_title),
+            text = stringResource(R.string.devices_disconnect_text, a.appareil.ifBlank { a.plateforme }),
+            confirmLabel = stringResource(R.string.devices_disconnect),
+            onConfirm = {
+                scope.launch {
+                    internet.api { deconnecterAppareil(a.id) }
+                        .onSuccess { appareils = appareils?.filter { it.id != a.id } }
+                        .onFailure { erreurAppareils = true }
+                }
+            },
+            onDismiss = { aDeconnecter = null },
         )
     }
 
@@ -400,13 +445,36 @@ internal fun InternetSection() {
                         subtitle = stringResource(if (chiffrement == EtatChiffrement.PRET) R.string.web_link_hint else R.string.web_link_unavailable),
                         icon = Icons.Outlined.QrCodeScanner,
                         enabled = chiffrement == EtatChiffrement.PRET,
-                        onClick = {
-                            erreurLiaison = null
-                            navigateurRelie = false
-                            modeDonneur = true
-                            lecteurOuvert = true
-                        },
+                        // Avertir d'abord : lire le code de quelqu'un d'autre lui donnerait vos SMS.
+                        onClick = { avertirLiaison = true },
                     )
+                }
+                item { SectionHeader(stringResource(R.string.devices_title)) }
+                if (erreurAppareils) {
+                    item {
+                        Text(
+                            stringResource(R.string.devices_error),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                appareils.orEmpty().forEach { a ->
+                    item(key = "appareil-" + a.id) {
+                        SettingRow(
+                            title = a.appareil.ifBlank { a.plateforme },
+                            subtitle = if (a.actuel) {
+                                stringResource(R.string.devices_this)
+                            } else {
+                                stringResource(R.string.devices_seen, com.finday.app.core.util.Dates.short(a.vuLe, yesterday = stringResource(R.string.common_yesterday)))
+                            },
+                            icon = if (a.plateforme == "web") Icons.Outlined.Computer else Icons.Outlined.PhoneAndroid,
+                            trailing = if (a.actuel) null else {
+                                { TextButton(onClick = { aDeconnecter = a }) { Text(stringResource(R.string.devices_disconnect)) } }
+                            },
+                        )
+                    }
                 }
                 if (navigateurRelie) {
                     item {
