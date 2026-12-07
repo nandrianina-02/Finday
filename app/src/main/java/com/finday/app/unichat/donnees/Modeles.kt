@@ -20,9 +20,14 @@ data class Moi(
     /** Numéro vérifié par SMS (+261...), visible de soi seul : il sert à être trouvé. */
     val telephone: String? = null,
     val trouvableParTelephone: Boolean = true,
+    /** Numéro qui attend le code reçu par SMS. */
+    val verificationTelephone: VerificationTelephone? = null,
     /** « google », ou « telephone » pour un compte ouvert par son seul numéro. */
     val connexion: String = "google",
 )
+
+@Serializable
+data class VerificationTelephone(val numero: String, val expireLe: Long)
 
 @Serializable
 data class DemandeConnexionTelephone(val demande: String, val numero: String, val expireLe: Long)
@@ -135,3 +140,34 @@ data class ReponseDecouverte(val trouves: List<Decouvert>)
 /** Jeton Firebase de l'appareil (POST et DELETE api/push/fcm). */
 @Serializable
 data class JetonFcm(val jeton: String)
+
+// --- Connexion Google, numéro du profil, liaison d'appareil (packages/shared) -----------------
+
+@Serializable
+data class NonceNatif(val etat: String, val nonce: String)
+
+@Serializable
+data class ConnexionNatif(val etat: String, val jeton: String, val appareil: String)
+
+@Serializable
+data class CodeTelephone(val code: String)
+
+@Serializable
+data class AppareilRelie(val canal: String, val appareil: AppareilInscription)
+
+@Serializable
+data class ReponseLiaison(val cle: String, val preuve: String)
+
+@Serializable
+data class EtatLiaison(
+    /** attente, repondu, cles, termine. */
+    val etat: String,
+    val role: String,
+    val expireLe: Long = 0,
+    val reponse: ReponseLiaison? = null,
+    val cles: String? = null,
+    val autre: String? = null,
+)
+
+@Serializable
+data class EtatHistorique(val etat: String, val deposes: Int = 0, val morceaux: Int? = null, val cle: String? = null)

@@ -207,7 +207,7 @@ private fun ResumeBrouillon(d: ContactDraft) {
  * un téléphone d'entrée de gamme (CDC 19).
  */
 @Composable
-private fun CameraQr(onRead: (String) -> Unit) {
+internal fun CameraQr(onRead: (String) -> Unit) {
     val context = LocalContext.current
     val cycle = LocalLifecycleOwner.current
     val surLecture by rememberUpdatedState(onRead)
@@ -267,7 +267,7 @@ private fun decoder(lecteur: MultiFormatReader, image: ImageProxy): String? = ru
 
 /** Cadre de visée : coins arrondis et trait de lecture qui balaie doucement. */
 @Composable
-private fun Viseur(modifier: Modifier) {
+internal fun Viseur(modifier: Modifier) {
     val transition = rememberInfiniteTransition(label = "viseur")
     val balayage by transition.animateFloat(
         initialValue = 0.1f,

@@ -150,6 +150,14 @@ class ClesAppareil(private val api: UniChatApi, private val trousseau: Rangement
         )
     }
 
+    /** Appareil relié : il range l'identité reçue et s'inscrit au nom de la liaison. */
+    suspend fun relier(canal: String, identite: IdentitePrivee): EtatChiffrement = verrou.withLock {
+        val (appareil, jeton) = ranger(identite)
+        val etat = appel { api.relierAppareil(AppareilRelie(canal, appareil)) }.getOrThrow()
+        rangerAppareil(etat.appareil!!.numero, jeton)
+        EtatChiffrement.PRET
+    }
+
     /** Réserve de clés uniques refaite sous le seuil, clé signée renouvelée chaque mois. */
     private suspend fun entretenir(identite: IdentitePrivee, serveur: AppareilCles) {
         runCatching {

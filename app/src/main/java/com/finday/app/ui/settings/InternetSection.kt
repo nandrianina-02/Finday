@@ -1,7 +1,9 @@
 package com.finday.app.ui.settings
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
@@ -13,16 +15,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,12 +99,50 @@ internal fun InternetSection() {
             when (val r = action()) {
                 Resultat.Reussi -> haptics.confirm()
                 is Resultat.Echec -> {
-                    haptics.reject()
-                    erreur = r.message
+                    // Message vide : la personne a fermé elle-même la feuille Google, rien à lui dire.
+                    if (r.message.isNotBlank()) {
+                        haptics.reject()
+                        erreur = r.message
+                    }
                 }
             }
             enCours = false
         }
+    }
+
+    // État du lecteur de QR code de liaison : etapeLiaison non nul pendant la liaison (texte de progression).
+    var lecteurOuvert by remember { mutableStateOf(false) }
+    var etapeLiaison by remember { mutableStateOf<String?>(null) }
+    var erreurLiaison by remember { mutableStateOf<String?>(null) }
+
+    fun relier(contenu: String) {
+        if (etapeLiaison != null) return
+        etapeLiaison = context.getString(R.string.internet_liaison_etape_lecture)
+        erreurLiaison = null
+        scope.launch {
+            when (val r = internet.relierAppareil(contenu) { etapeLiaison = it }) {
+                Resultat.Reussi -> {
+                    haptics.confirm()
+                    lecteurOuvert = false
+                }
+                is Resultat.Echec -> {
+                    haptics.reject()
+                    erreurLiaison = r.message.ifBlank { context.getString(R.string.internet_erreur_reessayer) }
+                }
+            }
+            etapeLiaison = null
+        }
+    }
+
+    if (lecteurOuvert) {
+        LecteurLiaison(
+            etape = etapeLiaison,
+            erreur = erreurLiaison,
+            onLu = { contenu -> relier(contenu) },
+            onReessayer = { erreurLiaison = null },
+            // Fermer pendant la liaison laisserait l'écran sans retour : on attend la fin.
+            onFermer = { if (etapeLiaison == null) lecteurOuvert = false },
+        )
     }
 
     if (confirmeDeconnexion) {
@@ -122,7 +166,57 @@ internal fun InternetSection() {
         }
         when (val e = etat) {
             EtatCompte.Deconnecte -> item {
-                Connexion(enCours = enCours, erreur = erreur, onEnvoyer = { numero -> lancer { internet.demanderCode(numero) } })
+                Column {
+                    Connexion(enCours = enCours, erreur = erreur, onEnvoyer = { numero -> lancer { internet.demanderCode(numero) } })
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Text(
+                            stringResource(R.string.internet_google_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { context.activite()?.let { activite -> lancer { internet.connecterGoogle(activite) } } },
+                            enabled = !enCours,
+                        ) {
+                            Icon(Icons.Outlined.AccountCircle, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.internet_google_continue))
+                        }
+                    }
+                }
+            }
+            is EtatCompte.NumeroRequis -> {
+                item {
+                    Text(
+                        stringResource(R.string.internet_numero_requis),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+                item {
+                    Connexion(enCours = enCours, erreur = erreur, onEnvoyer = { numero -> lancer { internet.ajouterNumero(numero) } })
+                }
+                item {
+                    SettingRow(
+                        title = stringResource(R.string.internet_logout),
+                        subtitle = stringResource(R.string.internet_logout_hint),
+                        icon = Icons.Outlined.Logout,
+                        onClick = { confirmeDeconnexion = true },
+                    )
+                }
+            }
+            is EtatCompte.NumeroEnVerification -> item {
+                SaisieCode(
+                    numero = e.numero,
+                    enCours = enCours,
+                    erreur = erreur,
+                    onValider = { code -> lancer { internet.verifierNumero(code) } },
+                    onAutreNumero = {
+                        erreur = null
+                        internet.annulerNumero()
+                    },
+                )
             }
             is EtatCompte.CodeEnvoye -> item {
                 SaisieCode(
@@ -150,11 +244,24 @@ internal fun InternetSection() {
                 }
                 if (chiffrement == EtatChiffrement.A_RELIER) {
                     item {
-                        SettingRow(
-                            title = stringResource(R.string.internet_link_needed_title),
-                            subtitle = stringResource(R.string.internet_link_needed_text),
-                            icon = Icons.Outlined.WarningAmber,
-                        )
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            Text(stringResource(R.string.internet_link_needed_title), style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                stringResource(R.string.internet_link_needed_text),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = {
+                                erreurLiaison = null
+                                lecteurOuvert = true
+                            }) {
+                                Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.internet_link_action))
+                            }
+                        }
                     }
                 } else if (chiffrement == EtatChiffrement.PREPARATION) {
                     item {
@@ -195,6 +302,16 @@ internal fun InternetSection() {
             }
         }
     }
+}
+
+/** L'activité qui porte ce contexte : la feuille Google doit s'ancrer à une activité, pas au contexte d'application. */
+private fun Context.activite(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
 
 /** Numéro de cette carte SIM, si Android le connaît (souvent absent sur les SIM malgaches). */

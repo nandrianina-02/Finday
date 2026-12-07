@@ -19,6 +19,16 @@ class Session(private val reseau: Reseau, private val stockage: StockageJeton) {
     private val _etat = MutableStateFlow<EtatSession>(if (stockage.lire() != null) EtatSession.Connecte else EtatSession.Anonyme)
     val etat: StateFlow<EtatSession> = _etat.asStateFlow()
 
+    /** Par Google, première étape : le nonce que Google placera dans son jeton. */
+    suspend fun nonce(): NonceNatif = appel { reseau.api.nonce() }.getOrThrow()
+
+    /** Seconde étape : le jeton Google contre une session UniChat. */
+    suspend fun connecter(etat: String, jetonGoogle: String) {
+        val session = appel { reseau.api.connexion(ConnexionNatif(etat, jetonGoogle, nomAppareil())) }.getOrThrow()
+        stockage.ecrire(session.jeton)
+        _etat.value = EtatSession.Connecte
+    }
+
     /** Par numéro : le code reçu par SMS contre une session (le compte se crée s'il n'existe pas). */
     suspend fun demanderCodeConnexion(numero: String): DemandeConnexionTelephone =
         appel { reseau.api.demanderConnexionTelephone(DemandeTelephone(numero)) }.getOrThrow()

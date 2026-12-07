@@ -23,6 +23,7 @@ class EspaceCompte(
     private val trousseau = Trousseau(contexte, moi)
     val base = Base(contexte, moi)
     val cles = ClesAppareil(reseau.api, trousseau)
+    val liaison = LiaisonAppareil(contexte, reseau.api, cles, base)
     val annuaire = Annuaire(reseau.api, base)
     val messagerie = Messagerie(
         reseau.client, serveur, cles, Dechiffreur(cles, trousseau, moi), Chiffreur(reseau.api, cles, trousseau, moi), annuaire, base, moi, portee,

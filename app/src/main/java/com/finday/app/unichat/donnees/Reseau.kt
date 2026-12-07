@@ -8,10 +8,12 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import okhttp3.ResponseBody
 import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
 import retrofit2.http.PATCH
@@ -46,8 +48,16 @@ class IntercepteurJeton(private val stockage: StockageJeton) : Interceptor {
     }
 }
 
-/** Seules les routes dont la messagerie de Finday a besoin : pas de groupes à créer, de liaison ni d'historique. */
+/** Seules les routes dont la messagerie de Finday a besoin : pas de groupes à créer ni de gestion des appareils connectés. */
 interface UniChatApi {
+    /** Connexion Google native, première étape : le nonce que Google placera dans son jeton. */
+    @POST("api/auth/natif/nonce")
+    suspend fun nonce(): NonceNatif
+
+    /** Seconde étape : le jeton d'identité Google contre une session. */
+    @POST("api/auth/natif")
+    suspend fun connexion(@Body demande: ConnexionNatif): SessionNatif
+
     /** Inscription ou connexion par numéro : un code part par SMS, puis il ouvre la session. */
     @POST("api/auth/telephone")
     suspend fun demanderConnexionTelephone(@Body demande: DemandeTelephone): DemandeConnexionTelephone
@@ -60,6 +70,13 @@ interface UniChatApi {
 
     @GET("api/moi")
     suspend fun moi(): Moi
+
+    /** Numéro à associer au compte connecté : un code part par SMS, puis il est saisi. */
+    @POST("api/moi/telephone")
+    suspend fun demanderTelephone(@Body demande: DemandeTelephone): Moi
+
+    @POST("api/moi/telephone/verifier")
+    suspend fun verifierTelephone(@Body code: CodeTelephone): Moi
 
     /** Nom et nom d'utilisateur choisis à l'accueil d'un compte ouvert par numéro. */
     @PATCH("api/moi")
@@ -76,6 +93,10 @@ interface UniChatApi {
     @POST("api/cles/reprendre")
     suspend fun reprendreCles(@Body reprise: RepriseCles): EtatCles
 
+    /** Appareil relié : il s'inscrit au nom de la liaison. */
+    @POST("api/cles/appareil")
+    suspend fun relierAppareil(@Body relie: AppareilRelie): EtatCles
+
     @POST("api/cles/uniques")
     suspend fun ajouterClesUniques(@Body envoi: EnvoiClesUniques): EtatCles
 
@@ -87,6 +108,23 @@ interface UniChatApi {
 
     @POST("api/cles/paquets")
     suspend fun paquets(@Body demande: DemandePaquets): ListePaquets
+
+    // --- Liaison et historique ---------------------------------------------------------
+
+    @GET("api/cles/liaisons/{canal}")
+    suspend fun liaison(@Path("canal") canal: String): EtatLiaison
+
+    @POST("api/cles/liaisons/{canal}/reponse")
+    suspend fun repondreLiaison(@Path("canal") canal: String, @Body reponse: ReponseLiaison): EtatLiaison
+
+    @GET("api/cles/liaisons/{canal}/historique")
+    suspend fun etatHistorique(@Path("canal") canal: String): EtatHistorique
+
+    @GET("api/cles/liaisons/{canal}/historique/{indice}")
+    suspend fun morceauHistorique(@Path("canal") canal: String, @Path("indice") indice: Int): ResponseBody
+
+    @DELETE("api/cles/liaisons/{canal}/historique")
+    suspend fun supprimerHistorique(@Path("canal") canal: String)
 
     // --- Personnes et groupes -----------------------------------------------------------
 
@@ -134,6 +172,8 @@ class ErreurServeur(val statut: Int, val code: String, message: String) : Except
 /** Le message à montrer pour une erreur, réseau ou serveur (chaînes de strings_internet.xml). */
 fun messageErreur(contexte: Context, e: Throwable): String = when (e) {
     is ErreurServeur -> e.message ?: contexte.getString(R.string.internet_erreur_generique)
+    // Ces deux erreurs portent déjà un message en langue de l'interface.
+    is ErreurLiaison, is ErreurGoogle -> e.message ?: contexte.getString(R.string.internet_erreur_generique)
     is IOException -> contexte.getString(R.string.internet_erreur_reseau)
     else -> contexte.getString(R.string.internet_erreur_reessayer)
 }

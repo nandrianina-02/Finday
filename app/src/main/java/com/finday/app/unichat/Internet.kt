@@ -1,5 +1,6 @@
 package com.finday.app.unichat
 
+import android.app.Activity
 import android.content.Context
 import android.os.UserManager
 import com.finday.app.R
@@ -8,9 +9,12 @@ import com.finday.app.unichat.chiffrement.empreinteSha256
 import com.finday.app.unichat.chiffrement.texteVersOctets
 import com.finday.app.unichat.chiffrement.versHex
 import com.finday.app.unichat.donnees.CarteProfil
+import com.finday.app.unichat.donnees.CodeTelephone
 import com.finday.app.unichat.donnees.Coffre
+import com.finday.app.unichat.donnees.ConnexionAnnulee
 import com.finday.app.unichat.donnees.DemandeConnexionTelephone
 import com.finday.app.unichat.donnees.DemandeDecouverte
+import com.finday.app.unichat.donnees.DemandeTelephone
 import com.finday.app.unichat.donnees.ErreurServeur
 import com.finday.app.unichat.donnees.EspaceCompte
 import com.finday.app.unichat.donnees.EtatChiffrement
@@ -23,6 +27,7 @@ import com.finday.app.unichat.donnees.Reseau
 import com.finday.app.unichat.donnees.Session
 import com.finday.app.unichat.donnees.conversationDirecte
 import com.finday.app.unichat.donnees.entier
+import com.finday.app.unichat.donnees.jetonGoogle
 import com.finday.app.unichat.donnees.messageErreur
 import com.finday.app.unichat.donnees.normaliserTelephone
 import com.finday.app.unichat.donnees.rechercheValide
@@ -47,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -76,6 +82,16 @@ sealed interface EtatCompte {
      * saurait pas quand proposer choisirNom.
      */
     data class NomRequis(val utilisateurId: String, val numero: String) : EtatCompte
+
+    /**
+     * Connecté (par Google, le plus souvent), mais le compte n'a pas de numéro
+     * vérifié : sans lui, les contacts du répertoire ne trouvent pas la
+     * personne et Finday ne sait pas la relier à ses discussions par SMS.
+     */
+    data class NumeroRequis(val utilisateurId: String, val nom: String) : EtatCompte
+
+    /** Le code a été demandé pour ce numéro (forme +2613XXXXXXXX) : il reste à le saisir. */
+    data class NumeroEnVerification(val utilisateurId: String, val numero: String) : EtatCompte
 
     data class Connecte(val utilisateurId: String, val numero: String, val nom: String) : EtatCompte
 }
@@ -166,8 +182,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     /**
      * Les clés de cet appareil. A_RELIER : le compte existe déjà sur un autre
-     * appareil, et Finday ne sait pas encore s'y relier (pas de liaison dans
-     * ce lot) : l'envoi et la lecture restent impossibles.
+     * appareil ; l'envoi et la lecture restent impossibles tant que
+     * [relierAppareil] n'a pas reçu l'identité du compte.
      */
     val chiffrement: StateFlow<EtatChiffrement> = _chiffrement.asStateFlow()
 
@@ -244,23 +260,128 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         return try {
             session.connecterParTelephone(d.demande, code.filter { it.isDigit() })
             demande = null
-            try {
-                val moi = session.connecte { reseau.api.moi() }.getOrThrow()
-                ranger(moi)
-                ouvrirEspace()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Le code est consommé et la session ouverte, mais le compte n'a pas pu être lu : repartir
-                // d'une session propre vaut mieux qu'un état à moitié connecté.
-                session.oublier()
-                throw e
-            }
+            finirConnexion()
             Journal.event("internet_connexion", "ok")
             Resultat.Reussi
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /**
+     * Connexion avec un compte UniChat existant, par Google : le serveur
+     * délivre un nonce, Google le place dans le jeton d'identité, et le
+     * serveur le vérifie avant d'ouvrir la session. L'activité sert d'ancrage
+     * à la feuille de choix du compte. Une feuille fermée par la personne
+     * rend un échec au message vide : l'écran n'a rien à afficher.
+     */
+    suspend fun connecterGoogle(activite: Activity): Resultat {
+        return try {
+            val nonce = session.nonce()
+            val jeton = jetonGoogle(activite, nonce.nonce)
+            session.connecter(nonce.etat, jeton)
+            finirConnexion()
+            Journal.event("internet_connexion", "google")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ConnexionAnnulee) {
+            Resultat.Echec("", "annulee")
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /**
+     * Suite commune aux deux connexions : le compte est lu, l'espace ouvert
+     * (clés publiées, ou A_RELIER si le compte existe déjà ailleurs).
+     */
+    private suspend fun finirConnexion() {
+        try {
+            val moi = session.connecte { reseau.api.moi() }.getOrThrow()
+            ranger(moi)
+            ouvrirEspace()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // La session est ouverte, mais le compte n'a pas pu être lu : repartir
+            // d'une session propre vaut mieux qu'un état à moitié connecté.
+            session.oublier()
+            throw e
+        }
+    }
+
+    /**
+     * Associe un numéro au compte connecté : un code part par SMS vers ce
+     * numéro. Le serveur refuse un numéro qui appartient déjà à un compte
+     * ouvert par numéro, et son message est rendu tel quel.
+     */
+    suspend fun ajouterNumero(numero: String): Resultat {
+        val normalise = normaliserTelephone(numero) ?: return Resultat.Echec(contexte.getString(R.string.internet_numero_invalide), "numero_invalide")
+        val id = moiId() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        return try {
+            val moi = session.connecte { reseau.api.demanderTelephone(DemandeTelephone(normalise)) }.getOrThrow()
+            _etat.value = EtatCompte.NumeroEnVerification(id, moi.verificationTelephone?.numero ?: normalise)
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Le code reçu par SMS contre le numéro vérifié du compte : l'état devient Connecte (ou NomRequis, sans nom d'utilisateur). */
+    suspend fun verifierNumero(code: String): Resultat {
+        if (_etat.value !is EtatCompte.NumeroEnVerification) {
+            return Resultat.Echec(contexte.getString(R.string.internet_code_a_demander), "sans_demande")
+        }
+        return try {
+            val moi = session.connecte { reseau.api.verifierTelephone(CodeTelephone(code.filter { it.isDigit() })) }.getOrThrow()
+            ranger(moi)
+            Journal.event("internet_numero", "verifie")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Revient à la saisie du numéro sans consommer le code. */
+    fun annulerNumero() {
+        val e = _etat.value
+        if (e is EtatCompte.NumeroEnVerification) {
+            _etat.value = EtatCompte.NumeroRequis(e.utilisateurId, prefs.getString(CLE_NOM, "") ?: "")
+        }
+    }
+
+    /**
+     * Relie cet appareil à un compte déjà utilisé ailleurs : [contenuQr] est
+     * le code lu sur l'écran d'un appareil déjà relié (LiaisonAppareil). Les
+     * clés du compte arrivent chiffrées de bout en bout, puis l'historique ;
+     * [etape] reçoit la progression, déjà en langue de l'interface (elle peut
+     * être appelée hors du fil principal). À la fin, les clés sont relues et
+     * le chiffrement passe à PRET, comme dans l'application UniChat.
+     */
+    suspend fun relierAppareil(contenuQr: String, etape: (String) -> Unit): Resultat {
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (_chiffrement.value != EtatChiffrement.A_RELIER) {
+            return Resultat.Echec(contexte.getString(R.string.internet_erreur_reessayer), "pas_a_relier")
+        }
+        return try {
+            val e = ouvrirEspace() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+            // L'archive d'historique est déchiffrée et rangée en base : hors du fil principal.
+            withContext(Dispatchers.IO) { e.liaison.relier(contenuQr, etape) }
+            preparerEspace(e)
+            Journal.event("internet_liaison", "ok")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_liaison", e.javaClass.simpleName)
             echec(e)
         }
     }
@@ -371,6 +492,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     private fun moiId(): String? = when (val e = _etat.value) {
         is EtatCompte.Connecte -> e.utilisateurId
         is EtatCompte.NomRequis -> e.utilisateurId
+        is EtatCompte.NumeroRequis -> e.utilisateurId
+        is EtatCompte.NumeroEnVerification -> e.utilisateurId
         else -> null
     }
 
@@ -583,13 +706,19 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             .putString(CLE_NOM, moi.nom)
             .putBoolean(CLE_NOM_REQUIS, nomRequis)
             .apply()
-        _etat.value = if (nomRequis) EtatCompte.NomRequis(moi.id, numero) else EtatCompte.Connecte(moi.id, numero, moi.nom)
+        // Le numéro d'abord : un compte Google qui arrive sans numéro doit l'associer avant de choisir son nom.
+        _etat.value = when {
+            numero.isEmpty() -> EtatCompte.NumeroRequis(moi.id, moi.nom)
+            nomRequis -> EtatCompte.NomRequis(moi.id, numero)
+            else -> EtatCompte.Connecte(moi.id, numero, moi.nom)
+        }
     }
 
     private fun etatEnregistre(): EtatCompte {
         if (!connecte()) return EtatCompte.Deconnecte
         val id = prefs.getString(CLE_ID, null) ?: return EtatCompte.Deconnecte
         val numero = prefs.getString(CLE_NUMERO, "") ?: ""
+        if (numero.isEmpty()) return EtatCompte.NumeroRequis(id, prefs.getString(CLE_NOM, "") ?: "")
         return if (prefs.getBoolean(CLE_NOM_REQUIS, false)) {
             EtatCompte.NomRequis(id, numero)
         } else {

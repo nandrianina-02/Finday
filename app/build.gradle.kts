@@ -8,6 +8,9 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
+// Identifiant client web Google du serveur UniChat (public) : la connexion Google l'exige comme audience du jeton.
+val google = java.util.Properties().apply { rootProject.file("google.properties").inputStream().use { load(it) } }
+
 android {
     namespace = "com.finday.app"
     compileSdk = 35
@@ -22,6 +25,7 @@ android {
         versionCode = construction
         versionName = "1.0.$construction"
         vectorDrawables.useSupportLibrary = true
+        buildConfigField("String", "GOOGLE_CLIENT_WEB", "\"" + google.getProperty("clientWeb") + "\"")
         // Seulement les architectures des téléphones : la bibliothèque de lecture
         // de texte embarque du code natif, inutile pour les émulateurs x86 (CDC 19).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -125,6 +129,10 @@ dependencies {
     // Messagerie Internet partagée avec UniChat : réseau, chiffrement de bout en bout, réveil.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Connexion avec un compte Google (Credential Manager), comme dans UniChat.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
