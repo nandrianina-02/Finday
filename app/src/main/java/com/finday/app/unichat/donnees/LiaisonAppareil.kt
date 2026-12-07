@@ -12,6 +12,7 @@ import com.finday.app.unichat.chiffrement.ouvrirCleHistorique
 import com.finday.app.unichat.chiffrement.ouvrirIdentite
 import com.finday.app.unichat.chiffrement.paireEchange
 import com.finday.app.unichat.chiffrement.preuveLiaison
+import com.finday.app.unichat.chiffrement.scellerIdentite
 import com.finday.app.unichat.chiffrement.versBase64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -93,6 +94,41 @@ class LiaisonAppareil(
             null
         }
         return FinLiaison(avecCles.autre, historique)
+    }
+
+    /**
+     * Rôle donneur (liaison.ts, lireCode avec role = "donneur") : le code lu est
+     * celui d'un navigateur UniChat web qui n'a pas les clés. La réponse porte
+     * l'identité du compte scellée sous la clé commune ; le serveur la relaie
+     * sans pouvoir l'ouvrir. L'historique transmis est vide : les messages
+     * Internet ne passent pas par cette liaison (le serveur accepte 0 morceau).
+     */
+    suspend fun donner(texte: String, etape: (String) -> Unit): FinLiaison {
+        val code = lireCode(texte) ?: throw ErreurLiaison(contexte.getString(R.string.internet_liaison_code_invalide))
+        if (code.role == RoleLiaison.DONNEUR) {
+            throw ErreurLiaison(contexte.getString(R.string.internet_liaison_donner_role_invalide))
+        }
+        val identite = cles.identite() ?: throw ErreurLiaison(contexte.getString(R.string.internet_liaison_donner_pas_pret))
+        val paire = paireEchange()
+        val cle = cleCommune(code, paire, code.cle)
+        etape(contexte.getString(R.string.internet_liaison_donner_etape_cles))
+        val reponse = ReponseLiaison(
+            cle = versBase64(paire.publique),
+            preuve = versBase64(preuveLiaison(code, paire.publique)),
+            cles = versBase64(scellerIdentite(cle, code.canal, identite)),
+        )
+        appel { api.repondreLiaison(code.canal, reponse) }.getOrThrow()
+        etape(contexte.getString(R.string.internet_liaison_donner_etape_fin))
+        val fin = attendre(code.canal) { it.etat == "termine" }
+        // Rien à transmettre : sans ce dépôt vide, le receveur attendrait l'historique jusqu'au délai.
+        try {
+            appel { api.finirHistorique(code.canal, FinHistorique(morceaux = 0)) }.getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Les clés sont passées : l'appareil relié se passera de l'historique.
+        }
+        return FinLiaison(fin.autre, 0)
     }
 
     /** Attend l'archive du donneur, la télécharge, l'ouvre et la range. Null si rien n'arrive. */

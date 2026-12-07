@@ -20,6 +20,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -125,6 +126,42 @@ interface UniChatApi {
 
     @DELETE("api/cles/liaisons/{canal}/historique")
     suspend fun supprimerHistorique(@Path("canal") canal: String)
+
+    /** Donneur : fin du dépôt d'historique (0 morceau : rien à transmettre). */
+    @POST("api/cles/liaisons/{canal}/historique")
+    suspend fun finirHistorique(@Path("canal") canal: String, @Body fin: FinHistorique)
+
+    // --- Finday dans UniChat (docs/FINDAY.md, section 6) -------------------------------
+
+    @GET("api/finday/config")
+    suspend fun findayConfig(): ConfigFinday
+
+    /** Réponse 204 : le serveur n'écrit que si une valeur change ou si le dernier rapport a plus de 12 h. */
+    @POST("api/finday/appareil")
+    suspend fun findayAppareil(@Body appareil: AppareilFinday)
+
+    @GET("api/finday/annonces")
+    suspend fun findayAnnonces(): ReponseAnnonces
+
+    /** Liste des blocs d'un type, sans leur contenu. */
+    @GET("api/finday/sync")
+    suspend fun findayBlocs(@Query("type") type: String, @Query("depuis") depuis: Long = 0): ListeBlocs
+
+    @PUT("api/finday/sync/{type}/{bloc}")
+    suspend fun findayDeposer(@Path("type") type: String, @Path("bloc") bloc: String, @Body depot: DepotBloc): MajBloc
+
+    @DELETE("api/finday/sync/{type}/{bloc}")
+    suspend fun findayRetirerBloc(@Path("type") type: String, @Path("bloc") bloc: String)
+
+    /** Efface toutes les copies du compte. */
+    @DELETE("api/finday/sync")
+    suspend fun findayEffacer()
+
+    @GET("api/finday/commandes")
+    suspend fun findayCommandes(): ListeCommandes
+
+    @POST("api/finday/commandes/{id}")
+    suspend fun findayResultat(@Path("id") id: String, @Body resultat: ResultatCommande)
 
     // --- Personnes et groupes -----------------------------------------------------------
 

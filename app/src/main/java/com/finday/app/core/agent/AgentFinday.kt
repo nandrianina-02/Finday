@@ -25,6 +25,7 @@ import com.finday.app.core.update.Changelog
 import com.finday.app.core.update.ChangelogText
 import com.finday.app.core.update.Updates
 import com.finday.app.unichat.EtatCompte
+import com.finday.app.sync.ServiceFinday
 import com.finday.app.unichat.Internet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,11 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /** Ce que propose le bouton sous un message de l'agent. */
@@ -68,10 +65,17 @@ data class MessageAgent(
  *
  * Il n'existe que pour un compte de messagerie Internet connecté : c'est
  * l'accord de l'utilisateur pour que Finday utilise le réseau (CDC 17).
- * Aucune donnée n'est envoyée : seule une fiche publique est lue sur GitHub.
+ * Les annonces viennent du serveur d'UniChat (administration, onglet Finday) ;
+ * la requête ne porte aucune donnée personnelle. La version installée est
+ * comparée à la version minimale de la configuration à distance.
  * Les messages sont gardés sur l'appareil, ils restent lisibles hors ligne.
  */
-class AgentFinday(private val context: Context, private val internet: Internet, private val scope: CoroutineScope) {
+class AgentFinday(
+    private val context: Context,
+    private val internet: Internet,
+    private val service: ServiceFinday,
+    private val scope: CoroutineScope,
+) {
 
     private val fichier = File(context.filesDir, "agent_finday.json")
     private val json = Json { ignoreUnknownKeys = true }
@@ -153,6 +157,15 @@ class AgentFinday(private val context: Context, private val internet: Internet, 
             if (id !in connus) nouveaux += MessageAgent(id, maintenant, context.getString(R.string.agent_update_available, r.versionName), ActionAgent.MISE_A_JOUR)
         }
 
+        // Rapport d'appareil et configuration (au plus une fois par jour) : la version minimale s'y lit.
+        runCatching { service.actualiser() }
+        val versionMin = service.config.value.versionMin
+        if (versionMin > BuildConfig.VERSION_CODE) {
+            // Identifiant stable par versionMin : une seule alerte, tant que l'exigence ne change pas.
+            val id = "maj-requise-$versionMin"
+            if (id !in connus) nouveaux += MessageAgent(id, maintenant, context.getString(R.string.agent_update_required), ActionAgent.MISE_A_JOUR)
+        }
+
         lireAnnonces().filter { it.id !in connus }.forEach { nouveaux += it }
 
         if (nouveaux.isEmpty()) return 0
@@ -180,40 +193,28 @@ class AgentFinday(private val context: Context, private val internet: Internet, 
     }
 
     /**
-     * Annonces publiées dans le dépôt (annonces/annonces.json, voir
-     * annonces/LISEZMOI.md). Le texte suit la langue de l'application,
-     * le français à défaut.
+     * Annonces publiées depuis l'administration d'UniChat (onglet Finday, voir
+     * annonces/LISEZMOI.md). Le serveur ne rend que celles pour tous et celles
+     * qui visent ce compte ; ici ne restent que celles de cette version. Le
+     * texte suit la langue de l'application, le français à défaut.
      */
-    private suspend fun lireAnnonces(): List<MessageAgent> = withContext(Dispatchers.IO) {
-        runCatching {
-            val c = (URL(ANNONCES).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000
-                readTimeout = 15_000
-                setRequestProperty("User-Agent", "Finday")
-                useCaches = false
-            }
-            try {
-                if (c.responseCode !in 200..299) return@runCatching emptyList()
-                val racine = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                val tableau = racine.optJSONArray("messages") ?: return@runCatching emptyList()
-                val langue = context.resources.configuration.locales[0].language
-                (0 until tableau.length()).mapNotNull { i ->
-                    val m = tableau.optJSONObject(i) ?: return@mapNotNull null
-                    val id = m.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    if (BuildConfig.VERSION_CODE < m.optInt("versionMin", 0)) return@mapNotNull null
-                    val max = m.optInt("versionMax", Int.MAX_VALUE)
-                    if (BuildConfig.VERSION_CODE > max) return@mapNotNull null
-                    val textes = m.optJSONObject("texte") ?: return@mapNotNull null
-                    val texte = textes.optString(langue).ifBlank { textes.optString("fr") }.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val date = runCatching { Instant.parse(m.optString("date")).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
-                    val lien = m.optString("lien").takeIf { it.startsWith("https://") }
-                    MessageAgent("annonce-$id", date, texte, if (lien != null) ActionAgent.LIEN else ActionAgent.AUCUNE, lien)
-                }
-            } finally {
-                c.disconnect()
-            }
-        }.onFailure { Journal.event("agent_finday", "annonces illisibles : ${it.javaClass.simpleName}") }
-            .getOrDefault(emptyList())
+    private suspend fun lireAnnonces(): List<MessageAgent> {
+        val reponse = internet.api { findayAnnonces() }.getOrElse {
+            Journal.event("agent_finday", "annonces illisibles : ${it.javaClass.simpleName}")
+            return emptyList()
+        }
+        val langue = context.resources.configuration.locales[0].language
+        return reponse.annonces.mapNotNull { a ->
+            if (a.versionMin != null && BuildConfig.VERSION_CODE < a.versionMin) return@mapNotNull null
+            if (a.versionMax != null && BuildConfig.VERSION_CODE > a.versionMax) return@mapNotNull null
+            val texte = when (langue) {
+                "en" -> a.texte.en
+                "mg" -> a.texte.mg
+                else -> null
+            }?.takeIf { it.isNotBlank() } ?: a.texte.fr.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val lien = a.lien?.takeIf { it.startsWith("https://") }
+            MessageAgent("annonce-${a.id}", a.date, texte, if (lien != null) ActionAgent.LIEN else ActionAgent.AUCUNE, lien)
+        }
     }
 
     private fun notifier(nouveaux: List<MessageAgent>) {
@@ -245,7 +246,6 @@ class AgentFinday(private val context: Context, private val internet: Internet, 
     }
 
     companion object {
-        private const val ANNONCES = "https://raw.githubusercontent.com/nandrianina-02/Finday/main/annonces/annonces.json"
         private const val CANAL = "agent_finday"
         private const val NOTIF_ID = 9
         private const val TRAVAIL = "agent-finday"

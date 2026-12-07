@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.UserManager
 import com.finday.app.R
 import com.finday.app.core.log.Journal
+import com.finday.app.unichat.chiffrement.deriver
 import com.finday.app.unichat.chiffrement.empreinteSha256
 import com.finday.app.unichat.chiffrement.texteVersOctets
 import com.finday.app.unichat.chiffrement.versHex
@@ -20,6 +21,7 @@ import com.finday.app.unichat.donnees.EspaceCompte
 import com.finday.app.unichat.donnees.EtatChiffrement
 import com.finday.app.unichat.donnees.EtatSession
 import com.finday.app.unichat.donnees.JetonFcm
+import com.finday.app.unichat.donnees.UniChatApi
 import com.finday.app.unichat.donnees.JsonUniChat
 import com.finday.app.unichat.donnees.MajProfil
 import com.finday.app.unichat.donnees.Moi
@@ -201,6 +203,27 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     @Volatile
     private var demande: DemandeConnexionTelephone? = null
 
+    private val _messagerieAutorisee = MutableStateFlow(true)
+
+    /**
+     * Faux quand l'administration d'UniChat a suspendu la messagerie Internet
+     * (config Finday, messagerieInternet) : tout part alors par SMS. Les
+     * messages déjà reçus restent lisibles.
+     */
+    val messagerieAutorisee: StateFlow<Boolean> = _messagerieAutorisee.asStateFlow()
+
+    /** Branché par le conteneur : la configuration à distance a changé. */
+    fun autoriserMessagerie(autorisee: Boolean) {
+        _messagerieAutorisee.value = autorisee
+    }
+
+    /**
+     * Appelé avant la fermeture volontaire de la session, tant que le serveur
+     * répond encore : Finday y efface les copies de la synchronisation web
+     * (CDC 17 : désactiver, c'est effacer).
+     */
+    var avantDeconnexion: (suspend () -> Unit)? = null
+
     private val _contacts = MutableStateFlow<Map<String, ContactInternet>>(emptyMap())
 
     /**
@@ -221,6 +244,27 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     /** Compte Internet d'un numéro du répertoire, d'après la dernière découverte. */
     fun contactPour(numero: String?): ContactInternet? =
         numero?.let { normaliserTelephone(it) }?.let { _contacts.value[it] }
+
+    /**
+     * Appel authentifié à l'API, pour les fonctions Finday qui vivent hors de
+     * cette façade (configuration, annonces, synchronisation web, commandes).
+     * Un refus 401 ferme la session, comme pour tout autre appel.
+     */
+    suspend fun <T> api(bloc: suspend UniChatApi.() -> T): Result<T> = session.connecte { reseau.api.bloc() }
+
+    /**
+     * Clé de la synchronisation web (FINDAY.md section 2), tirée de l'identité du
+     * compte : la même sur tous les appareils reliés, jamais envoyée au
+     * serveur. Null tant que cet appareil n'a pas l'identité (A_RELIER) ou
+     * que les clés ne sont pas prêtes : rien ne se lit ni ne s'écrit alors.
+     */
+    suspend fun cleSynchronisation(): ByteArray? {
+        if (!connecte()) return null
+        val e = espace.value ?: ouvrirEspace() ?: return null
+        if (_chiffrement.value != EtatChiffrement.PRET) return null
+        val identite = e.cles.identite() ?: return null
+        return deriver(identite.echange.secrete, ByteArray(32), "Finday-sync-v1", 32)
+    }
 
     // --- Compte ----------------------------------------------------------------------
 
@@ -386,6 +430,30 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * Rôle donneur : [contenuQr] est le code affiché par UniChat web, qui n'a
+     * pas encore les clés. Finday lui transmet l'identité du compte, scellée
+     * sous une clé que seuls les deux appareils connaissent. Rien à envoyer
+     * comme historique : les messages Internet restent sur les appareils.
+     */
+    suspend fun donnerAppareil(contenuQr: String, etape: (String) -> Unit): Resultat {
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (_chiffrement.value != EtatChiffrement.PRET) {
+            return Resultat.Echec(contexte.getString(R.string.internet_liaison_donner_pas_pret), "pas_pret")
+        }
+        return try {
+            val e = ouvrirEspace() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+            withContext(Dispatchers.IO) { e.liaison.donner(contenuQr, etape) }
+            Journal.event("internet_liaison_donneur", "ok")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_liaison_donneur", e.javaClass.simpleName)
+            echec(e)
+        }
+    }
+
     /** Accueil d'un compte ouvert par numéro : son nom et son nom d'utilisateur (celui qui sert à le trouver). */
     suspend fun choisirNom(nom: String, pseudo: String): Resultat {
         val nomPropre = nom.trim()
@@ -411,6 +479,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * l'appareil, comme dans UniChat.
      */
     suspend fun deconnecter() {
+        runCatching { avantDeconnexion?.invoke() }
         runCatching { desactiverNotifications() }
         session.deconnecter()
         Journal.event("internet_deconnexion", "")
@@ -575,7 +644,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * l'appareil indisponibles (jamais d'envoi en clair).
      */
     suspend fun envoyer(utilisateurId: String, texte: String): Boolean {
-        if (texte.isBlank() || !connecte()) return false
+        if (texte.isBlank() || !connecte() || !_messagerieAutorisee.value) return false
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
         e.messagerie.envoyer(conversationDirecte(e.moi, utilisateurId), texte)
@@ -650,6 +719,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             val jeton = messagerie.token.attendre()
             session.connecte { reseau.api.enregistrerJetonFcm(JetonFcm(jeton)) }.getOrThrow()
             prefs.edit().putBoolean(CLE_NOTIFICATIONS, true).apply()
+            abonnerAnnonces()
             Journal.event("internet_notifications", "activees")
             Resultat.Reussi
         } catch (e: CancellationException) {
@@ -664,6 +734,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     suspend fun desactiverNotifications() {
         prefs.edit().putBoolean(CLE_NOTIFICATIONS, false).apply()
         val messagerie = FirebaseMessaging.getInstance()
+        runCatching { messagerie.unsubscribeFromTopic(SUJET_ANNONCES).attendre() }
         if (connecte()) {
             runCatching {
                 val jeton = messagerie.token.attendre()
@@ -675,6 +746,17 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         Journal.event("internet_notifications", "desactivees")
     }
 
+    /**
+     * Sujet Firebase des annonces à tous (FINDAY.md section 6) : un seul envoi du
+     * serveur, quel que soit le nombre d'appareils. Idempotent ; sans effet
+     * si les notifications Internet ne sont pas activées.
+     */
+    suspend fun abonnerAnnonces() {
+        if (!notificationsActivees()) return
+        runCatching { FirebaseMessaging.getInstance().subscribeToTopic(SUJET_ANNONCES).attendre() }
+            .onFailure { Journal.event("internet_annonces", it.javaClass.simpleName) }
+    }
+
     /** Vrai si l'utilisateur a demandé les notifications : onNewToken n'envoie rien sinon. */
     fun notificationsActivees(): Boolean = runCatching { prefs.getBoolean(CLE_NOTIFICATIONS, false) }.getOrDefault(false)
 
@@ -682,6 +764,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     suspend fun envoyerJeton(jeton: String) {
         if (!connecte() || !notificationsActivees()) return
         session.connecte { reseau.api.enregistrerJetonFcm(JetonFcm(jeton)) }
+        abonnerAnnonces()
     }
 
     // --- Interne ---------------------------------------------------------------------------
@@ -765,6 +848,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_NOM_REQUIS = "compte_nom_requis"
         const val CLE_DECOUVERTE = "decouverte"
         const val CLE_NOTIFICATIONS = "notifications"
+        const val SUJET_ANNONCES = "finday-annonces"
     }
 }
 

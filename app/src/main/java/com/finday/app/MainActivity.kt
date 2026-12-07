@@ -106,6 +106,7 @@ class MainActivity : FragmentActivity() {
         com.finday.app.core.system.Foreground.resumed()
         app.internet.demarrer()
         app.agent.surReprise()
+        app.commandes.surReprise()
     }
 
     override fun onStop() {

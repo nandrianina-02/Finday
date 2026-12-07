@@ -1,0 +1,167 @@
+package com.finday.app.sync
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.UserManager
+import com.finday.app.core.log.Journal
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.data.sim.SimRepository
+import com.finday.app.data.sms.SendResult
+import com.finday.app.data.sms.SmsSender
+import com.finday.app.unichat.Internet
+import com.finday.app.unichat.chiffrement.depuisBase64
+import com.finday.app.unichat.chiffrement.octetsVersTexte
+import com.finday.app.unichat.chiffrement.ouvrir
+import com.finday.app.unichat.chiffrement.texteVersOctets
+import com.finday.app.unichat.donnees.CommandeFinday
+import com.finday.app.unichat.donnees.JsonUniChat
+import com.finday.app.unichat.donnees.ResultatCommande
+import com.finday.app.unichat.donnees.entier
+import com.finday.app.unichat.donnees.texte
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * Commandes envoyées par UniChat web au téléphone (FINDAY.md section 4) : pour
+ * l'instant, un SMS à envoyer avec la SIM par défaut. Le contenu arrive
+ * chiffré par la clé de synchronisation ; le serveur ne sait pas ce qu'il
+ * transporte.
+ *
+ * Un SMS ne doit partir qu'une fois, même si le serveur ne reçoit pas le
+ * résultat : l'identifiant de chaque commande est consigné avant l'envoi,
+ * et une commande déjà vue n'est plus jamais renvoyée.
+ */
+class CommandesWeb(
+    private val context: Context,
+    private val internet: Internet,
+    private val service: ServiceFinday,
+    private val moteur: MoteurSync,
+    private val smsSender: SmsSender,
+    private val sims: SimRepository,
+    private val scope: CoroutineScope,
+) {
+    private val verrou = Mutex()
+
+    @Volatile
+    private var derniereLecture = 0L
+
+    private val memoire: SharedPreferences? by lazy {
+        val um = context.getSystemService(UserManager::class.java)
+        if (um == null || um.isUserUnlocked) context.getSharedPreferences("finday_commandes", Context.MODE_PRIVATE) else null
+    }
+
+    /** Au retour au premier plan : au plus une lecture par minute, la réception Firebase réveille déjà pour le reste. */
+    fun surReprise() {
+        val maintenant = System.currentTimeMillis()
+        if (maintenant - derniereLecture < MINUTE) return
+        scope.launch { runCatching { executer() } }
+    }
+
+    /**
+     * Lit les commandes en attente et les exécute dans l'ordre. Rend le nombre
+     * de SMS confiés à Android. Rien n'est lu si la synchronisation web n'est
+     * pas active : l'utilisateur n'a pas consenti à ce que le web commande
+     * son téléphone, la commande expirera d'elle-même au bout de 24 h.
+     */
+    suspend fun executer(): Int = verrou.withLock {
+        val memoire = memoire ?: return@withLock 0
+        if (!service.syncActive.value || !service.config.value.syncWeb || !internet.connecte()) return@withLock 0
+        val cle = internet.cleSynchronisation() ?: return@withLock 0
+        derniereLecture = System.currentTimeMillis()
+
+        val liste = internet.api { findayCommandes() }.getOrElse {
+            Journal.event("finday_commandes", it.javaClass.simpleName)
+            return@withLock 0
+        }.commandes.sortedBy { it.creeLe }
+
+        var envoyes = 0
+        for (c in liste) {
+            val resultat = traiter(c, cle, memoire)
+            if (resultat == FAITE) envoyes++
+            rapporter(c.id, resultat)
+        }
+        // La conversation change : le web doit voir le message envoyé.
+        if (envoyes > 0) moteur.demander(DELAI_SYNCHRO)
+        envoyes
+    }
+
+    /** "faite" ou "echec". Les contrôles de forme et de date précèdent tout envoi (FINDAY.md section 4). */
+    private suspend fun traiter(c: CommandeFinday, cle: ByteArray, memoire: SharedPreferences): String {
+        memoire.getString(cleCommande(c.id), null)?.let { vu ->
+            // Déjà traitée : on ne renvoie jamais. Interrompue en plein envoi : on ne sait pas, donc échec.
+            return if (vu == FAITE) FAITE else ECHEC
+        }
+        if (System.currentTimeMillis() - c.creeLe > VALIDITE) return consigner(c.id, ECHEC, memoire)
+
+        val contenu = try {
+            val clair = ouvrir(cle, depuisBase64(c.donnees.trimEnd('=').replace('+', '-').replace('/', '_')), texteVersOctets("Finday-commande:${c.id}"))
+            JsonUniChat.parseToJsonElement(octetsVersTexte(clair)).jsonObject
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("finday_commandes", "illisible")
+            return consigner(c.id, ECHEC, memoire)
+        }
+        val commande = lireSms(contenu) ?: return consigner(c.id, ECHEC, memoire).also { Journal.event("finday_commandes", "refusee") }
+
+        // Écrit avant l'envoi : si le processus meurt entre l'envoi et l'écriture du résultat, la commande ne repart pas.
+        memoire.edit().putString(cleCommande(c.id), ENVOI).commit()
+        val envoi = smsSender.send(commande.first, commande.second, sims.defaultSmsSubscriptionId())
+        val etat = if (envoi == SendResult.Queued) FAITE else ECHEC
+        Journal.event("finday_commandes", etat)
+        return consigner(c.id, etat, memoire)
+    }
+
+    /**
+     * { v: 1, type: "sms", a: [...], t }. Toute autre forme est refusée : le
+     * téléphone n'exécute que ce qu'il comprend exactement.
+     */
+    private fun lireSms(o: JsonObject): Pair<List<String>, String>? {
+        if (o.entier("v") != 1L || o.texte("type") != "sms") return null
+        val adresses = (o["a"] as? JsonArray)
+            ?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.trim() ?: return null }
+            ?: return null
+        val texte = o.texte("t")
+        if (adresses.isEmpty() || adresses.size > ADRESSES_MAX || texte.isBlank() || texte.length > TEXTE_MAX) return null
+        // Un SMS ne part que vers un numéro : pas vers un expéditeur alphanumérique.
+        if (adresses.any { it.length > 32 || !PhoneNumbers.isDialable(it) }) return null
+        return adresses.distinct() to texte
+    }
+
+    private fun cleCommande(id: String) = "c_$id"
+
+    private fun consigner(id: String, etat: String, memoire: SharedPreferences): String {
+        val e = memoire.edit().putString(cleCommande(id), etat).putLong("t_$id", System.currentTimeMillis())
+        // Les plus vieilles entrées partent : une commande ne vit que 24 h côté serveur.
+        val limite = System.currentTimeMillis() - 3 * VALIDITE
+        memoire.all.forEach { (k, v) ->
+            if (k.startsWith("t_") && v is Long && v < limite) e.remove(k).remove("c_" + k.removePrefix("t_"))
+        }
+        e.commit()
+        return etat
+    }
+
+    /** Le serveur apprend le résultat ; en cas d'échec réseau, la commande revient à la lecture suivante et n'est pas renvoyée. */
+    private suspend fun rapporter(id: String, etat: String) {
+        internet.api { findayResultat(id, ResultatCommande(etat)) }
+            .onFailure { Journal.event("finday_commandes", "resultat : ${it.javaClass.simpleName}") }
+    }
+
+    private companion object {
+        const val FAITE = "faite"
+        const val ECHEC = "echec"
+        const val ENVOI = "envoi"
+        const val MINUTE = 60_000L
+        const val VALIDITE = 24 * 60 * 60 * 1000L
+        const val DELAI_SYNCHRO = 3_000L
+        const val ADRESSES_MAX = 10
+        const val TEXTE_MAX = 1600
+    }
+}

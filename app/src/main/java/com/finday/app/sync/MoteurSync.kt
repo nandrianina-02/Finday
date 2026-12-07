@@ -1,0 +1,501 @@
+package com.finday.app.sync
+
+import android.content.Context
+import android.os.UserManager
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.provider.Telephony
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.finday.app.app
+import com.finday.app.core.log.Journal
+import com.finday.app.core.util.changes
+import com.finday.app.data.calls.CallLogRepository
+import com.finday.app.data.calls.CallType
+import com.finday.app.data.contacts.ContactsRepository
+import com.finday.app.data.sim.SimRepository
+import com.finday.app.data.sms.Box
+import com.finday.app.data.sms.Message
+import com.finday.app.data.sms.SmsRepository
+import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.Internet
+import com.finday.app.unichat.chiffrement.sceller
+import com.finday.app.unichat.chiffrement.texteVersOctets
+import com.finday.app.unichat.chiffrement.versBase64
+import com.finday.app.unichat.donnees.DepotBloc
+import com.finday.app.unichat.donnees.ErreurServeur
+import com.finday.app.unichat.donnees.EtatChiffrement
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/** Ce que l'utilisateur voit de la synchronisation web, dans l'ordre où les causes se vérifient. */
+enum class EtatSync {
+    /** Réglage désactivé : rien ne part du téléphone. */
+    INACTIVE,
+
+    /** L'administration d'UniChat a coupé la synchronisation. */
+    SUSPENDUE,
+
+    /** Le serveur a refusé un dépôt : 3 000 blocs ou 20 Mio atteints pour ce compte. */
+    QUOTA,
+
+    /** Cet appareil n'a pas encore l'identité du compte : il ne peut pas chiffrer. */
+    ATTENTE_CLES,
+    EN_COURS,
+    A_JOUR,
+    ERREUR,
+}
+
+/** [reste] : blocs encore à envoyer ; [envoyes] : blocs déposés ou retirés pendant cette passe. */
+class ResultatPasse(val reste: Int, val envoyes: Int) {
+    companion object {
+        val VIDE = ResultatPasse(0, 0)
+    }
+}
+
+private enum class Phase { RIEN, EN_COURS, A_JOUR, ERREUR }
+
+/** Arrête la passe en cours sans la compter pour réussie ; la phase dit ce qu'il faut montrer. */
+private class ArretPasse(val phase: Phase) : Exception()
+
+/**
+ * Synchronisation chiffrée des SMS, des appels et des noms de contacts vers
+ * UniChat web (FINDAY.md sections 1 à 3). Le serveur ne voit que des blocs scellés par
+ * une clé tirée de l'identité du compte : il ne lit jamais un message, un
+ * numéro ni un nom (CDC 17).
+ *
+ * Parti pris de l'offre gratuite (D1 : 100 000 écritures par jour pour tout
+ * le service) : un bloc n'est réécrit que si son contenu clair a changé
+ * (empreinte gardée ici), l'envoi initial est étalé en passes de 300 blocs
+ * au plus, les plus récents d'abord, et les blocs disparus sont retirés.
+ *
+ * Une synchronisation n'a lieu que si le compte est connecté, le chiffrement
+ * prêt, le réglage actif et la synchronisation non coupée par l'administration.
+ */
+class MoteurSync(
+    private val context: Context,
+    private val internet: Internet,
+    private val service: ServiceFinday,
+    private val sms: SmsRepository,
+    private val calls: CallLogRepository,
+    private val contacts: ContactsRepository,
+    private val sims: SimRepository,
+    private val scope: CoroutineScope,
+) {
+    private val verrou = Mutex()
+    private val fichierIndex = File(context.filesDir, "finday_sync_index.json")
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Empreinte du contenu clair de chaque bloc déjà déposé, par « type/bloc ». */
+    private var index: MutableMap<String, String>? = null
+
+    private val _phase = MutableStateFlow(Phase.RIEN)
+
+    /** État à montrer à l'utilisateur, déduit en direct des réglages, de la configuration et de la dernière passe. */
+    val etat: Flow<EtatSync> = combine(
+        service.syncActive,
+        service.config,
+        service.quotaLe,
+        internet.chiffrement,
+        _phase,
+    ) { actif, config, quota, chiffrement, phase ->
+        when {
+            !actif -> EtatSync.INACTIVE
+            !config.syncWeb -> EtatSync.SUSPENDUE
+            quota != 0L && System.currentTimeMillis() - quota < JOUR -> EtatSync.QUOTA
+            chiffrement != EtatChiffrement.PRET -> EtatSync.ATTENTE_CLES
+            phase == Phase.ERREUR -> EtatSync.ERREUR
+            phase == Phase.EN_COURS -> EtatSync.EN_COURS
+            phase == Phase.A_JOUR -> EtatSync.A_JOUR
+            else -> EtatSync.EN_COURS
+        }
+    }.distinctUntilChanged()
+
+    @Volatile
+    private var suiteProgrammee = false
+
+    // --- Déclenchement -----------------------------------------------------------------------
+
+    /**
+     * Observe les fournisseurs SMS, appels et contacts tant que l'application
+     * tourne et que la synchronisation est possible. Les changements sont
+     * regroupés sur environ 30 s : une rafale de SMS ou une synchronisation
+     * de contacts ne doit pas produire dix passes.
+     */
+    @OptIn(FlowPreview::class)
+    fun demarrer() {
+        scope.launch {
+            combine(
+                service.syncActive,
+                internet.etat.map { it is EtatCompte.Connecte },
+                internet.chiffrement,
+                service.config.map { it.syncWeb },
+            ) { actif, connecte, chiffrement, autorise -> actif && connecte && chiffrement == EtatChiffrement.PRET && autorise }
+                .distinctUntilChanged()
+                .collectLatest { possible ->
+                    if (!possible) return@collectLatest
+                    context.contentResolver
+                        .changes(
+                            Telephony.MmsSms.CONTENT_URI,
+                            Telephony.Sms.CONTENT_URI,
+                            CallLog.Calls.CONTENT_URI,
+                            ContactsContract.Contacts.CONTENT_URI,
+                        )
+                        .debounce(REGROUPEMENT)
+                        .conflate()
+                        .collect {
+                            val r = passer()
+                            if (r.reste > 0 && r.envoyes > 0) demander(DELAI_SUITE)
+                        }
+                }
+        }
+    }
+
+    /** Une passe dans [delai] ms, sans en empiler : après une commande exécutée, ou pour poursuivre un envoi initial. */
+    fun demander(delai: Long = 0L) {
+        if (suiteProgrammee) return
+        suiteProgrammee = true
+        scope.launch {
+            delay(delai)
+            suiteProgrammee = false
+            val r = runCatching { passer() }.getOrDefault(ResultatPasse.VIDE)
+            if (r.reste > 0 && r.envoyes > 0) demander(DELAI_SUITE)
+        }
+    }
+
+    // --- Réglage ---------------------------------------------------------------------------
+
+    /** Le consentement a été donné : le réglage s'active, le serveur en est informé et la première passe part. */
+    fun activer() {
+        service.noterQuota(0L)
+        service.definirSyncActive(true)
+        scope.launch { runCatching { service.actualiser(forcer = true) } }
+        demander(0L)
+    }
+
+    /**
+     * Désactiver, c'est effacer (CDC 17) : le réglage s'éteint, puis les copies
+     * du serveur sont supprimées. Faux si le serveur n'a pas pu être joint :
+     * l'effacement reste à faire et sera repris dès que possible.
+     */
+    suspend fun desactiver(): Boolean {
+        service.definirSyncActive(false)
+        // Une passe en cours s'arrête d'elle-même au prochain bloc (le réglage est relu) ; on attend sa fin.
+        val effacees = verrou.withLock { effacerServeur() }
+        scope.launch { runCatching { service.actualiser(forcer = true) } }
+        return effacees
+    }
+
+    /** Session fermée sans retour possible vers le serveur : tout ce qui est local au compte est oublié. */
+    fun oublierCompte() {
+        service.oublierCompte()
+        index = null
+        runCatching { fichierIndex.delete() }
+        _phase.value = Phase.RIEN
+    }
+
+    private suspend fun effacerServeur(): Boolean {
+        if (!internet.connecte()) {
+            reinitialiserIndex()
+            return true
+        }
+        val r = internet.api { findayEffacer() }
+        return if (r.isSuccess) {
+            service.effacementEnAttente = false
+            service.noterQuota(0L)
+            reinitialiserIndex()
+            true
+        } else {
+            service.effacementEnAttente = true
+            Journal.event("sync_web", "effacement : ${r.exceptionOrNull()?.javaClass?.simpleName}")
+            false
+        }
+    }
+
+    /** Index vide mais présent : le serveur est vide aussi, aucun rapprochement n'est à faire. */
+    private fun reinitialiserIndex() {
+        index = HashMap()
+        ecrireIndex()
+        _phase.value = Phase.RIEN
+    }
+
+    // --- Passe -----------------------------------------------------------------------------
+
+    suspend fun passer(): ResultatPasse = verrou.withLock {
+        try {
+            passerInterne()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ArretPasse) {
+            _phase.value = e.phase
+            ResultatPasse.VIDE
+        } catch (e: Exception) {
+            Journal.event("sync_web", e.javaClass.simpleName)
+            _phase.value = Phase.ERREUR
+            ResultatPasse.VIDE
+        }
+    }
+
+    private fun deverrouille(): Boolean {
+        val um = context.getSystemService(UserManager::class.java)
+        return um == null || um.isUserUnlocked
+    }
+
+    private suspend fun passerInterne(): ResultatPasse {
+        if (!deverrouille()) return ResultatPasse.VIDE
+        service.recharger()
+        // Un effacement qui avait échoué faute de réseau passe avant tout, même réglage éteint.
+        if (service.effacementEnAttente && internet.connecte()) effacerServeur()
+        if (!service.syncActive.value || !internet.connecte()) return ResultatPasse.VIDE
+        if (service.quotaRecent()) return ResultatPasse.VIDE
+        service.actualiserConfigSiVieille()
+        if (!service.config.value.syncWeb) return ResultatPasse.VIDE
+        val cle = internet.cleSynchronisation() ?: return ResultatPasse.VIDE
+
+        _phase.value = Phase.EN_COURS
+        val lecture = lire()
+        val souhaits = lecture.blocs.associateBy { it.cle }
+        val empreintes = souhaits.mapValues { FormatBlocs.empreinte(it.value.json) }
+        // Index absent : il a été perdu (réinstallation, nouvelle liaison). Le serveur a peut-être des blocs
+        // que ce téléphone ne connaît plus ; il faut les retirer et tout redéposer.
+        val rapprocher = !fichierIndex.exists()
+        val connus = chargerIndex()
+
+        var envoyes = 0
+        try {
+            if (rapprocher) {
+                for (type in lecture.types) {
+                    val liste = appeler { findayBlocs(type) }
+                    for (m in liste.blocs) {
+                        val k = "${m.type}/${m.bloc}"
+                        if (k !in souhaits) retirer(m.type, m.bloc)
+                    }
+                }
+            }
+
+            var budget = MAX_BLOCS
+            val disparus = connus.keys.filter { it.substringBefore('/') in lecture.types && it !in souhaits }
+            val retires = disparus.take(budget)
+            for (k in retires) {
+                controlerReglage()
+                retirer(k.substringBefore('/'), k.substringAfter('/'))
+                connus.remove(k)
+                budget--
+                envoyes++
+            }
+
+            val aEnvoyer = souhaits.values
+                .filter { connus[it.cle] != empreintes[it.cle] }
+                .sortedByDescending { it.priorite }
+            val deposes = aEnvoyer.take(budget)
+            for (b in deposes) {
+                controlerReglage()
+                val scelle = withContext(Dispatchers.Default) {
+                    versBase64(sceller(cle, texteVersOctets(b.json), texteVersOctets("Finday-sync:${b.type}:${b.bloc}")))
+                }
+                if (scelle.length > TAILLE_CHIFFREE_MAX) {
+                    Journal.event("sync_web", "bloc trop gros")
+                    continue
+                }
+                appeler { findayDeposer(b.type, b.bloc, DepotBloc(scelle)) }
+                connus[b.cle] = empreintes.getValue(b.cle)
+                envoyes++
+                if (envoyes % 50 == 0) ecrireIndex()
+            }
+            val reste = (disparus.size - retires.size) + (aEnvoyer.size - deposes.size)
+            service.noterSync(System.currentTimeMillis())
+            _phase.value = if (reste > 0) Phase.EN_COURS else Phase.A_JOUR
+            return ResultatPasse(reste, envoyes)
+        } finally {
+            ecrireIndex()
+        }
+    }
+
+    /** Le réglage peut être éteint pendant une longue passe : on s'arrête avant d'écrire une copie de plus. */
+    private fun controlerReglage() {
+        if (!service.syncActive.value) throw ArretPasse(Phase.RIEN)
+    }
+
+    /** Un appel dont les refus connus arrêtent la passe sans la faire reboucler (413 quota, 503 coupée). */
+    private suspend fun <T> appeler(bloc: suspend com.finday.app.unichat.donnees.UniChatApi.() -> T): T =
+        internet.api(bloc).getOrElse { throw classer(it) }
+
+    private suspend fun retirer(type: String, bloc: String) {
+        val r = internet.api { findayRetirerBloc(type, bloc) }
+        val e = r.exceptionOrNull() ?: return
+        // 404 : le bloc n'existe déjà plus, c'est le but.
+        if (e is ErreurServeur && e.statut == 404) return
+        throw classer(e)
+    }
+
+    private fun classer(e: Throwable): Throwable = when {
+        e is CancellationException -> e
+        e is ErreurServeur && e.statut == 413 && e.code == "quota_finday" -> {
+            service.noterQuota(System.currentTimeMillis())
+            ArretPasse(Phase.RIEN)
+        }
+        e is ErreurServeur && e.statut == 503 && e.code == "finday_sync_coupee" -> {
+            service.noterSyncCoupee()
+            ArretPasse(Phase.RIEN)
+        }
+        else -> {
+            Journal.event("sync_web", e.javaClass.simpleName)
+            ArretPasse(Phase.ERREUR)
+        }
+    }
+
+    // --- Lecture du téléphone -----------------------------------------------------------------
+
+    private class Lecture(val blocs: List<BlocClair>, val types: Set<String>)
+
+    /**
+     * Ce que le téléphone contient, mis en blocs. Un type dont la permission
+     * manque n'entre pas dans [Lecture.types] : ses blocs déjà déposés ne sont
+     * alors pas pris pour disparus.
+     */
+    private suspend fun lire(): Lecture = withContext(Dispatchers.IO) {
+        val depuis = FormatBlocs.debutFenetre(System.currentTimeMillis())
+        val blocs = ArrayList<BlocClair>()
+        val types = HashSet<String>()
+
+        if (sms.canRead()) {
+            val liste = withTimeoutOrNull(DELAI_LECTURE) { sms.conversations.filterNotNull().first() }
+            if (liste != null) {
+                types += "sms"
+                val sources = liste
+                    // Les conversations privées sont cachées de la liste principale : elles ne quittent pas le téléphone.
+                    .filter { !it.hidden && it.addresses.isNotEmpty() && it.date >= depuis }
+                    .map { cv ->
+                        val messages = sms.loadMessages(cv.threadId, MESSAGES_MAX, depuis).orEmpty().mapNotNull(::versSource)
+                        ConversationSource(cv.addresses, cv.date, cv.snippet, cv.unread, messages)
+                    }
+                blocs += FormatBlocs.blocsSms(sources, depuis)
+            }
+        }
+
+        if (calls.canRead()) {
+            val liste = calls.query(APPELS_MAX, "${CallLog.Calls.DATE} >= ?", arrayOf(depuis.toString()))
+            if (liste != null) {
+                types += "appels"
+                val sources = liste.mapNotNull { a ->
+                    val genre = when (a.type) {
+                        CallType.INCOMING -> 'r'
+                        CallType.OUTGOING -> 'e'
+                        CallType.MISSED -> 'm'
+                        CallType.REJECTED -> 'x'
+                        CallType.BLOCKED -> 'b'
+                        // Messagerie vocale et types inconnus : pas dans le contrat.
+                        else -> return@mapNotNull null
+                    }
+                    AppelSource("a${a.id}", a.number, a.date, a.durationSeconds, genre)
+                }
+                blocs += FormatBlocs.blocsAppels(sources, depuis)
+            }
+        }
+
+        if (contacts.canRead()) {
+            val liste = withTimeoutOrNull(DELAI_LECTURE) { contacts.contacts.filterNotNull().first() }
+            if (liste != null) {
+                types += "contacts"
+                blocs += FormatBlocs.blocsContacts(liste.map { ContactSource(it.name, it.phones.map { p -> p.number }) })
+            }
+        }
+        Lecture(blocs, types)
+    }
+
+    private fun versSource(m: Message): MessageSource? {
+        val etat = when (m.box) {
+            Box.RECEIVED -> 'r'
+            Box.SENT -> 'e'
+            Box.SENDING -> 'a'
+            Box.FAILED -> 'x'
+            Box.DRAFT -> return null
+        }
+        val sim = sims.bySubscription(m.subscriptionId)?.slotIndex?.plus(1)
+        return MessageSource((if (m.isMms) "m" else "s") + m.id, m.date, etat, m.body, m.isMms, sim)
+    }
+
+    // --- Index local ---------------------------------------------------------------------------
+
+    private fun chargerIndex(): MutableMap<String, String> {
+        index?.let { return it }
+        val lu = runCatching {
+            if (fichierIndex.exists()) json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), fichierIndex.readText()) else null
+        }.getOrNull()
+        return (lu?.toMutableMap() ?: HashMap()).also { index = it }
+    }
+
+    private fun ecrireIndex() {
+        val i = index ?: return
+        runCatching { fichierIndex.writeText(json.encodeToString(MapSerializer(String.serializer(), String.serializer()), i)) }
+    }
+
+    companion object {
+        private const val JOUR = 24 * 60 * 60 * 1000L
+        private const val MAX_BLOCS = 300
+        private const val TAILLE_CHIFFREE_MAX = 512 * 1024
+        private const val REGROUPEMENT = 30_000L
+        private const val DELAI_SUITE = 60_000L
+        private const val DELAI_LECTURE = 20_000L
+        private const val MESSAGES_MAX = 50_000
+        private const val APPELS_MAX = 20_000
+        private const val TRAVAIL = "finday-sync"
+        private const val TRAVAIL_SUITE = "finday-sync-suite"
+
+        /** Passe toutes les six heures, seulement avec réseau ; sans effet tant que la synchronisation n'est pas possible. */
+        fun planifier(context: Context) {
+            val requete = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(TRAVAIL, ExistingPeriodicWorkPolicy.KEEP, requete)
+        }
+
+        /** Suite d'un envoi initial trop gros pour une passe : une autre dans un quart d'heure. */
+        fun planifierSuite(context: Context) {
+            val requete = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setInitialDelay(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(TRAVAIL_SUITE, ExistingWorkPolicy.KEEP, requete)
+        }
+    }
+}
+
+/** Passe périodique en arrière-plan ; sans effet si la synchronisation web n'est pas active. */
+class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val r = runCatching { applicationContext.app.sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+        if (r.reste > 0 && r.envoyes > 0) MoteurSync.planifierSuite(applicationContext)
+        return Result.success()
+    }
+}

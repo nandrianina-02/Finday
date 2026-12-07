@@ -91,4 +91,36 @@
     <string name="agent_action_update">Update</string>
     <string name="agent_action_changelog">See what is new</string>
     <string name="agent_action_link">Open</string>
+
+    <string name="internet_liaison_donner_role_invalide">The other device already has the account keys: there is nothing to send it. Show the code of a UniChat web browser that is not linked yet.</string>
+    <string name="internet_liaison_donner_pas_pret">This phone does not have the account keys yet, so it cannot pass them on. Link it to your account first.</string>
+    <string name="internet_liaison_donner_etape_cles">Sending the keys to the browser…</string>
+    <string name="internet_liaison_donner_etape_fin">Keys sent. The browser is finishing the link…</string>
+    <string name="internet_suspendue_title">Internet messaging suspended</string>
+    <string name="internet_suspendue_hint">UniChat administration has suspended it for now: your messages go by SMS.</string>
+    <string name="agent_update_required">A Finday update is required to keep using Internet messaging and web sync. Install the latest version.</string>
+    <string name="web_title">Finday on the web</string>
+    <string name="web_sync_title">Sync with UniChat web</string>
+    <string name="web_sync_hint">SMS, calls and contact names, encrypted on the phone, unreadable by the server</string>
+    <string name="web_consent_title">Turn on sync?</string>
+    <string name="web_consent_text">Finday will put a copy of your SMS, call log and contact names for the last twelve months on the UniChat server, so you can read them and send SMS from UniChat web. Everything is encrypted on this phone with a key the server does not know: it cannot read anything. You can turn it off at any time, which deletes the copies.</string>
+    <string name="web_consent_confirm">Turn on</string>
+    <string name="web_link_title">Link a browser</string>
+    <string name="web_link_hint">Read the code shown by UniChat web</string>
+    <string name="web_link_unavailable">Link this phone to your account first</string>
+    <string name="web_link_done">Browser linked to your account</string>
+    <string name="web_erase_title">Delete the server copies</string>
+    <string name="web_erase_hint">Removes everything Finday uploaded and turns sync off</string>
+    <string name="web_erase_confirm_title">Delete the copies?</string>
+    <string name="web_erase_confirm_text">The encrypted SMS, calls and contact names stored on the server are deleted and sync is turned off. Nothing is deleted from this phone.</string>
+    <string name="web_erase_confirm">Delete</string>
+    <string name="web_erase_failed">The server did not answer: the deletion will be retried as soon as possible.</string>
+    <string name="web_state_never">Not synced yet</string>
+    <string name="web_state_en_cours">Syncing</string>
+    <string name="web_state_a_jour">Up to date</string>
+    <string name="web_state_suspendue">Suspended by UniChat administration</string>
+    <string name="web_state_quota">Server space reached: delete the copies to start over</string>
+    <string name="web_state_attente_cles">Waiting: link this phone to your account first</string>
+    <string name="web_state_erreur">Last attempt failed, a new try is planned</string>
+    <string name="web_last">Last sync: %1$s</string>
 </resources>

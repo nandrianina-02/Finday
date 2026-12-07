@@ -320,7 +320,11 @@ class SmsRepository(
         else -> Box.RECEIVED
     }
 
-    fun loadMessages(threadId: Long, limit: Int): List<Message>? {
+    /**
+     * [since] : date plancher en millisecondes (0 : tout). La synchronisation web
+     * s'en sert pour ne lire que douze mois (CDC 20 : ne pas charger l'historique entier).
+     */
+    fun loadMessages(threadId: Long, limit: Int, since: Long = 0L): List<Message>? {
         if (!canRead()) return null
         val out = ArrayList<Message>()
         resolver.safeQuery(
@@ -330,7 +334,7 @@ class SmsRepository(
                 Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ, Telephony.Sms.STATUS,
                 Telephony.Sms.SUBSCRIPTION_ID,
             ),
-            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Sms.DATE} DESC",
+            "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.DATE} >= ?", arrayOf(threadId.toString(), since.toString()), "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
             var n = 0
             while (n < limit && c.moveToNext()) {
@@ -357,12 +361,12 @@ class SmsRepository(
                 )
             }
         }
-        out += loadMms(threadId, limit)
+        out += loadMms(threadId, limit, since)
         out.sortByDescending { it.date }
         return if (out.size > limit) out.subList(0, limit).toList() else out
     }
 
-    private fun loadMms(threadId: Long, limit: Int): List<Message> {
+    private fun loadMms(threadId: Long, limit: Int, since: Long = 0L): List<Message> {
         val out = ArrayList<Message>()
         resolver.safeQuery(
             Telephony.Mms.CONTENT_URI,
@@ -370,7 +374,8 @@ class SmsRepository(
                 Telephony.Mms._ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ, Telephony.Mms.SUBSCRIPTION_ID,
                 Telephony.Mms.SUBJECT, Telephony.Mms.MESSAGE_TYPE, Telephony.Mms.MESSAGE_SIZE, Telephony.Mms.EXPIRY,
             ),
-            "${Telephony.Mms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Mms.DATE} DESC",
+            // Les dates MMS sont en secondes.
+            "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.DATE} >= ?", arrayOf(threadId.toString(), (since / 1000L).toString()), "${Telephony.Mms.DATE} DESC",
         )?.use { c ->
             var n = 0
             while (n < limit && c.moveToNext()) {

@@ -91,4 +91,36 @@
     <string name="agent_action_update">Mettre à jour</string>
     <string name="agent_action_changelog">Voir les nouveautés</string>
     <string name="agent_action_link">Ouvrir</string>
+
+    <string name="internet_liaison_donner_role_invalide">Cet autre appareil a déjà les clés du compte : il n\'y a rien à lui transmettre. Affichez le code d\'un navigateur UniChat web qui n\'est pas encore relié.</string>
+    <string name="internet_liaison_donner_pas_pret">Ce téléphone n\'a pas encore les clés du compte : il ne peut pas les transmettre. Reliez-le d\'abord à votre compte.</string>
+    <string name="internet_liaison_donner_etape_cles">Transmission des clés au navigateur…</string>
+    <string name="internet_liaison_donner_etape_fin">Clés transmises. Le navigateur termine la liaison…</string>
+    <string name="internet_suspendue_title">Messagerie Internet suspendue</string>
+    <string name="internet_suspendue_hint">L\'administration d\'UniChat l\'a suspendue pour le moment : vos messages partent par SMS.</string>
+    <string name="agent_update_required">Une mise à jour de Finday est requise pour continuer à utiliser la messagerie Internet et la synchronisation web. Installez la dernière version.</string>
+    <string name="web_title">Finday sur le web</string>
+    <string name="web_sync_title">Synchroniser avec UniChat web</string>
+    <string name="web_sync_hint">SMS, appels et noms des contacts, chiffrés sur le téléphone, illisibles par le serveur</string>
+    <string name="web_consent_title">Activer la synchronisation ?</string>
+    <string name="web_consent_text">Finday déposera sur le serveur d\'UniChat une copie de vos SMS, de votre journal d\'appels et des noms de vos contacts sur douze mois, pour les lire et envoyer des SMS depuis UniChat web. Tout est chiffré sur ce téléphone avec une clé que le serveur ne connaît pas : il ne peut rien lire. Vous pouvez désactiver à tout moment, ce qui efface les copies.</string>
+    <string name="web_consent_confirm">Activer</string>
+    <string name="web_link_title">Relier un navigateur</string>
+    <string name="web_link_hint">Lire le code affiché par UniChat web</string>
+    <string name="web_link_unavailable">Reliez d\'abord ce téléphone à votre compte</string>
+    <string name="web_link_done">Navigateur relié à votre compte</string>
+    <string name="web_erase_title">Effacer les copies du serveur</string>
+    <string name="web_erase_hint">Supprime tout ce que Finday a déposé et désactive la synchronisation</string>
+    <string name="web_erase_confirm_title">Effacer les copies ?</string>
+    <string name="web_erase_confirm_text">Les SMS, appels et noms de contacts chiffrés déposés sur le serveur sont supprimés et la synchronisation est désactivée. Rien n\'est supprimé de ce téléphone.</string>
+    <string name="web_erase_confirm">Effacer</string>
+    <string name="web_erase_failed">Le serveur n\'a pas répondu : l\'effacement sera repris dès que possible.</string>
+    <string name="web_state_never">Pas encore synchronisé</string>
+    <string name="web_state_en_cours">Synchronisation en cours</string>
+    <string name="web_state_a_jour">À jour</string>
+    <string name="web_state_suspendue">Suspendue par l\'administration d\'UniChat</string>
+    <string name="web_state_quota">Espace du serveur atteint : effacez les copies pour repartir</string>
+    <string name="web_state_attente_cles">En attente : reliez d\'abord ce téléphone à votre compte</string>
+    <string name="web_state_erreur">Dernier essai échoué, nouvel essai prévu</string>
+    <string name="web_last">Dernière synchronisation : %1$s</string>
 </resources>

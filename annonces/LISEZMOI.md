@@ -2,42 +2,27 @@
 
 L'agent « Finday » est un expéditeur officiel auquel on ne peut pas répondre. Il
 apparaît dans la liste des messages des personnes dont la messagerie Internet
-est connectée. Il relève ce fichier toutes les six heures (avec réseau) et à
-chaque ouverture de l'application (au plus toutes les 30 minutes).
+est connectée. Il relève les annonces toutes les six heures (avec réseau), à
+chaque ouverture de l'application (au plus toutes les 30 minutes) et quand le
+serveur le réveille par Firebase (sujet `finday-annonces`).
 
 Les mises à jour et les nouveautés de la version installée sont annoncées
-automatiquement : rien à écrire ici pour elles.
+automatiquement : rien à écrire pour elles. Une version minimale exigée
+(réglage « versionMin » de l'administration) fait aussi apparaître un message
+« Mise à jour requise ».
 
 ## Publier une annonce
 
-Ajouter un objet dans `messages` de `annonces.json`, puis pousser sur `main` :
+Les annonces se publient désormais depuis l'administration d'UniChat, onglet
+**Finday** : texte en français (obligatoire), en anglais et en malgache
+(facultatifs, le français sert à défaut), lien `https://` facultatif, compte
+visé facultatif, versions concernées facultatives, et choix de notifier ou non.
+Le fichier `annonces.json` de ce dépôt n'est plus lu.
 
-```json
-{
-  "messages": [
-    {
-      "id": "2026-12-10-maintenance",
-      "date": "2026-12-10T08:00:00Z",
-      "texte": {
-        "fr": "La messagerie Internet sera en maintenance ce soir de 22 h à 23 h.",
-        "en": "Internet messaging will be under maintenance tonight from 10 to 11 pm.",
-        "mg": "Hisy fikojakojana ny hafatra amin'ny Internet anio alina amin'ny 10 ora ka hatramin'ny 11 ora."
-      },
-      "lien": "https://github.com/nandrianina-02/Finday",
-      "versionMin": 0,
-      "versionMax": 999999
-    }
-  ]
-}
-```
-
-- `id` : unique et définitif. Un téléphone n'affiche jamais deux fois le même
-  identifiant ; modifier le texte d'une annonce déjà reçue ne la change pas.
-- `date` : au format ISO 8601, en UTC.
-- `texte` : `fr` est obligatoire ; `en` et `mg` sont facultatifs (le français
-  sert à défaut).
-- `lien` : facultatif, en `https://` seulement ; il ajoute un bouton « Ouvrir ».
-- `versionMin` et `versionMax` : facultatifs ; ils limitent l'annonce à
-  certaines constructions (numéro de construction de la CI).
-
-Ne jamais y mettre de données personnelles : le fichier est public.
+- L'identifiant d'une annonce est définitif : un téléphone n'affiche jamais deux
+  fois la même annonce (`annonce-<id>`), et modifier un texte déjà reçu ne le
+  change pas.
+- `versionMin` et `versionMax` limitent l'annonce à certaines constructions
+  (numéro de construction de la CI).
+- Une annonce retirée dans l'administration n'est plus servie, mais celles déjà
+  reçues restent dans la conversation de l'agent.
