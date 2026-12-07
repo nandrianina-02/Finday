@@ -146,6 +146,9 @@ fun ConversationScreen(
     val tid by vm.threadId.collectAsStateWithLifecycle()
     val texte by vm.text.collectAsStateWithLifecycle()
     val bloque by vm.blocked.collectAsStateWithLifecycle()
+    // Messagerie Internet (UniChat) : correspondant joignable, et canal choisi.
+    val joignable by vm.contactInternet.collectAsStateWithLifecycle()
+    val parInternet by vm.parInternet.collectAsStateWithLifecycle()
     val index by c.contacts.index.collectAsStateWithLifecycle()
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     val sims by c.sims.sims.collectAsStateWithLifecycle()
@@ -274,6 +277,7 @@ fun ConversationScreen(
                 ConversationEvent.DELETE_FAILED -> R.string.msg_delete_needs_role
                 ConversationEvent.ATTACH_FAILED -> R.string.msg_attach_failed
                 ConversationEvent.TOO_BIG -> R.string.msg_mms_too_big_size
+                ConversationEvent.SENT_BY_SMS -> R.string.internet_sent_by_sms
             }
             val texte = if (e == ConversationEvent.TOO_BIG) {
                 // La limite vient de l'opérateur : on l'indique pour que l'utilisateur sache quoi retirer.
@@ -551,6 +555,12 @@ fun ConversationScreen(
                   }
                   Composer(
                     onSchedule = { haptics.longPress(); programmer = true },
+                    channelLabel = if (joignable != null) {
+                        stringResource(if (parInternet) R.string.internet_channel_internet else R.string.internet_channel_sms)
+                    } else {
+                        null
+                    },
+                    onChannelClick = if (joignable != null) ({ haptics.tap(); vm.basculerCanal() }) else null,
                     attachments = pieces,
                     attach = joindre,
                     onRemoveAttachment = { vm.removeAttachment(it) },
@@ -638,7 +648,9 @@ fun ConversationScreen(
                                 is MsgItem -> MessageItem(
                                     item = el,
                                     asCard = enCartes,
-                                    simLabel = if (sims.size > 1 && el.message.subscriptionId >= 0) {
+                                    simLabel = if (el.message.viaInternet) {
+                                        stringResource(R.string.internet_channel_internet)
+                                    } else if (sims.size > 1 && el.message.subscriptionId >= 0) {
                                         c.sims.bySubscription(el.message.subscriptionId)?.let { "SIM ${it.slotIndex + 1}" }
                                     } else {
                                         null
@@ -654,7 +666,7 @@ fun ConversationScreen(
                                         Actions.copy(context, code, sensitive = true)
                                     },
                                     onShare = { Actions.shareText(context, el.message.body) },
-                                    onDelete = if (parDefaut) {
+                                    onDelete = if (parDefaut && !el.message.viaInternet) {
                                         {
                                             if (settings.confirmDelete) {
                                                 aSupprimer = el.message

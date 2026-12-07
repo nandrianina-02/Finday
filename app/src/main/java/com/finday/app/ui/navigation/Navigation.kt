@@ -137,6 +137,7 @@ object SettingsSections {
     const val QUICK_REPLIES = "quick_replies"
     const val STORAGE = "storage"
     const val ABOUT = "about"
+    const val INTERNET = "internet"
     const val CHANGELOG = "changelog"
 }
 

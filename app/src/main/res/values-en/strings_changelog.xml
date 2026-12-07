@@ -5,6 +5,9 @@
     <string name="chg_hint">What changed in Finday</string>
     <string name="chg_intro">Installed version: %1$s. Changes, from newest to oldest. This list is built into Finday, so it shows without a connection.</string>
 
+    <string name="chg_20261207_title">Internet messaging with UniChat</string>
+    <string name="chg_20261207_items">Optional Internet messaging shared with UniChat: off by default, turn it on in Settings\nSign in with your number: it is suggested automatically and Finday reads the SMS code itself\nContacts who use Finday or UniChat are recognized without sending your address book\nIn the same conversation, messages go over the Internet when possible and by SMS otherwise; “Internet” shows under the bubble\nTap the channel under the text field to force SMS\nEnd-to-end encrypted messages; optional delivery when Finday is closed</string>
+
     <string name="chg_20261204_title">Card recharge and version history</string>
     <string name="chg_20261204_items">Card recharge: the operator is recognized from the printed recharge format and the card color (Yas, Orange, Airtel)\nFaster card scan: digits read more accurately, reader prepared on opening, operator read in parallel\nTop-up: the code read is shown for a moment before the automatic send; leaving the screen cancels it\nScan timing in the journal, with no card digits\nVersion history in About and help\nMessages, calls and contacts: the label of the bottom right button comes back as soon as you scroll up\nConversations: customizable bubble color and background\nConversations: photo background, received bubble color, pattern strength, text size per conversation, shared setting in Appearance and styles included in backups</string>
 

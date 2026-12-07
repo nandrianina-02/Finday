@@ -1,5 +1,8 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.unichat.ContactInternet
+import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.donnees.EtatChiffrement
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.finday.app.AppContainer
@@ -25,7 +28,7 @@ import com.finday.app.data.mms.Attachment
 import com.finday.app.data.mms.MmsRepository
 import com.finday.app.data.mms.PendingShare
 
-internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED }
+internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS }
 
 /**
  * État d'une discussion. Les messages sont chargés par pages de 300 : une
@@ -82,9 +85,41 @@ internal class ConversationViewModel(
         PendingShare.take().takeIf { it.isNotEmpty() }?.let { _attachments.value = it }
     }
 
-    val messages: StateFlow<List<Message>?> = combine(_thread, limit) { t, l -> t to l }
+    private val messagesSms = combine(_thread, limit) { t, l -> t to l }
         .flatMapLatest { (t, l) -> if (t <= 0L) flowOf<List<Message>?>(emptyList()) else c.sms.observeMessages(t, l) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Compte Internet du correspondant (Finday ou UniChat), si la messagerie
+     * Internet est active et que la conversation n'a qu'un destinataire.
+     */
+    val contactInternet: StateFlow<ContactInternet?> =
+        combine(_addresses, c.internet.contactsInternet, c.internet.etat) { adresses, _, etat ->
+            if (etat is EtatCompte.Connecte && adresses.size == 1) c.internet.contactPour(adresses.first()) else null
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Choix « SMS » forcé par l'utilisateur pour cette conversation (sinon : automatique). */
+    private val _forcerSms = MutableStateFlow(false)
+    val forcerSms: StateFlow<Boolean> = _forcerSms
+
+    fun basculerCanal() {
+        _forcerSms.value = !_forcerSms.value
+    }
+
+    /** Canal automatique : Internet si le correspondant y est joignable et le chiffrement prêt, sinon SMS. */
+    val parInternet: StateFlow<Boolean> =
+        combine(contactInternet, c.internet.chiffrement, _forcerSms) { ci, chiffrement, force ->
+            ci != null && chiffrement == EtatChiffrement.PRET && !force
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val messagesInternet = contactInternet.flatMapLatest { ci ->
+        if (ci == null) flowOf(emptyList()) else c.internet.messages(ci.utilisateurId)
+    }
+
+    val messages: StateFlow<List<Message>?> = combine(messagesSms, messagesInternet, contactInternet) { sms, internet, ci ->
+        if (sms == null) return@combine null
+        if (internet.isEmpty() || ci == null) return@combine sms
+        (sms + internet.map { it.versMessage(_thread.value, ci.numero) }).sortedByDescending { it.date }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val conversation: StateFlow<Conversation?> = combine(c.sms.conversations, _thread) { l, t ->
         if (t <= 0L) null else l?.firstOrNull { it.threadId == t }
@@ -176,8 +211,15 @@ internal class ConversationViewModel(
         if (corps.isEmpty() && pieces.isEmpty() || dest.isEmpty()) return
         text.value = ""
         _attachments.value = emptyList()
+        val internet = contactInternet.value?.takeIf { parInternet.value && pieces.isEmpty() }
         c.scope.launch {
             c.sms.deleteDraft(draftKey())
+            // Canal automatique : par Internet quand c'est possible ; en cas
+            // d'échec (pas de réseau, serveur injoignable), le SMS prend le relais.
+            if (internet != null) {
+                if (c.internet.envoyer(internet.utilisateurId, corps)) return@launch
+                _events.emit(ConversationEvent.SENT_BY_SMS)
+            }
             val resultat = if (pieces.isNotEmpty()) c.mms.send(dest, corps, pieces, subscriptionId)
             else c.smsSender.send(dest, corps, subscriptionId)
             when (resultat) {
@@ -200,6 +242,11 @@ internal class ConversationViewModel(
 
     fun retry(m: Message) {
         c.scope.launch {
+            if (m.viaInternet) {
+                val ci = contactInternet.value
+                if (ci == null || !c.internet.envoyer(ci.utilisateurId, m.body)) _events.emit(ConversationEvent.RETRY_FAILED)
+                return@launch
+            }
             if (c.smsSender.retry(m) != SendResult.Queued) _events.emit(ConversationEvent.RETRY_FAILED)
         }
     }
@@ -211,6 +258,7 @@ internal class ConversationViewModel(
     }
 
     fun markRead() {
+        contactInternet.value?.let { c.internet.marquerLu(it.utilisateurId) }
         val t = _thread.value
         if (t <= 0) return
         viewModelScope.launch {

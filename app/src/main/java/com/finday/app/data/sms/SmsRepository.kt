@@ -70,9 +70,13 @@ data class Message(
     val mmsSize: Long = 0L,
     /** Expiration de l'avis côté opérateur, en millisecondes ; 0 si inconnue. */
     val mmsExpiry: Long = 0L,
+    /** Message passé par Internet (Finday ou UniChat) et non par le réseau mobile. */
+    val viaInternet: Boolean = false,
+    /** Identifiant du message Internet ; null pour un SMS ou un MMS. */
+    val internetId: String? = null,
 ) {
-    /** Clé stable pour les listes : un SMS et un MMS peuvent partager un identifiant. */
-    val key: String get() = (if (isMms) "m" else "s") + id
+    /** Clé stable pour les listes : un SMS, un MMS et un message Internet peuvent partager un identifiant. */
+    val key: String get() = if (viaInternet) "i$internetId" else (if (isMms) "m" else "s") + id
     val isOutgoing: Boolean get() = box != Box.RECEIVED
     val uri: Uri get() = ContentUris.withAppendedId(if (isMms) Telephony.Mms.CONTENT_URI else Telephony.Sms.CONTENT_URI, id)
 }

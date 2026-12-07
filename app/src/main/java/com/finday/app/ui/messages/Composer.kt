@@ -94,6 +94,9 @@ internal fun Composer(
     onRemoveAttachment: (Attachment) -> Unit = {},
     /** Appui long sur Envoyer : programmer l'envoi (texte seul). */
     onSchedule: (() -> Unit)? = null,
+    /** Canal d'envoi affiché quand le correspondant est joignable par Internet (« Internet » ou « SMS »). */
+    channelLabel: String? = null,
+    onChannelClick: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val actif = value.text.isNotBlank() || attachments.isNotEmpty()
@@ -205,6 +208,20 @@ internal fun Composer(
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onSimClick, onClickLabel = stringResource(R.string.sim_choose), role = Role.Button)
                         .clearAndSetSemantics { contentDescription = descriptionSim }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+            // Canal automatique (Internet ou SMS) : un toucher force l'autre canal.
+            if (channelLabel != null && onChannelClick != null) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    channelLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onChannelClick, onClickLabel = stringResource(R.string.internet_channel_toggle), role = Role.Button)
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }

@@ -185,10 +185,26 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     @Volatile
     private var demande: DemandeConnexionTelephone? = null
 
+    private val _contacts = MutableStateFlow<Map<String, ContactInternet>>(emptyMap())
+
+    /**
+     * Contacts du répertoire joignables par Internet, par numéro normalisé
+     * (+2613XXXXXXXX) : dernier résultat de [decouvrir], pour l'interface.
+     */
+    val contactsInternet: StateFlow<Map<String, ContactInternet>> = _contacts.asStateFlow()
+
     init {
         val um = contexte.getSystemService(UserManager::class.java)
-        if (um == null || um.isUserUnlocked) scope.launch { runCatching { restaurer() } }
+        if (um == null || um.isUserUnlocked) {
+            // Préférences en stockage chiffré : lues seulement après le premier déverrouillage.
+            _contacts.value = runCatching { lireCacheDecouverte().trouves }.getOrDefault(emptyMap())
+            scope.launch { runCatching { restaurer() } }
+        }
     }
+
+    /** Compte Internet d'un numéro du répertoire, d'après la dernière découverte. */
+    fun contactPour(numero: String?): ContactInternet? =
+        numero?.let { normaliserTelephone(it) }?.let { _contacts.value[it] }
 
     // --- Compte ----------------------------------------------------------------------
 
@@ -341,6 +357,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     }.getOrNull() ?: CacheDecouverte()
 
     private fun ecrireCacheDecouverte(c: CacheDecouverte) {
+        _contacts.value = c.trouves
         prefs.edit().putString(CLE_DECOUVERTE, JsonUniChat.encodeToString(CacheDecouverte.serializer(), c)).apply()
     }
 

@@ -87,6 +87,16 @@ class FindayApp : Application() {
             runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
             runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }
         }
+        // Messagerie Internet : quels contacts du répertoire utilisent Finday ou UniChat.
+        // Le cache de la façade limite les appels au serveur (une fois par jour au plus).
+        container.scope.launch {
+            kotlinx.coroutines.flow.combine(container.contacts.contacts, container.internet.etat) { contacts, etat ->
+                if (etat is com.finday.app.unichat.EtatCompte.Connecte) contacts else null
+            }.collect { contacts ->
+                val numeros = contacts.orEmpty().flatMap { contact -> contact.phones.map { it.number } }
+                if (numeros.isNotEmpty()) runCatching { container.internet.decouvrir(numeros) }
+            }
+        }
     }
 
     /**

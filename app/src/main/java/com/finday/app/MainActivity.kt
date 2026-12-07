@@ -104,6 +104,12 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         app.sims.refresh()
         com.finday.app.core.system.Foreground.resumed()
+        app.internet.demarrer()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        app.internet.arreter()
     }
 
     override fun onDestroy() {

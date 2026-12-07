@@ -123,13 +123,15 @@ fun ConversationsScreen() {
     val nav = LocalNavigator.current
     val large = LocalConfiguration.current.screenWidthDp >= 600
     if (!large) {
-        ConversationListPane(opened = null, onOpen = { nav.conversation(it) })
+        ConversationListPane(opened = null, onOpen = { v -> if (v.threadId < 0) nav.conversationWith(v.address) else nav.conversation(v.threadId) })
         return
     }
     var ouverte by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Conversation joint seulement par Internet : pas de fil SMS, on l'ouvre par son numéro.
+    var ouverteAdresse by rememberSaveable { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(0.4f).fillMaxHeight()) {
-            ConversationListPane(opened = ouverte, onOpen = { ouverte = it })
+            ConversationListPane(opened = ouverte, onOpen = { v -> ouverteAdresse = v.address; ouverte = v.threadId })
         }
         VerticalDivider(thickness = 0.6.dp, color = FindayTheme.colors.divider)
         Box(Modifier.weight(0.6f).fillMaxHeight()) {
@@ -150,7 +152,7 @@ fun ConversationsScreen() {
                     }
                 } else {
                     key(t) {
-                        ConversationScreen(threadId = t, address = null, body = null, embedded = true, onClose = { ouverte = null })
+                        ConversationScreen(threadId = t, address = if (t < 0) ouverteAdresse else null, body = null, embedded = true, onClose = { ouverte = null })
                     }
                 }
             }
@@ -161,13 +163,14 @@ fun ConversationsScreen() {
 /** Liste des conversations, en pleine page ou en colonne de gauche. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
+private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) {
     val context = LocalContext.current
     val c = context.app
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val perm = rememberPermissionState(Perms.SMS_READ) { ok -> if (ok) refreshSmsProvider(context) }
-    val all by c.sms.conversations.collectAsStateWithLifecycle()
+    // SMS et messagerie Internet réunis dans une même liste.
+    val all by remember { conversationsAvecInternet(c) }.collectAsStateWithLifecycle(null)
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     var categorie by rememberSaveable { mutableStateOf<String?>(null) }
     var filtre by rememberSaveable { mutableStateOf(Filtre.AUCUN) }
@@ -460,7 +463,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Long) -> Unit) {
                         if (selection.isNotEmpty()) {
                             selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
                         } else {
-                            onOpen(v.threadId)
+                            onOpen(v)
                         }
                     },
                     onLongClick = { v ->

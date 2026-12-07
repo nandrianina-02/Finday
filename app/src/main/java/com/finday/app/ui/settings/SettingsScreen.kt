@@ -1,5 +1,6 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.foundation.layout.padding
 import com.finday.app.core.ui.SheetBox
@@ -123,6 +124,17 @@ fun SettingsScreen() {
                 )
             }
             item {
+                val compte by container.internet.etat.collectAsStateWithLifecycle()
+                SettingRow(
+                    title = stringResource(R.string.internet_title),
+                    subtitle = (compte as? com.finday.app.unichat.EtatCompte.Connecte)?.let {
+                        stringResource(R.string.internet_settings_subtitle_on, com.finday.app.core.util.PhoneNumbers.pretty(it.numero))
+                    } ?: stringResource(R.string.internet_settings_subtitle_off),
+                    icon = Icons.Outlined.Cloud,
+                    onClick = { nav.settings(SettingsSections.INTERNET) },
+                )
+            }
+            item {
                 SettingRow(
                     title = stringResource(R.string.set_calls),
                     subtitle = stringResource(R.string.set_calls_summary),
@@ -224,6 +236,7 @@ fun SettingsSectionScreen(section: String) {
         SettingsSections.QUICK_REPLIES -> QuickRepliesSection()
         SettingsSections.STORAGE -> StorageSection()
         SettingsSections.ABOUT -> AboutSection()
+        SettingsSections.INTERNET -> InternetSection()
         SettingsSections.CHANGELOG -> ChangelogSection()
         else -> SettingsScreen()
     }
