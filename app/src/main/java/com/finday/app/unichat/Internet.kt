@@ -548,7 +548,30 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * retirées, le temps réel s'arrête. Les discussions restent sur
      * l'appareil, comme dans UniChat.
      */
+    /** Vrai si l'utilisateur a choisi la messagerie Internet sans numéro (téléphone sans SIM, compte Google). */
+    fun sansNumero(): Boolean = runCatching { prefs.getBoolean(CLE_SANS_NUMERO, false) }.getOrDefault(false)
+
+    /**
+     * Téléphone sans carte SIM : la messagerie Internet marche avec le seul
+     * compte Google. Les contacts qui utilisent Finday restent joignables ;
+     * eux ne trouvent pas ce compte par un numéro, mais voient ses messages
+     * sous son nom.
+     */
+    fun continuerSansNumero() {
+        val e = _etat.value as? EtatCompte.NumeroRequis ?: return
+        prefs.edit().putBoolean(CLE_SANS_NUMERO, true).apply()
+        _etat.value = if (prefs.getBoolean(CLE_NOM_REQUIS, false)) EtatCompte.NomRequis(e.utilisateurId, "") else EtatCompte.Connecte(e.utilisateurId, "", e.nom)
+    }
+
+    /** Revenir à l'ajout d'un numéro depuis un compte utilisé sans numéro. */
+    fun demanderNumero() {
+        val e = _etat.value as? EtatCompte.Connecte ?: return
+        prefs.edit().putBoolean(CLE_SANS_NUMERO, false).apply()
+        _etat.value = EtatCompte.NumeroRequis(e.utilisateurId, e.nom)
+    }
+
     suspend fun deconnecter() {
+        prefs.edit().remove(CLE_SANS_NUMERO).apply()
         runCatching { avantDeconnexion?.invoke() }
         runCatching { desactiverNotifications() }
         session.deconnecter()
@@ -987,9 +1010,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             .putString(CLE_NOM, moi.nom)
             .putBoolean(CLE_NOM_REQUIS, nomRequis)
             .apply()
-        // Le numéro d'abord : un compte Google qui arrive sans numéro doit l'associer avant de choisir son nom.
+        // Le numéro d'abord : un compte Google qui arrive sans numéro est invité à l'associer
+        // avant de choisir son nom, sauf s'il a choisi de s'en passer (téléphone sans SIM).
         _etat.value = when {
-            numero.isEmpty() -> EtatCompte.NumeroRequis(moi.id, moi.nom)
+            numero.isEmpty() && !sansNumero() -> EtatCompte.NumeroRequis(moi.id, moi.nom)
             nomRequis -> EtatCompte.NomRequis(moi.id, numero)
             else -> EtatCompte.Connecte(moi.id, numero, moi.nom)
         }
@@ -999,7 +1023,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         if (!connecte()) return EtatCompte.Deconnecte
         val id = prefs.getString(CLE_ID, null) ?: return EtatCompte.Deconnecte
         val numero = prefs.getString(CLE_NUMERO, "") ?: ""
-        if (numero.isEmpty()) return EtatCompte.NumeroRequis(id, prefs.getString(CLE_NOM, "") ?: "")
+        if (numero.isEmpty() && !sansNumero()) return EtatCompte.NumeroRequis(id, prefs.getString(CLE_NOM, "") ?: "")
         return if (prefs.getBoolean(CLE_NOM_REQUIS, false)) {
             EtatCompte.NomRequis(id, numero)
         } else {
@@ -1044,6 +1068,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_NUMERO = "compte_numero"
         const val CLE_NOM = "compte_nom"
         const val CLE_NOM_REQUIS = "compte_nom_requis"
+        const val CLE_SANS_NUMERO = "compte_sans_numero"
         const val CLE_DECOUVERTE = "decouverte"
         const val CLE_NOTIFICATIONS = "notifications"
         const val SUJET_ANNONCES = "finday-annonces"

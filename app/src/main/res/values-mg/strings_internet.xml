@@ -159,4 +159,9 @@
     <string name="internet_groupe_membres_requis">Fidio farafaharatsiny olona iray.</string>
     <string name="internet_groupe_trop_membres">Mpikambana %1$d ambony indrindra, anao ao anatiny.</string>
     <string name="internet_inviter_aide">Alefaso ny rohy fametrahana</string>
+    <string name="internet_sans_numero">Tohizo tsy misy laharana</string>
+    <string name="internet_sans_numero_hint">Telefaonina tsy misy karatra SIM : afaka manoratra amin\'ireo mpifandray mampiasa Finday ihany ianao. Hitan\'izy ireo amin\'ny anaranao ny hafatrao, fa tsy hahita anao amin\'ny laharana izy.</string>
+    <string name="internet_connected_without_number">Tafiditra amin\'ny kaonty Google-nao, tsy misy laharana</string>
+    <string name="internet_add_number">Hanampy laharana</string>
+    <string name="internet_add_number_hint">Mba hahitan\'ny mpifandray aminao anao amin\'ny laharanao</string>
 </resources>

@@ -159,4 +159,9 @@
     <string name="internet_groupe_membres_requis">Choisissez au moins une personne.</string>
     <string name="internet_groupe_trop_membres">%1$d membres au maximum, vous compris.</string>
     <string name="internet_inviter_aide">Envoyer le lien d\'installation</string>
+    <string name="internet_sans_numero">Continuer sans numéro</string>
+    <string name="internet_sans_numero_hint">Téléphone sans carte SIM : écrivez quand même aux contacts qui utilisent Finday. Ils verront vos messages sous votre nom, mais ne vous trouveront pas par un numéro.</string>
+    <string name="internet_connected_without_number">Connecté avec votre compte Google, sans numéro</string>
+    <string name="internet_add_number">Ajouter un numéro</string>
+    <string name="internet_add_number_hint">Pour que vos contacts vous trouvent par votre numéro</string>
 </resources>

@@ -333,6 +333,15 @@ internal fun InternetSection() {
                     )
                 }
                 item {
+                    // Téléphone sans SIM : le compte Google suffit pour écrire aux contacts qui utilisent Finday.
+                    SettingRow(
+                        title = stringResource(R.string.internet_sans_numero),
+                        subtitle = stringResource(R.string.internet_sans_numero_hint),
+                        icon = Icons.Outlined.AccountCircle,
+                        onClick = { internet.continuerSansNumero() },
+                    )
+                }
+                item {
                     SettingRow(
                         title = stringResource(R.string.internet_logout),
                         subtitle = stringResource(R.string.internet_logout_hint),
@@ -383,9 +392,23 @@ internal fun InternetSection() {
                 item {
                     SettingRow(
                         title = e.nom.ifBlank { PhoneNumbers.pretty(e.numero) },
-                        subtitle = stringResource(R.string.internet_connected_as, PhoneNumbers.pretty(e.numero)),
+                        subtitle = if (e.numero.isBlank()) {
+                            stringResource(R.string.internet_connected_without_number)
+                        } else {
+                            stringResource(R.string.internet_connected_as, PhoneNumbers.pretty(e.numero))
+                        },
                         icon = Icons.Outlined.Cloud,
                     )
+                }
+                if (e.numero.isBlank()) {
+                    item {
+                        SettingRow(
+                            title = stringResource(R.string.internet_add_number),
+                            subtitle = stringResource(R.string.internet_add_number_hint),
+                            icon = Icons.Outlined.PhoneAndroid,
+                            onClick = { internet.demanderNumero() },
+                        )
+                    }
                 }
                 if (chiffrement == EtatChiffrement.A_RELIER) {
                     item {
