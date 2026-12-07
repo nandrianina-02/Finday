@@ -183,24 +183,26 @@ internal fun AboutSection() {
             )
         }
         item { ListDivider() }
-        // Mises à jour (distribution en APK) : désactivées tant que l'utilisateur ne les active pas (CDC 17).
-        item { SectionHeader(stringResource(R.string.set_update_section)) }
-        item {
-            SwitchRow(
-                title = stringResource(R.string.set_update_auto),
-                subtitle = stringResource(R.string.set_update_auto_text),
-                checked = s.updateCheck,
-                icon = Icons.Outlined.SystemUpdate,
-                onChange = { v ->
-                    scope.launch {
-                        container.prefs.setUpdateCheck(v)
-                        Updates.schedule(context.applicationContext, v)
-                    }
-                },
-            )
+        if (com.finday.app.BuildConfig.MISE_A_JOUR_INTEGREE) {
+            // Mises à jour (distribution en APK) : désactivées tant que l'utilisateur ne les active pas (CDC 17).
+            item { SectionHeader(stringResource(R.string.set_update_section)) }
+            item {
+                SwitchRow(
+                    title = stringResource(R.string.set_update_auto),
+                    subtitle = stringResource(R.string.set_update_auto_text),
+                    checked = s.updateCheck,
+                    icon = Icons.Outlined.SystemUpdate,
+                    onChange = { v ->
+                        scope.launch {
+                            container.prefs.setUpdateCheck(v)
+                            Updates.schedule(context.applicationContext, v)
+                        }
+                    },
+                )
+            }
+            item { UpdateRow(maj) }
+            item { ListDivider() }
         }
-        item { UpdateRow(maj) }
-        item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_privacy_policy)) }
         item {
             SettingRow(

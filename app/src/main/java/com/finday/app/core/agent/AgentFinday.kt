@@ -152,7 +152,9 @@ class AgentFinday(
         }
         memoire.edit().putInt("version_vue", BuildConfig.VERSION_CODE).apply()
 
-        Updates.fetch(context)?.takeIf { it.isNewer }?.let { r ->
+        // La version Google Play est mise à jour par le Play Store, au rythme de ses examens :
+        // annoncer la dernière version de GitHub y promettrait une mise à jour encore absente.
+        if (BuildConfig.MISE_A_JOUR_INTEGREE) Updates.fetch(context)?.takeIf { it.isNewer }?.let { r ->
             val id = "maj-${r.versionCode}"
             if (id !in connus) nouveaux += MessageAgent(id, maintenant, context.getString(R.string.agent_update_available, r.versionName), ActionAgent.MISE_A_JOUR)
         }

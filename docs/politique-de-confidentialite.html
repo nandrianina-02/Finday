@@ -23,12 +23,12 @@
 <body>
 <main>
 <h1>Finday</h1>
-<p class="discret">Politique de confidentialité – Privacy policy – Fepetra momba ny fiainana manokana<br>Dernière mise à jour : 2 décembre 2026</p>
+<p class="discret">Politique de confidentialité – Privacy policy – Fepetra momba ny fiainana manokana<br>Dernière mise à jour : 9 décembre 2026</p>
 <nav><a href="#fr">Français</a><a href="#en">English</a><a href="#mg">Malagasy</a></nav>
 
 <h2 id="fr">Français</h2>
 <h3>En bref</h3>
-<p>Finday ne collecte aucune donnée personnelle et n'envoie rien à un serveur. Vos messages, appels et contacts restent sur votre téléphone. Finday n'a ni compte utilisateur, ni publicité, ni outil de mesure d'audience.</p>
+<p>Par défaut, Finday fonctionne entièrement sur votre téléphone : vos SMS, appels et contacts y restent. Deux fonctions facultatives, que vous activez vous-même, utilisent Internet : la <strong>messagerie Internet</strong> (partagée avec UniChat) et <strong>Finday sur le web</strong>. Les messages et les copies qu'elles transmettent sont chiffrés de bout en bout : le serveur ne peut pas les lire. Finday ne contient ni publicité, ni outil de mesure d'audience.</p>
 <h3>Données utilisées sur le téléphone</h3>
 <ul>
   <li><strong>SMS et MMS</strong> : lus, envoyés et rangés dans la base de messages d'Android, pour remplir la fonction d'application SMS par défaut.</li>
@@ -37,20 +37,26 @@
   <li><strong>État du téléphone et cartes SIM</strong> : pour choisir la SIM d'un appel ou d'un SMS.</li>
   <li><strong>Données propres à Finday</strong> (brouillons, épingles, réglages, messages programmés, messages importants) : stockées dans l'application, les textes étant chiffrés par une clé conservée dans le matériel sécurisé du téléphone.</li>
 </ul>
-<h3>Connexion à Internet</h3>
-<p>La seule connexion de Finday est la vérification des nouvelles versions, désactivée par défaut. Si vous l'activez, ou si vous touchez « Rechercher maintenant », Finday lit un fichier public sur GitHub contenant le numéro de la dernière version, puis télécharge la nouvelle version si vous le décidez. Aucune donnée vous concernant n'est envoyée lors de cette lecture. Les MMS utilisent les données mobiles de votre opérateur, comme dans toute application SMS.</p>
+<h3>Messagerie Internet (facultative)</h3>
+<p>Désactivée par défaut. Si vous l'activez, un compte est ouvert sur le serveur d'UniChat (service de la même équipe) avec votre numéro de mobile, vérifié par un code reçu par SMS, ou avec votre compte Google. Le serveur conserve : votre numéro, votre nom et votre nom d'utilisateur, les appareils connectés, et les messages chiffrés le temps de les remettre. Il ne peut pas lire le contenu des messages, chiffrés sur votre téléphone.</p>
+<p><strong>Retrouver vos contacts</strong> : pour savoir lesquels de vos correspondants utilisent Finday ou UniChat, Finday calcule sur le téléphone une empreinte de chaque numéro et n'en envoie que les 6 premiers caractères. Le serveur ne reçoit ni votre répertoire, ni les numéros ; la comparaison exacte se fait sur le téléphone. Vous pouvez choisir de ne pas être trouvable par votre numéro.</p>
+<p><strong>Notifications</strong> : si vous les activez, Finday utilise Firebase Cloud Messaging (Google) pour être réveillée quand un message arrive. Le message de réveil ne contient aucun texte ni numéro.</p>
+<h3>Finday sur le web (facultatif)</h3>
+<p>Désactivé par défaut. Si vous l'activez, Finday envoie au serveur une copie de vos SMS (texte), de votre historique d'appels et des noms de vos contacts, chiffrée sur le téléphone avec une clé que seuls vos appareils reliés possèdent : le serveur ne peut ni la lire ni savoir à qui vous écrivez. Vous les consultez dans UniChat web, d'où vous pouvez aussi demander l'envoi d'un SMS, que votre téléphone exécute ; chaque envoi est signalé par une notification. Désactiver la fonction efface les copies du serveur. Les conversations privées ne sont jamais copiées.</p>
+<h3>Autres connexions</h3>
+<p>Version distribuée hors Google Play : si vous l'activez, Finday lit un fichier public sur GitHub pour connaître la dernière version, sans rien envoyer vous concernant. Avec la messagerie Internet, Finday indique au serveur sa version (pour les messages officiels de l'agent Finday) et lit ces messages officiels. Les MMS utilisent les données mobiles de votre opérateur, comme dans toute application SMS.</p>
 <h3>Sauvegardes</h3>
 <p>Les sauvegardes sont des fichiers que vous enregistrez vous-même dans un dossier de votre choix (téléphone, carte SD, clé USB). Elles peuvent être chiffrées par un mot de passe. Finday ne les envoie nulle part et les exclut de la sauvegarde en ligne d'Android.</p>
 <h3>Partage avec des tiers</h3>
-<p>Aucun. Finday ne contient aucune bibliothèque de publicité, de suivi ou d'analyse.</p>
+<p>Aucune vente ni partage à des fins publicitaires. Prestataires techniques utilisés seulement si vous activez les fonctions Internet : Cloudflare (hébergement du serveur UniChat), Google Firebase Cloud Messaging (réveil des notifications), Google (connexion par compte Google, si vous la choisissez). Finday ne contient aucune bibliothèque de publicité, de suivi ou d'analyse.</p>
 <h3>Suppression des données</h3>
-<p>Paramètres, Confidentialité et sécurité, « Supprimer les données propres à Finday » efface brouillons, réglages et données de l'application. Désinstaller Finday a le même effet. Vos SMS, appels et contacts restent dans Android.</p>
+<p>Paramètres, Confidentialité et sécurité, « Supprimer les données propres à Finday » efface brouillons, réglages et données de l'application. Désinstaller Finday a le même effet. Vos SMS, appels et contacts restent dans Android. Copies du web : Paramètres, Messagerie Internet, « Effacer les copies du serveur ». Compte Internet : sa suppression, depuis UniChat (Paramètres, Compte), efface vos données du serveur.</p>
 <h3>Contact</h3>
 <p>[Adresse de contact à compléter par l'éditeur de Finday]</p>
 
 <h2 id="en">English</h2>
 <h3>In short</h3>
-<p>Finday collects no personal data and sends nothing to a server. Your messages, calls and contacts stay on your phone. Finday has no user account, no advertising and no analytics.</p>
+<p>By default, Finday works entirely on your phone: your SMS, calls and contacts stay there. Two optional features, which you turn on yourself, use the Internet: <strong>Internet messaging</strong> (shared with UniChat) and <strong>Finday on the web</strong>. The messages and copies they send are end-to-end encrypted: the server cannot read them. Finday contains no advertising and no analytics.</p>
 <h3>Data used on the phone</h3>
 <ul>
   <li><strong>SMS and MMS</strong>: read, sent and stored in Android's message database, to act as the default SMS app.</li>
@@ -59,20 +65,26 @@
   <li><strong>Phone state and SIM cards</strong>: to choose the SIM for a call or an SMS.</li>
   <li><strong>Finday's own data</strong> (drafts, pins, settings, scheduled messages, starred messages): stored in the app, texts being encrypted with a key kept in the phone's secure hardware.</li>
 </ul>
-<h3>Internet connection</h3>
-<p>Finday's only connection is the check for new versions, off by default. If you turn it on, or tap "Check now", Finday reads a public file on GitHub containing the latest version number, then downloads the new version if you decide to. No data about you is sent. MMS use your carrier's mobile data, as in any SMS app.</p>
+<h3>Internet messaging (optional)</h3>
+<p>Off by default. If you turn it on, an account is opened on the UniChat server (a service from the same team) with your mobile number, verified by an SMS code, or with your Google account. The server keeps: your number, your name and username, connected devices, and encrypted messages until they are delivered. It cannot read message content, which is encrypted on your phone.</p>
+<p><strong>Finding your contacts</strong>: to know which of your contacts use Finday or UniChat, Finday computes a fingerprint of each number on the phone and sends only its first 6 characters. The server never receives your address book or the numbers; the exact match is made on the phone. You can choose not to be findable by your number.</p>
+<p><strong>Notifications</strong>: if you turn them on, Finday uses Firebase Cloud Messaging (Google) to be woken up when a message arrives. The wake-up message contains no text or number.</p>
+<h3>Finday on the web (optional)</h3>
+<p>Off by default. If you turn it on, Finday sends the server a copy of your SMS (text), call history and contact names, encrypted on the phone with a key only your linked devices hold: the server can neither read it nor tell whom you write to. You view them in UniChat web, from which you can also ask your phone to send an SMS; each such SMS triggers a notification. Turning the feature off erases the server copies. Private conversations are never copied.</p>
+<h3>Other connections</h3>
+<p>Version distributed outside Google Play: if you turn it on, Finday reads a public file on GitHub to learn the latest version, sending nothing about you. With Internet messaging, Finday tells the server its version (for official messages from the Finday agent) and reads those official messages. MMS use your carrier's mobile data, as in any SMS app.</p>
 <h3>Backups</h3>
 <p>Backups are files you save yourself in a folder of your choice (phone, SD card, USB drive). They can be encrypted with a password. Finday never sends them anywhere and excludes them from Android's online backup.</p>
 <h3>Sharing with third parties</h3>
-<p>None. Finday contains no advertising, tracking or analytics library.</p>
+<p>No sale and no sharing for advertising. Technical providers are used only if you turn on the Internet features: Cloudflare (hosting of the UniChat server), Google Firebase Cloud Messaging (notification wake-ups), Google (sign-in with a Google account, if you choose it). Finday contains no advertising, tracking or analytics library.</p>
 <h3>Deleting data</h3>
-<p>Settings, Privacy and security, "Delete Finday's own data" erases drafts, settings and app data. Uninstalling Finday has the same effect. Your SMS, calls and contacts remain in Android.</p>
+<p>Settings, Privacy and security, "Delete Finday's own data" erases drafts, settings and app data. Uninstalling Finday has the same effect. Your SMS, calls and contacts remain in Android. Web copies: Settings, Internet messaging, "Erase server copies". Internet account: deleting it from UniChat (Settings, Account) erases your data from the server.</p>
 <h3>Contact</h3>
 <p>[Contact address to be completed by Finday's publisher]</p>
 
 <h2 id="mg">Malagasy</h2>
 <h3>Raha fohifohy</h3>
-<p>Tsy manangona angona manokana i Finday ary tsy mandefa na inona na inona any amin'ny mpizara. Mijanona ao amin'ny findainao ny hafatra, ny antso ary ny mpifandray aminao. Tsy misy kaonty, doka na fanaraha-maso ao amin'i Finday.</p>
+<p>Raha tsy ovaina, ao amin'ny findainao ihany no iasan'i Finday : mijanona ao ny SMS, ny antso ary ny mpifandray aminao. Asa roa tsy voatery, alefanao ihany, no mampiasa Internet : ny <strong>hafatra amin'ny Internet</strong> (miaraka amin'i UniChat) sy ny <strong>Finday amin'ny web</strong>. Voaaro hatramin'ny farany ny hafatra sy ny dika alefany : tsy azon'ny mpizara vakiana. Tsy misy doka na fanaraha-maso ao amin'i Finday.</p>
 <h3>Angona ampiasaina ao amin'ny finday</h3>
 <ul>
   <li><strong>SMS sy MMS</strong> : vakiana, alefa ary tehirizina ao amin'ny tahirin'ny hafatra an'i Android, ho fampiharana SMS fototra.</li>
@@ -81,14 +93,20 @@
   <li><strong>Toetry ny finday sy karatra SIM</strong> : hisafidianana ny SIM amin'ny antso na SMS.</li>
   <li><strong>Angona an'i Finday</strong> (drafitra, hafatra voahombo, fandrindrana, hafatra voafandahatra) : tehirizina ao amin'ny fampiharana, voaaro amin'ny lakile voatahiry ao amin'ny fitaovana azo antoka ao amin'ny finday.</li>
 </ul>
-<h3>Fifandraisana amin'ny Internet</h3>
-<p>Ny fifandraisana tokana ataon'i Finday dia ny fitadiavana dikan-teny vaovao, tsy mandeha raha tsy alefanao. Raha alefanao izany, na tsindrianao ny « Mitady izao », dia mamaky rakitra ampahibemaso ao amin'ny GitHub i Finday ary maka ny dikan-teny vaovao raha ekenao. Tsy misy angona momba anao alefa. Mampiasa ny data finday an'ny opérateur-nao ny MMS, tahaka ny amin'ny fampiharana SMS rehetra.</p>
+<h3>Hafatra amin'ny Internet (tsy voatery)</h3>
+<p>Tsy mandeha raha tsy alefanao. Raha alefanao, misokatra kaonty ao amin'ny mpizara UniChat (tolotry ny ekipa iray ihany) miaraka amin'ny laharan'ny findainao, hamarinina amin'ny kaody SMS, na amin'ny kaonty Google-nao. Tehirizin'ny mpizara : ny laharanao, ny anaranao sy ny anarana fampiasanao, ny fitaovana mifandray, ary ny hafatra voaaro mandra-pahatongany. Tsy azony vakiana ny votoatin'ny hafatra, voaaro ao amin'ny findainao.</p>
+<p><strong>Fitadiavana ny mpifandray aminao</strong> : mba hahafantarana izay mampiasa Finday na UniChat, manao dian-tanana isaky ny laharana ao amin'ny finday i Finday ary litera 6 voalohany ihany no alefany. Tsy mahazo ny lisitrao na ny laharana ny mpizara ; ao amin'ny finday no anaovana ny fampitahana. Azonao atao ny tsy ho hita amin'ny laharanao.</p>
+<p><strong>Fampandrenesana</strong> : raha alefanao, mampiasa Firebase Cloud Messaging (Google) i Finday mba hofohazina rehefa misy hafatra tonga. Tsy misy soratra na laharana ao amin'io hafatra famohazana io.</p>
+<h3>Finday amin'ny web (tsy voatery)</h3>
+<p>Tsy mandeha raha tsy alefanao. Raha alefanao, mandefa dika amin'ny SMS-nao (soratra), ny tantaran'ny antso ary ny anaran'ny mpifandray aminao any amin'ny mpizara i Finday, voaaro ao amin'ny finday amin'ny lakile ananan'ny fitaovanao mifandray ihany : tsy azon'ny mpizara vakiana ary tsy fantany izay anoratanao. Jerenao ao amin'ny UniChat web izy ireo, ary afaka mangataka ny findainao handefa SMS ianao ; misy fampandrenesana isaky ny SMS toy izany. Fafana ny dika ao amin'ny mpizara rehefa atsahatra ilay asa. Tsy adika mihitsy ny resaka manokana.</p>
+<h3>Fifandraisana hafa</h3>
+<p>Dikan-teny zaraina ivelan'ny Google Play : raha alefanao, mamaky rakitra ampahibemaso ao amin'ny GitHub i Finday hahafantarana ny dikan-teny farany, tsy mandefa na inona na inona momba anao. Miaraka amin'ny hafatra amin'ny Internet, lazain'i Finday amin'ny mpizara ny dikan-teniny (ho an'ny hafatra ofisialin'ny mpandefa Finday) ary vakiany ireo hafatra ireo. Mampiasa ny data finday an'ny opérateur-nao ny MMS, tahaka ny amin'ny fampiharana SMS rehetra.</p>
 <h3>Tahiry</h3>
 <p>Rakitra tehirizinao ao amin'ny lahatahiry safidinao ny tahiry (finday, karatra SD, kapila USB). Azo arovana amin'ny teny miafina izy ireo. Tsy alefan'i Finday na aiza na aiza.</p>
 <h3>Fizarana amin'ny hafa</h3>
-<p>Tsy misy. Tsy misy fitaovana doka, fanaraha-maso na fandalinana ao amin'i Finday.</p>
+<p>Tsy amidy ary tsy zaraina ho an'ny doka. Mpanome tolotra teknika ampiasaina raha alefanao ny asa Internet ihany : Cloudflare (mampiantrano ny mpizara UniChat), Google Firebase Cloud Messaging (famohazana), Google (fidirana amin'ny kaonty Google, raha io no safidinao). Tsy misy fitaovana doka, fanaraha-maso na fandalinana ao amin'i Finday.</p>
 <h3>Famafana angona</h3>
-<p>Fandrindrana, Fiainana manokana sy fiarovana, « Fafana ny angona an'i Finday » no mamafa ny drafitra sy ny fandrindrana. Mitovy vokatra amin'izany ny fanesorana an'i Finday. Mijanona ao amin'i Android ny SMS, antso ary mpifandray.</p>
+<p>Fandrindrana, Fiainana manokana sy fiarovana, « Fafana ny angona an'i Finday » no mamafa ny drafitra sy ny fandrindrana. Mitovy vokatra amin'izany ny fanesorana an'i Finday. Mijanona ao amin'i Android ny SMS, antso ary mpifandray. Dika amin'ny web : Fandrindrana, Hafatra amin'ny Internet, « Fafao ny dika ao amin'ny mpizara ». Kaonty Internet : ny famafana azy ao amin'ny UniChat (Fandrindrana, Kaonty) no mamafa ny angonao ao amin'ny mpizara.</p>
 <h3>Fifandraisana</h3>
 <p>[Adiresy fifandraisana ho fenoin'ny mpamoaka an'i Finday]</p>
 </main>

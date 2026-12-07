@@ -161,7 +161,8 @@ object Updates {
      */
     fun schedule(context: Context, enabled: Boolean) {
         val wm = WorkManager.getInstance(context)
-        if (!enabled) {
+        // Version Google Play : c'est le Play Store qui met à jour.
+        if (!enabled || !BuildConfig.MISE_A_JOUR_INTEGREE) {
             wm.cancelUniqueWork(TRAVAIL)
             return
         }

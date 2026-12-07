@@ -35,6 +35,21 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    // Deux distributions : « direct » (APK de GitHub, mise à jour intégrée) et
+    // « play » (Google Play, qui met lui-même l'application à jour et interdit
+    // l'installation d'APK par l'application : REQUEST_INSTALL_PACKAGES retirée).
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("direct") {
+            dimension = "distribution"
+            buildConfigField("boolean", "MISE_A_JOUR_INTEGREE", "true")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "MISE_A_JOUR_INTEGREE", "false")
+        }
+    }
+
     signingConfigs {
         // Clé de test versionnée : chaque construction de la CI garde la même
         // signature, ce qui permet d'installer une version par-dessus la

@@ -179,26 +179,58 @@ Autres autorisations sensibles à justifier si la console les relève :
 
 ## 5. Sécurité des données (formulaire « Data safety »)
 
-- **Votre application collecte-t-elle ou partage-t-elle des données
-  utilisateur ?** Non.
-  Les SMS, appels, contacts et fichiers sont traités sur l'appareil
-  uniquement ; selon la définition de Google, un traitement entièrement local
-  n'est pas une collecte.
-- **Les données sont-elles chiffrées en transit ?** Sans objet : aucune
-  donnée utilisateur n'est transmise. La seule connexion lit un fichier
-  public de version, en HTTPS.
-- **Les utilisateurs peuvent-ils demander la suppression des données ?**
-  Oui : Paramètres, Confidentialité et sécurité, « Supprimer les données
-  propres à Finday », ou désinstallation.
-- **Politique de confidentialité** : l'adresse GitHub Pages de l'étape 2.
+Mis à jour pour la messagerie Internet et Finday sur le web (fonctions
+facultatives, désactivées par défaut, mais présentes dans l'application :
+Google exige de les déclarer).
+
+- **Collecte ou partage de données ?** Oui, collecte (pas de partage) :
+  | Type de données (catégories Google) | Collectée | Facultative | Finalité |
+  |---|---|---|---|
+  | Numéro de téléphone (Infos personnelles) | Oui | Oui (messagerie Internet) | Fonctionnement de l'app, gestion du compte |
+  | Nom (Infos personnelles) | Oui | Oui | Fonctionnement de l'app |
+  | Adresse e-mail (si connexion Google) | Oui | Oui | Gestion du compte |
+  | SMS ou MMS (Messages) | Oui, chiffrés de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
+  | Autres messages dans l'app (Messages) | Oui, chiffrés de bout en bout | Oui (messagerie Internet) | Fonctionnement de l'app |
+  | Journal d'appels (Contacts / Journal d'appels) | Oui, chiffré de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
+  | Contacts (noms) | Oui, chiffrés de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
+  | Identifiants de l'appareil (jeton Firebase) | Oui | Oui (notifications Internet) | Fonctionnement de l'app |
+  Les fragments d'empreinte envoyés pour la découverte des contacts ne
+  permettent pas d'identifier un numéro : ils ne constituent pas une collecte
+  du répertoire, mais le mentionner dans la description reste prudent.
+- **Chiffrement en transit** : oui (HTTPS partout, et chiffrement de bout en
+  bout du contenu).
+- **Suppression des données** : oui, depuis l'application (effacement des
+  copies du web) et par la suppression du compte dans UniChat ; indiquer
+  l'adresse de la politique de confidentialité.
+- **Données traitées de façon éphémère** : non.
 - **Publicités** : non.
+
+### Déclaration des autorisations sensibles
+
+Finday demande à être l'application SMS et Téléphone par défaut : c'est le
+cas d'usage autorisé pour READ_SMS, SEND_SMS, RECEIVE_SMS, READ_CALL_LOG et
+WRITE_CALL_LOG. La vidéo de démonstration exigée doit montrer le choix de
+Finday comme application par défaut, la lecture et l'envoi d'un SMS, et le
+journal d'appels. Préciser que la copie vers le web est facultative,
+désactivée par défaut, chiffrée de bout en bout, et sert l'utilisateur
+lui-même (lecture sur son ordinateur).
+
+### Variante Google Play
+
+La construction produit désormais deux variantes : `direct` (APK de GitHub,
+mise à jour intégrée) et `play` (sans REQUEST_INSTALL_PACKAGES ni mise à jour
+intégrée). Le paquet à déposer est l'artefact `finday-play-aab` du travail
+« version-publiee » (lancé à la main, signé par la clé de publication des
+secrets du dépôt).
 
 ## 6. À vérifier avant l'envoi
 
 - [ ] Adresse de contact remplie dans la politique de confidentialité.
 - [ ] Clé d'importation créée et posée dans les secrets du dépôt.
-- [ ] `REQUEST_INSTALL_PACKAGES` et la mise à jour intégrée retirés de la
-      variante Play Store.
+- [x] `REQUEST_INSTALL_PACKAGES` et la mise à jour intégrée retirés de la
+      variante Play Store (variante `play`).
+- [ ] Politique de confidentialité publiée à jour (messagerie Internet, web).
+- [ ] Vidéo de démonstration des autorisations SMS et appels.
 - [ ] Nom « Finday » libre (recherche dans le Play Store et à l'OMPIC / INPI
       selon le pays visé).
 - [ ] Captures prises sur un vrai téléphone, sans numéro ni message
