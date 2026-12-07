@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -9,7 +11,7 @@ plugins {
 }
 
 // Identifiant client web Google du serveur UniChat (public) : la connexion Google l'exige comme audience du jeton.
-val google = java.util.Properties().apply { rootProject.file("google.properties").inputStream().use { load(it) } }
+val google = Properties().apply { rootProject.file("google.properties").inputStream().use { load(it) } }
 
 android {
     namespace = "com.finday.app"
