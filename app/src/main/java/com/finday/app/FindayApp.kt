@@ -45,6 +45,7 @@ class AppContainer(val context: Context) {
     val messageNotifier = MessageNotifier(context)
     val callNotifier = CallNotifier(context)
     val internet = com.finday.app.unichat.Internet(context, scope)
+    val activation = com.finday.app.unichat.ActivationAuto(context, internet, contacts, scope)
 }
 
 class FindayApp : Application() {

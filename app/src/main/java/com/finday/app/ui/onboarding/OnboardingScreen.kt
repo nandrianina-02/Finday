@@ -33,6 +33,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Forum
@@ -47,10 +49,15 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,10 +77,15 @@ import com.finday.app.app
 import com.finday.app.core.system.Perms
 import com.finday.app.core.system.Roles
 import com.finday.app.core.ui.FindayLogo
+import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.unichat.EtatCompte
 import com.finday.app.ui.settings.Reliability
 import kotlinx.coroutines.launch
 
-private const val ETAPES = 5
+private const val ETAPES = 6
+
+/** Étape de la messagerie Internet : après les autorisations, qui donnent le numéro de la SIM. */
+private const val ETAPE_INTERNET = 4
 
 /**
  * Premier lancement (CDC 2, 13, 16.2, 19) : on explique chaque choix au
@@ -91,8 +103,21 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var rafraichir by remember { mutableIntStateOf(0) }
 
     val demandees = remember {
-        (Perms.CONTACTS + Perms.CALL_LOG + Perms.PHONE_STATE + Perms.NOTIFICATIONS)
+        // READ_PHONE_NUMBERS : sans elle, Android 13 et plus taisent le numéro de la SIM,
+        // et la messagerie Internet ne peut plus s'activer en un geste.
+        (Perms.CONTACTS + Perms.CALL_LOG + Perms.PHONE_STATE + Perms.NOTIFICATIONS +
+            arrayOf(android.Manifest.permission.READ_PHONE_NUMBERS))
     }
+    val etatInternet by container.internet.etat.collectAsStateWithLifecycle()
+    val activationEnCours by container.activation.enCours.collectAsStateWithLifecycle()
+    var numero by rememberSaveable { mutableStateOf("") }
+    // Le numéro n'est lisible qu'une fois l'autorisation accordée : on le cherche en arrivant à l'étape.
+    LaunchedEffect(etape) {
+        if (etape == ETAPE_INTERNET && numero.isEmpty()) {
+            container.activation.numeroDetecte()?.let { if (numero.isEmpty()) numero = PhoneNumbers.pretty(it) }
+        }
+    }
+    val internetActif = etatInternet !is EtatCompte.Deconnecte || activationEnCours
 
     LifecycleResumeEffect(Unit) {
         smsParDefaut = Roles.isDefaultSms(context)
@@ -181,6 +206,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
                                 refused = autorisationsDemandees && !Perms.granted(context, demandees),
                             )
                         }
+                        ETAPE_INTERNET -> InternetStep(
+                            numero = numero,
+                            onNumero = { numero = it },
+                            actif = internetActif,
+                        )
                         else -> ReliabilityStep(batterieOk)
                     }
                 }
@@ -189,7 +219,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (etape in 1..3) {
+                if (etape in 1..ETAPE_INTERNET && !(etape == ETAPE_INTERNET && internetActif)) {
                     TextButton(onClick = { suivant() }) { Text(stringResource(R.string.onb_later)) }
                 }
                 Spacer(Modifier.weight(1f))
@@ -209,6 +239,15 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         stringResource(R.string.onb_continue) to { suivant() }
                     } else {
                         stringResource(R.string.perm_allow) to { permLauncher.launch(demandees) }
+                    }
+                    ETAPE_INTERNET -> if (internetActif || numero.count(Char::isDigit) < 9) {
+                        stringResource(R.string.onb_continue) to { suivant() }
+                    } else {
+                        // Le geste de consentement (CDC 17) : le reste se fait sans l'utilisateur.
+                        stringResource(R.string.internet_activate) to {
+                            container.activation.lancer(numero)
+                            suivant()
+                        }
                     }
                     else -> stringResource(R.string.onb_finish) to { terminer(container, onDone) }
                 }
@@ -314,6 +353,45 @@ private fun PermissionsStep(contacts: Boolean, callLog: Boolean, phone: Boolean,
     if (refused) {
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.onb_perms_refused), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Messagerie Internet proposée dès l'accueil. Le numéro est déjà rempli
+ * quand la SIM ou la fiche « Moi » le donne ; « Activer » suffit ensuite.
+ */
+@Composable
+private fun InternetStep(numero: String, onNumero: (String) -> Unit, actif: Boolean) {
+    StepTitle(Icons.Outlined.Cloud, stringResource(R.string.onb_internet_title))
+    listOf(
+        stringResource(R.string.onb_internet_point1),
+        stringResource(R.string.onb_internet_point2),
+        stringResource(R.string.onb_internet_point3),
+    ).forEach { p ->
+        Row(Modifier.padding(vertical = 6.dp)) {
+            Text("–", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Text(p, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    if (actif) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.onb_internet_done), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    } else {
+        OutlinedTextField(
+            value = numero,
+            onValueChange = onNumero,
+            label = { Text(stringResource(R.string.internet_phone)) },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.PhoneAndroid, null) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            supportingText = { Text(stringResource(R.string.onb_internet_hint)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

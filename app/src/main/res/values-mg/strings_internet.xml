@@ -72,4 +72,12 @@
         <item quantity="one">Mpifandray %1$d ao amin\'ny bokinao</item>
         <item quantity="other">Mpifandray %1$d ao amin\'ny bokinao</item>
     </plurals>
+    <string name="internet_activate">Alefaso</string>
+    <string name="internet_activating">Eo am-pandefasana…</string>
+    <string name="onb_internet_title">Hafatra amin\'ny Internet</string>
+    <string name="onb_internet_point1">Manorata amin\'ny Internet ho an\'ireo mpifandray mampiasa Finday na UniChat, tsy misy saran\'ny SMS</string>
+    <string name="onb_internet_point2">Hafatra voaaro hatramin\'ny farany, ao anatin\'ireo resaka mitovy amin\'ny SMS-nao</string>
+    <string name="onb_internet_point3">Fantatra ireo mpifandray aminao nefa tsy miala amin\'ny telefaonina ny lisitrao</string>
+    <string name="onb_internet_hint">Finday ihany no mamaky ny kaody tonga amin\'ny SMS. Azo atsahatra amin\'ny fotoana rehetra ao amin\'ny Fandrindrana.</string>
+    <string name="onb_internet_done">Mandeha ny hafatra amin\'ny Internet</string>
 </resources>

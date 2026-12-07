@@ -1,13 +1,9 @@
 package com.finday.app.ui.settings
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Build
 import android.provider.Telephony
-import android.telephony.SubscriptionManager
-import android.telephony.TelephonyManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,20 +45,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
-import com.finday.app.core.system.Perms
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.SettingRow
 import com.finday.app.core.ui.SwitchRow
 import com.finday.app.core.ui.rememberHaptics
-import com.finday.app.core.util.Otp
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.core.util.changes
-import com.finday.app.core.util.long
-import com.finday.app.core.util.safeQuery
-import com.finday.app.core.util.str
 import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.codeRecu
+import com.finday.app.unichat.numeroSim
 import com.finday.app.unichat.Resultat
 import com.finday.app.unichat.donnees.EtatChiffrement
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +83,8 @@ internal fun InternetSection() {
     var erreur by remember { mutableStateOf<String?>(null) }
     var confirmeDeconnexion by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf(internet.notificationsActivees()) }
+    val activationEnCours by c.activation.enCours.collectAsStateWithLifecycle()
+    val erreurActivation by c.activation.erreur.collectAsStateWithLifecycle()
 
     fun lancer(action: suspend () -> Resultat) {
         if (enCours) return
@@ -167,7 +162,16 @@ internal fun InternetSection() {
         when (val e = etat) {
             EtatCompte.Deconnecte -> item {
                 Column {
-                    Connexion(enCours = enCours, erreur = erreur, onEnvoyer = { numero -> lancer { internet.demanderCode(numero) } })
+                    // Un seul geste : code demandé, lu dans le SMS, nom rempli (ActivationAuto).
+                    Connexion(
+                        enCours = enCours || activationEnCours,
+                        erreur = erreur ?: erreurActivation,
+                        libelle = stringResource(R.string.internet_activate),
+                        onEnvoyer = { numero ->
+                            erreur = null
+                            c.activation.lancer(numero)
+                        },
+                    )
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                         Text(
                             stringResource(R.string.internet_google_hint),
@@ -195,7 +199,12 @@ internal fun InternetSection() {
                     )
                 }
                 item {
-                    Connexion(enCours = enCours, erreur = erreur, onEnvoyer = { numero -> lancer { internet.ajouterNumero(numero) } })
+                    Connexion(
+                        enCours = enCours,
+                        erreur = erreur,
+                        libelle = stringResource(R.string.internet_send_code),
+                        onEnvoyer = { numero -> lancer { internet.ajouterNumero(numero) } },
+                    )
                 }
                 item {
                     SettingRow(
@@ -221,8 +230,10 @@ internal fun InternetSection() {
             is EtatCompte.CodeEnvoye -> item {
                 SaisieCode(
                     numero = e.numero,
-                    enCours = enCours,
-                    erreur = erreur,
+                    enCours = enCours || activationEnCours,
+                    erreur = erreur ?: erreurActivation,
+                    // L'activation en un geste lit déjà le code : pas de seconde vérification.
+                    lectureAuto = !activationEnCours,
                     onValider = { code -> lancer { internet.verifierCode(code) } },
                     onAutreNumero = {
                         erreur = null
@@ -230,7 +241,15 @@ internal fun InternetSection() {
                     },
                 )
             }
-            is EtatCompte.NomRequis -> item {
+            is EtatCompte.NomRequis -> if (activationEnCours) {
+                item {
+                    Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        FindayLoader(size = 22.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.internet_activating), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else item {
                 ChoixNom(enCours = enCours, erreur = erreur, onValider = { nom, pseudo -> lancer { internet.choisirNom(nom, pseudo) } })
             }
             is EtatCompte.Connecte -> {
@@ -314,29 +333,14 @@ private fun Context.activite(): Activity? {
     return null
 }
 
-/** Numéro de cette carte SIM, si Android le connaît (souvent absent sur les SIM malgaches). */
-@SuppressLint("MissingPermission", "HardwareIds")
-private fun numeroDetecte(context: Context): String? {
-    if (!Perms.granted(context, Perms.PHONE)) return null
-    return runCatching {
-        val sm = context.getSystemService(SubscriptionManager::class.java)
-        val subs = sm?.activeSubscriptionInfoList.orEmpty()
-        val numeros = if (Build.VERSION.SDK_INT >= 33) {
-            subs.map { sm!!.getPhoneNumber(it.subscriptionId) }
-        } else {
-            @Suppress("DEPRECATION")
-            subs.map { it.number }
-        }
-        @Suppress("DEPRECATION")
-        val ligne = context.getSystemService(TelephonyManager::class.java)?.line1Number
-        numeros.firstOrNull { !it.isNullOrBlank() } ?: ligne
-    }.getOrNull()?.takeIf { it.isNotBlank() }
-}
-
 @Composable
-private fun Connexion(enCours: Boolean, erreur: String?, onEnvoyer: (String) -> Unit) {
+private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvoyer: (String) -> Unit) {
     val context = LocalContext.current
-    var numero by remember { mutableStateOf(numeroDetecte(context)?.let { PhoneNumbers.pretty(it) }.orEmpty()) }
+    var numero by remember { mutableStateOf(numeroSim(context)?.let { PhoneNumbers.pretty(it) }.orEmpty()) }
+    // Sans numéro sur la SIM, la fiche « Moi » du téléphone peut le donner.
+    LaunchedEffect(Unit) {
+        if (numero.isEmpty()) context.app.activation.numeroDetecte()?.let { if (numero.isEmpty()) numero = PhoneNumbers.pretty(it) }
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         OutlinedTextField(
             value = numero,
@@ -350,8 +354,14 @@ private fun Connexion(enCours: Boolean, erreur: String?, onEnvoyer: (String) -> 
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { onEnvoyer(numero) }, enabled = !enCours && numero.count(Char::isDigit) >= 9) {
-            Text(stringResource(R.string.internet_send_code))
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Button(onClick = { onEnvoyer(numero) }, enabled = !enCours && numero.count(Char::isDigit) >= 9) {
+                Text(libelle)
+            }
+            if (enCours) {
+                Spacer(Modifier.width(12.dp))
+                FindayLoader(size = 22.dp)
+            }
         }
     }
 }
@@ -361,11 +371,19 @@ private fun Connexion(enCours: Boolean, erreur: String?, onEnvoyer: (String) -> 
  * elle-même dans le message qui arrive : l'utilisateur n'a rien à taper.
  */
 @Composable
-private fun SaisieCode(numero: String, enCours: Boolean, erreur: String?, onValider: (String) -> Unit, onAutreNumero: () -> Unit) {
+private fun SaisieCode(
+    numero: String,
+    enCours: Boolean,
+    erreur: String?,
+    onValider: (String) -> Unit,
+    onAutreNumero: () -> Unit,
+    lectureAuto: Boolean = true,
+) {
     val context = LocalContext.current
     var code by remember { mutableStateOf("") }
     val depuis = remember { mutableLongStateOf(System.currentTimeMillis() - 60_000L) }
-    LaunchedEffect(numero) {
+    LaunchedEffect(numero, lectureAuto) {
+        if (!lectureAuto) return@LaunchedEffect
         context.contentResolver.changes(Telephony.Sms.Inbox.CONTENT_URI).collectLatest {
             val lu = withContext(Dispatchers.IO) { codeRecu(context, depuis.longValue) }
             if (lu != null && code.isEmpty()) {
@@ -394,23 +412,6 @@ private fun SaisieCode(numero: String, enCours: Boolean, erreur: String?, onVali
         }
     }
 }
-
-/** Code à usage unique du SMS le plus récent arrivé depuis [depuis] ; jamais journalisé (CDC 17). */
-private fun codeRecu(context: Context, depuis: Long): String? =
-    context.contentResolver.safeQuery(
-        Telephony.Sms.Inbox.CONTENT_URI,
-        arrayOf(Telephony.Sms.BODY, Telephony.Sms.DATE),
-        "${Telephony.Sms.DATE} > ?",
-        arrayOf(depuis.toString()),
-        "${Telephony.Sms.DATE} DESC",
-    )?.use { cur ->
-        var trouve: String? = null
-        while (trouve == null && cur.moveToNext()) {
-            if (cur.long(Telephony.Sms.DATE) <= depuis) break
-            trouve = Otp.extract(cur.str(Telephony.Sms.BODY))
-        }
-        trouve
-    }
 
 @Composable
 private fun ChoixNom(enCours: Boolean, erreur: String?, onValider: (String, String) -> Unit) {

@@ -1,0 +1,168 @@
+package com.finday.app.unichat
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
+import android.provider.Telephony
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
+import com.finday.app.core.log.Journal
+import com.finday.app.core.system.Perms
+import com.finday.app.core.util.Otp
+import com.finday.app.core.util.changes
+import com.finday.app.core.util.long
+import com.finday.app.core.util.safeQuery
+import com.finday.app.core.util.str
+import com.finday.app.data.contacts.ContactsRepository
+import com.finday.app.unichat.donnees.normaliserTelephone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.random.Random
+
+/** Délai laissé au SMS de vérification pour arriver ; au-delà, l'écran de saisie du code reste ouvert. */
+private const val ATTENTE_CODE = 3 * 60_000L
+
+/**
+ * Activation de la messagerie Internet en un seul geste. Le consentement
+ * reste explicite (CDC 17 : rien ne part vers le serveur sans accord), mais
+ * tout le reste est fait par Finday :
+ * - le numéro vient de la carte SIM ou de la fiche « Moi » du téléphone ;
+ * - le code de vérification est lu dans le SMS qui arrive, Finday étant
+ *   l'application SMS ;
+ * - le nom vient de la fiche « Moi », et un nom d'utilisateur est attribué.
+ *
+ * La découverte des contacts qui utilisent Finday ou UniChat démarre seule
+ * dès la connexion (FindayApp). Le travail tourne dans la portée de
+ * l'application : quitter l'écran ne l'interrompt pas.
+ */
+class ActivationAuto(
+    private val context: Context,
+    private val internet: Internet,
+    private val contacts: ContactsRepository,
+    private val scope: CoroutineScope,
+) {
+    private val _enCours = MutableStateFlow(false)
+    val enCours: StateFlow<Boolean> = _enCours.asStateFlow()
+
+    /** Dernier échec, déjà en langue de l'interface ; null si tout va bien. */
+    private val _erreur = MutableStateFlow<String?>(null)
+    val erreur: StateFlow<String?> = _erreur.asStateFlow()
+
+    /** Lance l'activation pour ce numéro ; sans effet si une activation est déjà en cours. */
+    fun lancer(numero: String) {
+        if (_enCours.value) return
+        _enCours.value = true
+        _erreur.value = null
+        scope.launch {
+            try {
+                executer(numero)
+            } finally {
+                _enCours.value = false
+            }
+        }
+    }
+
+    private suspend fun executer(numero: String) {
+        // Quelques secondes de marge : l'horloge du téléphone et celle de l'opérateur diffèrent.
+        val depuis = System.currentTimeMillis() - 5_000L
+        val demande = internet.demanderCode(numero)
+        if (demande is Resultat.Echec) {
+            _erreur.value = demande.message
+            return
+        }
+        val code = attendreCode(depuis) ?: return
+        val verification = internet.verifierCode(code)
+        if (verification is Resultat.Echec) {
+            _erreur.value = verification.message
+            return
+        }
+        completerProfil(numero)
+        Journal.event("internet_activation", "auto")
+    }
+
+    /** Code lu dans le SMS de vérification, ou null s'il n'arrive pas à temps (saisie manuelle). */
+    private suspend fun attendreCode(depuis: Long): String? {
+        if (!Perms.granted(context, Perms.SMS_READ)) return null
+        return withTimeoutOrNull(ATTENTE_CODE) {
+            context.contentResolver.changes(Telephony.Sms.Inbox.CONTENT_URI)
+                .map { withContext(Dispatchers.IO) { codeRecu(context, depuis) } }
+                .filterNotNull()
+                .first()
+        }
+    }
+
+    /**
+     * Un compte tout neuf n'a ni nom ni nom d'utilisateur. Le nom vient de la
+     * fiche « Moi », sinon le numéro ; le nom d'utilisateur est tiré au hasard,
+     * avec quelques essais s'il est déjà pris.
+     */
+    private suspend fun completerProfil(numero: String) {
+        if (internet.etat.value !is EtatCompte.NomRequis) return
+        val nom = runCatching { contacts.profile()?.name }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: com.finday.app.core.util.PhoneNumbers.pretty(numero)
+        repeat(3) {
+            val pseudo = "finday" + Random.nextInt(100_000, 1_000_000)
+            if (internet.choisirNom(nom, pseudo) is Resultat.Reussi) return
+        }
+    }
+
+    /**
+     * Numéro de ce téléphone : carte SIM d'abord, puis fiche « Moi ». Les SIM
+     * malgaches ne portent souvent pas leur numéro ; null dans ce cas, et la
+     * personne le saisit une fois.
+     */
+    suspend fun numeroDetecte(): String? =
+        numeroSim(context) ?: withContext(Dispatchers.IO) {
+            runCatching { contacts.profile()?.phones }.getOrNull().orEmpty()
+                .map { it.number }
+                .firstOrNull { normaliserTelephone(it) != null }
+        }
+}
+
+/** Numéro inscrit sur la carte SIM, si Android le connaît. */
+@SuppressLint("MissingPermission", "HardwareIds")
+internal fun numeroSim(context: Context): String? {
+    // Android 13 et plus exige READ_PHONE_NUMBERS ; avant, READ_PHONE_STATE suffit.
+    val autorisation = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_PHONE_NUMBERS else Manifest.permission.READ_PHONE_STATE
+    if (!Perms.granted(context, autorisation)) return null
+    return runCatching {
+        val sm = context.getSystemService(SubscriptionManager::class.java)
+        val subs = sm?.activeSubscriptionInfoList.orEmpty()
+        val numeros = if (Build.VERSION.SDK_INT >= 33) {
+            subs.map { sm!!.getPhoneNumber(it.subscriptionId) }
+        } else {
+            @Suppress("DEPRECATION")
+            subs.map { it.number }
+        }
+        @Suppress("DEPRECATION")
+        val ligne = runCatching { context.getSystemService(TelephonyManager::class.java)?.line1Number }.getOrNull()
+        numeros.firstOrNull { !it.isNullOrBlank() } ?: ligne
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+}
+
+/** Code à usage unique du SMS le plus récent arrivé depuis [depuis] ; jamais journalisé (CDC 17). */
+internal fun codeRecu(context: Context, depuis: Long): String? =
+    context.contentResolver.safeQuery(
+        Telephony.Sms.Inbox.CONTENT_URI,
+        arrayOf(Telephony.Sms.BODY, Telephony.Sms.DATE),
+        "${Telephony.Sms.DATE} > ?",
+        arrayOf(depuis.toString()),
+        "${Telephony.Sms.DATE} DESC",
+    )?.use { cur ->
+        var trouve: String? = null
+        while (trouve == null && cur.moveToNext()) {
+            if (cur.long(Telephony.Sms.DATE) <= depuis) break
+            trouve = Otp.extract(cur.str(Telephony.Sms.BODY))
+        }
+        trouve
+    }

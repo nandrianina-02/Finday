@@ -72,4 +72,12 @@
         <item quantity="one">%1$d contact in your address book</item>
         <item quantity="other">%1$d contacts in your address book</item>
     </plurals>
+    <string name="internet_activate">Turn on</string>
+    <string name="internet_activating">Turning on…</string>
+    <string name="onb_internet_title">Internet messaging</string>
+    <string name="onb_internet_point1">Write over the Internet to contacts who use Finday or UniChat, with no SMS charges</string>
+    <string name="onb_internet_point2">End-to-end encrypted messages, in the same conversations as your SMS</string>
+    <string name="onb_internet_point3">Your contacts are recognised without your address book leaving the phone</string>
+    <string name="onb_internet_hint">Finday reads the SMS code by itself. You can turn it off at any time in Settings.</string>
+    <string name="onb_internet_done">Internet messaging turned on</string>
 </resources>
