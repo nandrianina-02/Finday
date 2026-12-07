@@ -28,7 +28,7 @@ import com.finday.app.data.mms.Attachment
 import com.finday.app.data.mms.MmsRepository
 import com.finday.app.data.mms.PendingShare
 
-internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS }
+internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS, SENT_BY_INTERNET }
 
 /**
  * État d'une discussion. Les messages sont chargés par pages de 300 : une
@@ -247,6 +247,16 @@ internal class ConversationViewModel(
                 val ci = contactInternet.value
                 if (ci == null || !c.internet.envoyer(ci.utilisateurId, m.body)) _events.emit(ConversationEvent.RETRY_FAILED)
                 return@launch
+            }
+            // SMS échoué (forfait épuisé, le plus souvent) vers un correspondant joignable par
+            // Internet : il repart par Internet, et le SMS en échec laisse sa place.
+            val ci = contactInternet.value
+            if (ci != null && parInternet.value && m.box == com.finday.app.data.sms.Box.FAILED && m.body.isNotBlank()) {
+                if (c.internet.envoyer(ci.utilisateurId, m.body)) {
+                    c.sms.deleteMessage(m)
+                    _events.emit(ConversationEvent.SENT_BY_INTERNET)
+                    return@launch
+                }
             }
             if (c.smsSender.retry(m) != SendResult.Queued) _events.emit(ConversationEvent.RETRY_FAILED)
         }

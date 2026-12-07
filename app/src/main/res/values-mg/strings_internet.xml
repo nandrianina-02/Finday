@@ -140,4 +140,5 @@
     <string name="web_login_text">Hiditra amin\'ny kaontinao %1$s. Afaka hamaky ny hafatrao amin\'ny Internet sy ny SMS voatahiry izy, ary handefa SMS avy amin\'ity telefaonina ity. Ekeo raha ny solosainao ihany.</string>
     <string name="web_login_confirm">Ampifandraiso</string>
     <string name="web_login_unknown">Navigateur iray</string>
+    <string name="internet_sent_by_internet">Tsy lasa ny SMS : nalefa tamin'ny Internet ny hafatra.</string>
 </resources>

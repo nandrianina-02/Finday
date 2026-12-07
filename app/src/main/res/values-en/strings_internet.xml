@@ -140,4 +140,5 @@
     <string name="web_login_text">%1$s will be signed in to your account. It will be able to read your Internet messages and synced SMS, and send SMS from this phone. Only accept if it is your own computer.</string>
     <string name="web_login_confirm">Connect</string>
     <string name="web_login_unknown">A browser</string>
+    <string name="internet_sent_by_internet">The SMS was not sent: message sent over the Internet.</string>
 </resources>

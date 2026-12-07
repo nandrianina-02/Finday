@@ -1,5 +1,6 @@
 package com.finday.app
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.app.Application
@@ -131,14 +132,40 @@ class FindayApp : Application() {
                 }
         }
         container.sync.demarrer()
-        // Messagerie Internet : quels contacts du répertoire utilisent Finday ou UniChat.
-        // Le cache de la façade limite les appels au serveur (une fois par jour au plus).
+        // Messagerie Internet : quels correspondants utilisent Finday ou UniChat. Le
+        // répertoire ne suffit pas : on écrit souvent par SMS à des numéros jamais
+        // enregistrés, et c'est justement avec eux que l'Internet remplace un forfait
+        // SMS épuisé. Le cache de la façade limite les appels au serveur.
+        val numerosConnus = MutableStateFlow<Set<String>>(emptySet())
         container.scope.launch {
-            kotlinx.coroutines.flow.combine(container.contacts.contacts, container.internet.etat) { contacts, etat ->
-                if (etat is com.finday.app.unichat.EtatCompte.Connecte) contacts else null
-            }.collect { contacts ->
-                val numeros = contacts.orEmpty().flatMap { contact -> contact.phones.map { it.number } }
-                if (numeros.isNotEmpty()) runCatching { container.internet.decouvrir(numeros) }
+            kotlinx.coroutines.flow.combine(
+                container.contacts.contacts,
+                container.sms.conversations,
+                container.internet.etat,
+            ) { contacts, conversations, etat ->
+                if (etat !is com.finday.app.unichat.EtatCompte.Connecte) return@combine null
+                val duRepertoire = contacts.orEmpty().flatMap { contact -> contact.phones.map { it.number } }
+                val desConversations = conversations.orEmpty().filter { !it.isGroup }.flatMap { it.addresses }
+                (duRepertoire + desConversations).toSet()
+            }.distinctUntilChanged().collect { numeros ->
+                numerosConnus.value = numeros.orEmpty()
+                if (!numeros.isNullOrEmpty()) runCatching { container.internet.decouvrir(numeros) }
+            }
+        }
+        // Un compte qui écrit sans être reconnu : il a sans doute activé la messagerie
+        // Internet après notre dernière recherche. Sans nouvelle recherche, ses messages
+        // ne trouveraient pas leur conversation. Au plus une fois par demi-heure.
+        container.scope.launch {
+            var derniere = 0L
+            kotlinx.coroutines.flow.combine(container.internet.conversations(), container.internet.contactsInternet) { conversations, connus ->
+                val ids = connus.values.map { it.utilisateurId }.toSet()
+                conversations.any { it.utilisateurId !in ids }
+            }.distinctUntilChanged().collect { inconnu ->
+                val maintenant = System.currentTimeMillis()
+                if (inconnu && maintenant - derniere > 30 * 60_000L && numerosConnus.value.isNotEmpty()) {
+                    derniere = maintenant
+                    runCatching { container.internet.decouvrir(numerosConnus.value, forcer = true) }
+                }
             }
         }
     }

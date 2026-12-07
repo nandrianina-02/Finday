@@ -70,6 +70,7 @@ private const val SERVEUR = "https://unichat.unichat-server.workers.dev/"
 private const val PREFIXES_PAR_PAQUET = 2000
 private const val LONGUEUR_PREFIXE = 6
 private const val JOUR = 24 * 60 * 60 * 1000L
+private const val RAFRAICHISSEMENT_DECOUVERTE = 6 * 60 * 60 * 1000L
 
 sealed interface EtatCompte {
     data object Deconnecte : EtatCompte
@@ -521,7 +522,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * sont les seuls demandés entre deux rafraîchissements.
      * La clé de la map est le numéro normalisé (+2613XXXXXXXX).
      */
-    suspend fun decouvrir(numeros: Collection<String>): Map<String, ContactInternet> = verrouDecouverte.withLock {
+    suspend fun decouvrir(numeros: Collection<String>, forcer: Boolean = false): Map<String, ContactInternet> = verrouDecouverte.withLock {
         val parEmpreinte = HashMap<String, String>()
         for (brut in numeros) {
             val numero = normaliserTelephone(brut) ?: continue
@@ -531,7 +532,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
         val cache = lireCacheDecouverte()
         val maintenant = System.currentTimeMillis()
-        val perime = maintenant - cache.le >= JOUR
+        // Six heures : un correspondant qui vient d'activer la messagerie Internet doit vite
+        // devenir joignable, surtout s'il n'a plus de forfait SMS. [forcer] : un compte
+        // inconnu vient d'écrire, il est peut-être parmi les numéros déjà interrogés.
+        val perime = forcer || maintenant - cache.le >= RAFRAICHISSEMENT_DECOUVERTE
         val aInterroger = if (perime) parEmpreinte.keys else parEmpreinte.keys - cache.interroges
         val numerosVoulus = parEmpreinte.values.toSet()
 

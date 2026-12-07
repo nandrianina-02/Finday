@@ -140,4 +140,5 @@
     <string name="web_login_text">%1$s sera connecté à votre compte. Il pourra lire vos messages Internet et vos SMS synchronisés, et envoyer des SMS depuis ce téléphone. N\'acceptez que si c\'est votre propre ordinateur.</string>
     <string name="web_login_confirm">Connecter</string>
     <string name="web_login_unknown">Un navigateur</string>
+    <string name="internet_sent_by_internet">Le SMS n'est pas parti : message envoyé par Internet.</string>
 </resources>
