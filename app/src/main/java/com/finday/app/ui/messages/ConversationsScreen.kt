@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.revealOnScroll
+import com.finday.app.core.ui.ListDivider
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.StarOutline
@@ -213,6 +215,8 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
         }
     }
     val archivees = remember(all) { all.orEmpty().count { it.archived && !it.spam && !it.hidden } }
+    val messagesAgent by remember { c.agent.visibles }.collectAsStateWithLifecycle(emptyList())
+    val agent = remember(messagesAgent) { conversationAgent(messagesAgent) }
     val privees = remember(all) { all.orEmpty().count { it.hidden } }
     val aBalayer = rememberSwipeHandler(c, scope, snackbar, settings, onHide = { enSuppression = enSuppression + it }, onShow = { enSuppression = enSuppression - it })
     val choisies = all.orEmpty().filter { it.threadId in selection }
@@ -452,26 +456,46 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                         )
                     }
                 }
-                conversationItems(
-                    list = visibles,
-                    selected = selection,
-                    leftAction = SwipeAction.of(settings.swipeLeft, SwipeAction.ARCHIVE),
-                    rightAction = SwipeAction.of(settings.swipeRight, SwipeAction.NONE),
-                    archivedList = false,
-                    onSwipe = { v, a -> aBalayer.handle(v, a, archivedList = false) },
-                    onClick = { v ->
-                        if (selection.isNotEmpty()) {
+                // L'agent Finday n'est montré que dans la liste principale, à sa place par date.
+                val agentVisible = agent != null && filtre == Filtre.AUCUN && cat == null
+                val (avant, apres) = if (agentVisible) visibles.partition { it.pinned || it.date >= agent!!.date } else visibles to emptyList()
+                val lignes: androidx.compose.foundation.lazy.LazyListScope.(List<Conversation>) -> Unit = { liste ->
+                    conversationItems(
+                        list = liste,
+                        selected = selection,
+                        leftAction = SwipeAction.of(settings.swipeLeft, SwipeAction.ARCHIVE),
+                        rightAction = SwipeAction.of(settings.swipeRight, SwipeAction.NONE),
+                        archivedList = false,
+                        onSwipe = { v, a -> aBalayer.handle(v, a, archivedList = false) },
+                        onClick = { v ->
+                            if (selection.isNotEmpty()) {
+                                selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
+                            } else {
+                                onOpen(v)
+                            }
+                        },
+                        onLongClick = { v ->
                             selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
-                        } else {
-                            onOpen(v)
+                        },
+                        highlighted = opened,
+                        onAvatarClick = { v -> photo = v },
+                    )
+                }
+                lignes(avant)
+                if (agentVisible && agent != null) {
+                    item(key = agent.threadId) {
+                        Column(Modifier.animateItem().revealOnScroll()) {
+                            ConversationRow(
+                                c = agent,
+                                selected = false,
+                                onClick = { if (selection.isEmpty()) nav.agent() },
+                                onLongClick = {},
+                            )
+                            ListDivider(inset = true)
                         }
-                    },
-                    onLongClick = { v ->
-                        selection = if (v.threadId in selection) selection - v.threadId else selection + v.threadId
-                    },
-                    highlighted = opened,
-                    onAvatarClick = { v -> photo = v },
-                )
+                    }
+                }
+                lignes(apres)
             }
         }
       }

@@ -80,4 +80,15 @@
     <string name="onb_internet_point3">Fantatra ireo mpifandray aminao nefa tsy miala amin\'ny telefaonina ny lisitrao</string>
     <string name="onb_internet_hint">Finday ihany no mamaky ny kaody tonga amin\'ny SMS. Azo atsahatra amin\'ny fotoana rehetra ao amin\'ny Fandrindrana.</string>
     <string name="onb_internet_done">Mandeha ny hafatra amin\'ny Internet</string>
+    <string name="agent_welcome">Tongasoa amin\'ny hafatra amin\'ny Internet an\'i Finday. Eto no ilazan\'i Finday anao ny fanavaozana sy ny vaovao. Tsy azo valiana ireo hafatra ireo.</string>
+    <string name="agent_updated">Vaovao i Finday (dikan-teny %1$s). Ny vaovao :</string>
+    <string name="agent_update_available">Misy ny dikan-teny %1$s an\'i Finday.</string>
+    <string name="agent_channel">Hafatra avy amin\'i Finday</string>
+    <string name="agent_name">Finday</string>
+    <string name="agent_official">Mpandefa ofisialy</string>
+    <string name="agent_subtitle">Hafatra ofisialy</string>
+    <string name="agent_no_reply">Tsy azo valiana ity mpandefa ity</string>
+    <string name="agent_action_update">Havaozina</string>
+    <string name="agent_action_changelog">Jereo ny vaovao</string>
+    <string name="agent_action_link">Sokafy</string>
 </resources>

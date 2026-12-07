@@ -80,4 +80,15 @@
     <string name="onb_internet_point3">Your contacts are recognised without your address book leaving the phone</string>
     <string name="onb_internet_hint">Finday reads the SMS code by itself. You can turn it off at any time in Settings.</string>
     <string name="onb_internet_done">Internet messaging turned on</string>
+    <string name="agent_welcome">Welcome to Finday Internet messaging. Here, Finday tells you about its updates and new features. You cannot reply to these messages.</string>
+    <string name="agent_updated">Finday is up to date (version %1$s). What is new:</string>
+    <string name="agent_update_available">Finday version %1$s is available.</string>
+    <string name="agent_channel">Messages from Finday</string>
+    <string name="agent_name">Finday</string>
+    <string name="agent_official">Official sender</string>
+    <string name="agent_subtitle">Official messages</string>
+    <string name="agent_no_reply">You cannot reply to this sender</string>
+    <string name="agent_action_update">Update</string>
+    <string name="agent_action_changelog">See what is new</string>
+    <string name="agent_action_link">Open</string>
 </resources>

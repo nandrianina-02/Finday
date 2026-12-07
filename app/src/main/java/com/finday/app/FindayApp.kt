@@ -1,5 +1,7 @@
 package com.finday.app
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -46,6 +48,7 @@ class AppContainer(val context: Context) {
     val callNotifier = CallNotifier(context)
     val internet = com.finday.app.unichat.Internet(context, scope)
     val activation = com.finday.app.unichat.ActivationAuto(context, internet, contacts, scope)
+    val agent = com.finday.app.core.agent.AgentFinday(context, internet, scope)
 }
 
 class FindayApp : Application() {
@@ -87,6 +90,14 @@ class FindayApp : Application() {
             runCatching { com.finday.app.data.backup.AutoBackupWorker.scheduleFromSettings(this@FindayApp) }
             runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
             runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }
+            runCatching { com.finday.app.core.agent.AgentFinday.planifier(this@FindayApp) }
+        }
+        // Agent Finday : son premier message (bienvenue) arrive dès la connexion au compte.
+        container.scope.launch {
+            container.internet.etat
+                .map { it is com.finday.app.unichat.EtatCompte.Connecte }
+                .distinctUntilChanged()
+                .collect { connecte -> if (connecte) runCatching { container.agent.actualiser() } }
         }
         // Messagerie Internet : quels contacts du répertoire utilisent Finday ou UniChat.
         // Le cache de la façade limite les appels au serveur (une fois par jour au plus).

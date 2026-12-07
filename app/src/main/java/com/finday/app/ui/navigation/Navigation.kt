@@ -119,6 +119,7 @@ object Routes {
     const val STARRED = "starred"
     const val PRIVATE = "private"
     const val QR = "qr?scan={scan}"
+    const val AGENT = "agent"
 
     val tabs = listOf(MESSAGES, CALLS, CONTACTS, SETTINGS)
 }
@@ -175,6 +176,7 @@ class Navigator(val controller: NavHostController) {
     fun recharge() = controller.navigate(Routes.RECHARGE) { launchSingleTop = true }
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
+    fun agent() = controller.navigate(Routes.AGENT) { launchSingleTop = true }
     fun privateConversations() = controller.navigate(Routes.PRIVATE) { launchSingleTop = true }
     fun qr(scan: Boolean) = controller.navigate("qr?scan=$scan")
     fun settings(section: String) = controller.navigate("settings/$section")
@@ -189,6 +191,7 @@ sealed interface DeepLink {
     data class Dial(val number: String?) : DeepLink
     data class Tab(val route: String) : DeepLink
     data object NewContact : DeepLink
+    data object Agent : DeepLink
 }
 
 /*
@@ -325,6 +328,7 @@ fun FindayNavHost(
             is DeepLink.Dial -> navigator.dialer(l.number)
             is DeepLink.Tab -> navigator.tab(l.route)
             DeepLink.NewContact -> navigator.editContact()
+            DeepLink.Agent -> navigator.agent()
         }
         onDeepLinkHandled()
     }
@@ -494,6 +498,7 @@ fun FindayNavHost(
                 composable(Routes.RECHARGE) { RechargeScreen() }
                 composable(Routes.STATS) { StatsScreen() }
                 composable(Routes.STARRED) { StarredScreen() }
+                composable(Routes.AGENT) { com.finday.app.ui.messages.AgentScreen() }
                 composable(Routes.PRIVATE) { PrivateScreen() }
                 composable(
                     Routes.QR,

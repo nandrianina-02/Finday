@@ -80,4 +80,15 @@
     <string name="onb_internet_point3">Vos contacts sont reconnus sans que votre répertoire quitte le téléphone</string>
     <string name="onb_internet_hint">Finday lit lui-même le code reçu par SMS. Désactivable à tout moment dans Paramètres.</string>
     <string name="onb_internet_done">Messagerie Internet activée</string>
+    <string name="agent_welcome">Bienvenue sur la messagerie Internet de Finday. Ici, Finday vous annonce ses mises à jour et ses nouveautés. Vous ne pouvez pas répondre à ces messages.</string>
+    <string name="agent_updated">Finday est à jour (version %1$s). Au programme :</string>
+    <string name="agent_update_available">La version %1$s de Finday est disponible.</string>
+    <string name="agent_channel">Messages de Finday</string>
+    <string name="agent_name">Finday</string>
+    <string name="agent_official">Expéditeur officiel</string>
+    <string name="agent_subtitle">Messages officiels</string>
+    <string name="agent_no_reply">Vous ne pouvez pas répondre à cet expéditeur</string>
+    <string name="agent_action_update">Mettre à jour</string>
+    <string name="agent_action_changelog">Voir les nouveautés</string>
+    <string name="agent_action_link">Ouvrir</string>
 </resources>
