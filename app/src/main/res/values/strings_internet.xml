@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="internet_erreur_generique">Une erreur est survenue.</string>
+    <string name="internet_erreur_reseau">Pas de connexion au serveur. Vérifiez votre réseau.</string>
+    <string name="internet_erreur_reessayer">Une erreur est survenue. Réessayez dans un instant.</string>
+    <string name="internet_numero_invalide">Saisissez un mobile malgache : 032, 033, 034, 037, 038 ou 039.</string>
+    <string name="internet_code_a_demander">Demandez d\'abord un code par SMS.</string>
+    <string name="internet_code_expire">Ce code a expiré. Demandez-en un nouveau.</string>
+    <string name="internet_nom_invalide">Indiquez votre nom.</string>
+    <string name="internet_pseudo_invalide">Nom d\'utilisateur invalide : 3 à 30 caractères, lettres, chiffres, point ou tiret bas, en commençant par une lettre.</string>
+    <string name="internet_non_connecte">Vous n\'êtes pas connecté à la messagerie Internet.</string>
+    <string name="internet_notifications_indisponibles">Impossible d\'activer les notifications pour le moment.</string>
+    <string name="internet_notif_nouveau_message">Nouveau message</string>
+</resources>

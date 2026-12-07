@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="internet_erreur_generique">Nisy olana tsy nampoizina.</string>
+    <string name="internet_erreur_reseau">Tsy afaka mifandray amin\'ny serveur. Jereo ny tambajotra.</string>
+    <string name="internet_erreur_reessayer">Nisy olana tsy nampoizina. Andramo indray afaka kelikely.</string>
+    <string name="internet_numero_invalide">Soraty ny laharana finday malagasy : 032, 033, 034, 037, 038 na 039.</string>
+    <string name="internet_code_a_demander">Angataho aloha ny kaody amin\'ny SMS.</string>
+    <string name="internet_code_expire">Lany daty ity kaody ity. Angataho indray.</string>
+    <string name="internet_nom_invalide">Soraty ny anaranao.</string>
+    <string name="internet_pseudo_invalide">Tsy mety ny solon\'anarana : litera 3 hatramin\'ny 30, litera, isa, teboka na tsipika ambany, ary litera no manomboka.</string>
+    <string name="internet_non_connecte">Tsy mbola tafiditra amin\'ny hafatra Internet ianao.</string>
+    <string name="internet_notifications_indisponibles">Tsy afaka mampihatra ny fampandrenesana ankehitriny.</string>
+    <string name="internet_notif_nouveau_message">Hafatra vaovao</string>
+</resources>

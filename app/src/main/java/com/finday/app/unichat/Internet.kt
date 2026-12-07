@@ -1,0 +1,630 @@
+package com.finday.app.unichat
+
+import android.content.Context
+import android.os.UserManager
+import com.finday.app.R
+import com.finday.app.core.log.Journal
+import com.finday.app.unichat.chiffrement.empreinteSha256
+import com.finday.app.unichat.chiffrement.texteVersOctets
+import com.finday.app.unichat.chiffrement.versHex
+import com.finday.app.unichat.donnees.CarteProfil
+import com.finday.app.unichat.donnees.Coffre
+import com.finday.app.unichat.donnees.DemandeConnexionTelephone
+import com.finday.app.unichat.donnees.DemandeDecouverte
+import com.finday.app.unichat.donnees.ErreurServeur
+import com.finday.app.unichat.donnees.EspaceCompte
+import com.finday.app.unichat.donnees.EtatChiffrement
+import com.finday.app.unichat.donnees.EtatSession
+import com.finday.app.unichat.donnees.JetonFcm
+import com.finday.app.unichat.donnees.JsonUniChat
+import com.finday.app.unichat.donnees.MajProfil
+import com.finday.app.unichat.donnees.Moi
+import com.finday.app.unichat.donnees.Reseau
+import com.finday.app.unichat.donnees.Session
+import com.finday.app.unichat.donnees.conversationDirecte
+import com.finday.app.unichat.donnees.entier
+import com.finday.app.unichat.donnees.messageErreur
+import com.finday.app.unichat.donnees.normaliserTelephone
+import com.finday.app.unichat.donnees.rechercheValide
+import com.finday.app.unichat.donnees.texte
+import com.finday.app.unichat.donnees.texteOuNul
+import com.finday.app.unichat.donnees.vrai
+import com.google.android.gms.tasks.Task
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Adresse du serveur : la même que celle de l'application UniChat
+ * (BuildConfig.SERVEUR d'UniChat), puisque les deux applications partagent
+ * comptes, clés et messages.
+ */
+private const val SERVEUR = "https://unichat.unichat-server.workers.dev/"
+
+/** Taille d'un envoi à la découverte : MAX_PREFIXES du serveur (packages/shared/src/decouverte.ts). */
+private const val PREFIXES_PAR_PAQUET = 2000
+private const val LONGUEUR_PREFIXE = 6
+private const val JOUR = 24 * 60 * 60 * 1000L
+
+sealed interface EtatCompte {
+    data object Deconnecte : EtatCompte
+
+    /** Le code a été demandé pour ce numéro (forme +2613XXXXXXXX) : il reste à le saisir. */
+    data class CodeEnvoye(val numero: String) : EtatCompte
+
+    /**
+     * Connecté, mais le compte n'a pas de nom d'utilisateur : il en faut un
+     * avant tout (c'est par lui que les autres trouvent la personne).
+     * Ajout par rapport au schéma de trois états : sans lui l'écran ne
+     * saurait pas quand proposer choisirNom.
+     */
+    data class NomRequis(val utilisateurId: String, val numero: String) : EtatCompte
+
+    data class Connecte(val utilisateurId: String, val numero: String, val nom: String) : EtatCompte
+}
+
+sealed interface Resultat {
+    data object Reussi : Resultat
+
+    /** message est déjà en langue de l'interface ; code est le code stable du serveur, s'il y en a un. */
+    data class Echec(val message: String, val code: String? = null) : Resultat
+}
+
+/** Un compte Internet trouvé dans le répertoire (clé de la map de decouvrir : le numéro normalisé). */
+@Serializable
+data class ContactInternet(val utilisateurId: String, val nom: String, val pseudo: String?, val numero: String)
+
+enum class EtatMessageInternet {
+    /** Écrit ici, pas encore confirmé par le serveur. */
+    ATTENTE,
+    ENVOYE,
+    REMIS,
+    LU,
+    ECHEC,
+
+    /** Message reçu d'un correspondant. */
+    RECU,
+
+    /** Reçu mais impossible à ouvrir sur cet appareil (clé absente) : son texte est vide. */
+    ILLISIBLE,
+
+    /** Supprimé par son auteur pour tout le monde : son texte est vide. */
+    SUPPRIME,
+}
+
+/** de : identifiant du compte auteur. date : millisecondes depuis 1970. */
+data class MessageInternet(
+    val id: String,
+    val de: String,
+    val texte: String,
+    val date: Long,
+    val sortant: Boolean,
+    val etat: EtatMessageInternet,
+)
+
+data class ConversationInternet(
+    val utilisateurId: String,
+    val nom: String,
+    val dernierTexte: String,
+    val date: Long,
+    val nonLus: Int,
+    val dernierSortant: Boolean,
+)
+
+/** Un message arrivé pendant une synchronisation en arrière-plan : de quoi bâtir une notification. */
+data class MessageRecu(val id: String, val utilisateurId: String, val nom: String, val texte: String, val date: Long)
+
+@Serializable
+private class CacheDecouverte(
+    val le: Long = 0,
+    /** Empreintes déjà interrogées : on ne garde pas les numéros du répertoire en clair. */
+    val interroges: Set<String> = emptySet(),
+    val trouves: Map<String, ContactInternet> = emptyMap(),
+)
+
+/**
+ * Façade unique de la messagerie Internet de Finday : le compte (connexion
+ * par numéro), la découverte des contacts, les messages chiffrés de bout en
+ * bout et le réveil par Firebase. Les écrans ne voient que ceci ; le
+ * protocole (X3DH, Double Ratchet) et le réseau restent dans les paquets
+ * chiffrement et donnees, repris d'UniChat tels quels pour rester compatibles.
+ *
+ * Tout est paresseux : le conteneur est construit avant le premier
+ * déverrouillage (CDC 19), moment où le stockage chiffré n'est pas lisible.
+ */
+class Internet(context: Context, private val scope: CoroutineScope) {
+    private val contexte = context.applicationContext
+
+    private val coffre by lazy { Coffre(contexte) }
+    private val reseau by lazy { Reseau(SERVEUR, coffre) }
+    private val session by lazy { Session(reseau, coffre).also { it.surFermeture = ::apresFermeture } }
+    private val prefs by lazy { contexte.getSharedPreferences("unichat_internet", Context.MODE_PRIVATE) }
+
+    private val _etat = MutableStateFlow<EtatCompte>(
+        runCatching { etatEnregistre() }.getOrDefault(EtatCompte.Deconnecte),
+    )
+    val etat: StateFlow<EtatCompte> = _etat.asStateFlow()
+
+    private val _chiffrement = MutableStateFlow(EtatChiffrement.PREPARATION)
+
+    /**
+     * Les clés de cet appareil. A_RELIER : le compte existe déjà sur un autre
+     * appareil, et Finday ne sait pas encore s'y relier (pas de liaison dans
+     * ce lot) : l'envoi et la lecture restent impossibles.
+     */
+    val chiffrement: StateFlow<EtatChiffrement> = _chiffrement.asStateFlow()
+
+    private val espace = MutableStateFlow<EspaceCompte?>(null)
+    private val verrouEspace = Mutex()
+    private val verrouSynchro = Mutex()
+    private val verrouDecouverte = Mutex()
+
+    @Volatile
+    private var premierPlan = false
+
+    /** Vrai tant que le temps réel est demandé (Finday visible) : le réveil Firebase n'a alors rien à annoncer. */
+    val auPremierPlan: Boolean get() = premierPlan
+
+    @Volatile
+    private var demande: DemandeConnexionTelephone? = null
+
+    init {
+        val um = contexte.getSystemService(UserManager::class.java)
+        if (um == null || um.isUserUnlocked) scope.launch { runCatching { restaurer() } }
+    }
+
+    // --- Compte ----------------------------------------------------------------------
+
+    /** Vrai si cet appareil détient un jeton de session (sans appel réseau). */
+    fun connecte(): Boolean = runCatching { session.etat.value is EtatSession.Connecte }.getOrDefault(false)
+
+    /** Première étape : un code part par SMS vers ce numéro (mobile malgache, formes locales acceptées). */
+    suspend fun demanderCode(numero: String): Resultat {
+        val normalise = normaliserTelephone(numero) ?: return Resultat.Echec(contexte.getString(R.string.internet_numero_invalide), "numero_invalide")
+        return try {
+            val d = session.demanderCodeConnexion(normalise)
+            demande = d
+            _etat.value = EtatCompte.CodeEnvoye(d.numero)
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Revient à l'écran du numéro sans consommer le code. */
+    fun annulerCode() {
+        demande = null
+        if (_etat.value is EtatCompte.CodeEnvoye) _etat.value = EtatCompte.Deconnecte
+    }
+
+    /**
+     * Seconde étape : le code contre une session (le compte se crée au besoin).
+     * À la première connexion de l'appareil, ses clés de chiffrement sont
+     * créées et publiées dans l'annuaire du serveur (ClesAppareil.preparer),
+     * comme le fait l'application UniChat.
+     */
+    suspend fun verifierCode(code: String): Resultat {
+        val d = demande ?: return Resultat.Echec(contexte.getString(R.string.internet_code_a_demander), "sans_demande")
+        if (System.currentTimeMillis() > d.expireLe) return Resultat.Echec(contexte.getString(R.string.internet_code_expire), "code_expire")
+        return try {
+            session.connecterParTelephone(d.demande, code.filter { it.isDigit() })
+            demande = null
+            try {
+                val moi = session.connecte { reseau.api.moi() }.getOrThrow()
+                ranger(moi)
+                ouvrirEspace()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Le code est consommé et la session ouverte, mais le compte n'a pas pu être lu : repartir
+                // d'une session propre vaut mieux qu'un état à moitié connecté.
+                session.oublier()
+                throw e
+            }
+            Journal.event("internet_connexion", "ok")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Accueil d'un compte ouvert par numéro : son nom et son nom d'utilisateur (celui qui sert à le trouver). */
+    suspend fun choisirNom(nom: String, pseudo: String): Resultat {
+        val nomPropre = nom.trim()
+        val pseudoPropre = pseudo.trim().removePrefix("@").lowercase()
+        if (nomPropre.isEmpty()) return Resultat.Echec(contexte.getString(R.string.internet_nom_invalide), "nom_invalide")
+        // Même règle que le serveur : on ne lui envoie que ce qu'il peut accepter.
+        if (!rechercheValide("@$pseudoPropre")) return Resultat.Echec(contexte.getString(R.string.internet_pseudo_invalide), "pseudo_invalide")
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        return try {
+            val moi = session.connecte { reseau.api.majProfil(MajProfil(nomPropre, pseudoPropre)) }.getOrThrow()
+            ranger(moi)
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /**
+     * Ferme la session : le serveur l'oublie, les notifications sont
+     * retirées, le temps réel s'arrête. Les discussions restent sur
+     * l'appareil, comme dans UniChat.
+     */
+    suspend fun deconnecter() {
+        runCatching { desactiverNotifications() }
+        session.deconnecter()
+        Journal.event("internet_deconnexion", "")
+    }
+
+    // --- Découverte des contacts ---------------------------------------------------------
+
+    /**
+     * Qui, parmi ces numéros, a un compte. Le serveur ne reçoit jamais les
+     * numéros ni leurs empreintes entières : seulement les 6 premiers
+     * caractères de chaque SHA-256, par paquets de 2 000 au plus ; la
+     * correspondance exacte se fait ici. Le résultat est gardé : au plus un
+     * rafraîchissement complet par jour, et les numéros jamais interrogés
+     * sont les seuls demandés entre deux rafraîchissements.
+     * La clé de la map est le numéro normalisé (+2613XXXXXXXX).
+     */
+    suspend fun decouvrir(numeros: Collection<String>): Map<String, ContactInternet> = verrouDecouverte.withLock {
+        val parEmpreinte = HashMap<String, String>()
+        for (brut in numeros) {
+            val numero = normaliserTelephone(brut) ?: continue
+            parEmpreinte[empreinte(numero)] = numero
+        }
+        if (parEmpreinte.isEmpty()) return@withLock emptyMap()
+
+        val cache = lireCacheDecouverte()
+        val maintenant = System.currentTimeMillis()
+        val perime = maintenant - cache.le >= JOUR
+        val aInterroger = if (perime) parEmpreinte.keys else parEmpreinte.keys - cache.interroges
+        val numerosVoulus = parEmpreinte.values.toSet()
+
+        if (aInterroger.isEmpty() || !connecte()) return@withLock cache.trouves.filterKeys { it in numerosVoulus }
+
+        val trouves = HashMap<String, ContactInternet>()
+        try {
+            for (paquet in aInterroger.map { it.take(LONGUEUR_PREFIXE) }.distinct().chunked(PREFIXES_PAR_PAQUET)) {
+                val reponse = session.connecte { reseau.api.decouvrir(DemandeDecouverte(paquet)) }.getOrThrow()
+                for (t in reponse.trouves) {
+                    // Le serveur renvoie tous les comptes qui partagent le préfixe : seule l'égalité complète compte.
+                    val numero = parEmpreinte[t.empreinte] ?: continue
+                    trouves[numero] = ContactInternet(t.carte.id, t.carte.nom, t.carte.pseudo, numero)
+                    retenirPersonne(t.carte)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Hors connexion ou limite atteinte : on garde ce que l'on savait.
+            Journal.event("internet_decouverte", e.javaClass.simpleName)
+            return@withLock cache.trouves.filterKeys { it in numerosVoulus }
+        }
+
+        val suivant = if (perime) {
+            CacheDecouverte(maintenant, parEmpreinte.keys.toSet(), trouves)
+        } else {
+            CacheDecouverte(cache.le, cache.interroges + aInterroger, cache.trouves + trouves)
+        }
+        ecrireCacheDecouverte(suivant)
+        suivant.trouves.filterKeys { it in numerosVoulus }
+    }
+
+    private fun empreinte(numero: String): String = versHex(empreinteSha256(texteVersOctets(numero)))
+
+    private fun lireCacheDecouverte(): CacheDecouverte = runCatching {
+        prefs.getString(CLE_DECOUVERTE, null)?.let { JsonUniChat.decodeFromString(CacheDecouverte.serializer(), it) }
+    }.getOrNull() ?: CacheDecouverte()
+
+    private fun ecrireCacheDecouverte(c: CacheDecouverte) {
+        prefs.edit().putString(CLE_DECOUVERTE, JsonUniChat.encodeToString(CacheDecouverte.serializer(), c)).apply()
+    }
+
+    /** Le nom de la personne trouvée est rangé tout de suite : la discussion l'affichera sans autre appel. */
+    private fun retenirPersonne(carte: CarteProfil) {
+        espace.value?.annuaire?.retenir(carte)
+    }
+
+    // --- Messages -------------------------------------------------------------------------
+
+    private fun moiId(): String? = when (val e = _etat.value) {
+        is EtatCompte.Connecte -> e.utilisateurId
+        is EtatCompte.NomRequis -> e.utilisateurId
+        else -> null
+    }
+
+    /** Les messages d'une discussion à deux, du plus récent au plus ancien, déjà déchiffrés (le chiffrement se fait à la réception). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun messages(utilisateurId: String): Flow<List<MessageInternet>> =
+        espace.flatMapLatest { e ->
+            if (e == null) {
+                flowOf(emptyList<MessageInternet>())
+            } else {
+                val conversation = conversationDirecte(e.moi, utilisateurId)
+                e.base.version.map {
+                    e.base.messages(conversation).asReversed().mapNotNull { m -> versMessage(m, e.moi) }
+                }
+            }
+        }.flowOn(Dispatchers.IO)
+
+    /** Les discussions à deux, la plus récente en haut. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun conversations(): Flow<List<ConversationInternet>> =
+        espace.flatMapLatest { e ->
+            if (e == null) {
+                flowOf(emptyList<ConversationInternet>())
+            } else {
+                e.base.version.map { lireConversations(e) }
+            }
+        }.flowOn(Dispatchers.IO)
+
+    private fun lireConversations(e: EspaceCompte): List<ConversationInternet> {
+        val inconnus = mutableListOf<String>()
+        val liste = e.base.discussions(e.moi).mapNotNull { d ->
+            // Les discussions de groupe ne font pas partie de ce lot ; une discussion effacée n'a plus d'aperçu.
+            if (!d.conversation.startsWith("d:") || d.dernier.texte("id").isEmpty()) return@mapNotNull null
+            val parties = d.conversation.split(":")
+            val autre = if (parties.getOrNull(1) == e.moi) parties.getOrNull(2) else parties.getOrNull(1)
+            if (autre == null) return@mapNotNull null
+            val nom = e.annuaire.nomPersonne(autre)
+            if (nom == null) inconnus += autre
+            val dernier = versMessage(d.dernier, e.moi)
+            ConversationInternet(
+                utilisateurId = autre,
+                nom = nom ?: "",
+                dernierTexte = dernier?.texte ?: "",
+                date = d.dernier.entier("le") ?: 0L,
+                nonLus = d.nonLus,
+                dernierSortant = d.dernier.texte("de") == e.moi,
+            )
+        }
+        // Le nom d'une personne jamais vue est demandé au serveur ; l'écriture dans la base relance la lecture.
+        if (inconnus.isNotEmpty()) scope.launch { runCatching { e.annuaire.completer(inconnus) } }
+        return liste
+    }
+
+    private fun versMessage(m: kotlinx.serialization.json.JsonObject, moi: String): MessageInternet? {
+        // Les événements de groupe et les réglages système n'ont rien à montrer dans une discussion à deux.
+        val type = m.texteOuNul("type")
+        if (type != null && type != "texte") return null
+        val sortant = m.texte("de") == moi
+        val etat = when {
+            m.vrai("supprime") -> EtatMessageInternet.SUPPRIME
+            m.vrai("indechiffrable") -> EtatMessageInternet.ILLISIBLE
+            !sortant -> EtatMessageInternet.RECU
+            else -> when (m.texteOuNul("etat")) {
+                "attente" -> EtatMessageInternet.ATTENTE
+                "echec" -> EtatMessageInternet.ECHEC
+                "remis" -> EtatMessageInternet.REMIS
+                "lu" -> EtatMessageInternet.LU
+                else -> EtatMessageInternet.ENVOYE
+            }
+        }
+        return MessageInternet(m.texte("id"), m.texte("de"), m.texte("texte"), m.entier("le") ?: 0L, sortant, etat)
+    }
+
+    /**
+     * Écrit un message texte. Il est rangé « en attente » tout de suite,
+     * chiffré pour chaque appareil du destinataire, puis confirmé par le
+     * serveur ; hors connexion il part au retour de celle-ci. Faux si rien
+     * n'a pu être mis en file : texte vide, pas de session, ou clés de
+     * l'appareil indisponibles (jamais d'envoi en clair).
+     */
+    suspend fun envoyer(utilisateurId: String, texte: String): Boolean {
+        if (texte.isBlank() || !connecte()) return false
+        val e = ouvrirEspace() ?: return false
+        if (_chiffrement.value != EtatChiffrement.PRET) return false
+        e.messagerie.envoyer(conversationDirecte(e.moi, utilisateurId), texte)
+        return true
+    }
+
+    /** À appeler quand la discussion est lue à l'écran : les non-lus retombent et l'auteur est prévenu. */
+    fun marquerLu(utilisateurId: String) {
+        val e = espace.value ?: return
+        e.messagerie.marquerLu(conversationDirecte(e.moi, utilisateurId))
+    }
+
+    // --- Temps réel ---------------------------------------------------------------------
+
+    /**
+     * Ouvre le temps réel (WebSocket) tant que Finday est au premier plan.
+     * Hors du premier plan on ne garde aucune connexion longue : le système
+     * la couperait, et c'est Firebase qui réveille l'application.
+     */
+    fun demarrer() {
+        premierPlan = true
+        if (!connecte()) return
+        val ouvert = espace.value
+        if (ouvert == null) {
+            scope.launch { runCatching { ouvrirEspace() } }
+        } else if (_chiffrement.value == EtatChiffrement.PRET) {
+            ouvert.messagerie.demarrer()
+        } else if (_chiffrement.value == EtatChiffrement.INDISPONIBLE) {
+            // L'annuaire n'avait pas répondu : on réessaie à chaque retour au premier plan.
+            scope.launch { runCatching { preparerEspace(ouvert) } }
+        }
+    }
+
+    fun arreter() {
+        premierPlan = false
+        espace.value?.messagerie?.arreter()
+    }
+
+    /**
+     * Récupère les messages en attente sans WebSocket longue (réveil par
+     * Firebase) : on se connecte le temps de recevoir le journal, puis on
+     * se déconnecte. Rend les messages arrivés pendant cette synchronisation.
+     */
+    suspend fun synchroniser(): List<MessageRecu> = verrouSynchro.withLock {
+        if (!connecte()) return@withLock emptyList()
+        val e = ouvrirEspace() ?: return@withLock emptyList()
+        if (_chiffrement.value == EtatChiffrement.INDISPONIBLE) preparerEspace(e)
+        // Sans clés, accuser réception du journal ferait perdre des messages illisibles ici.
+        if (_chiffrement.value != EtatChiffrement.PRET) return@withLock emptyList()
+        val avant = e.base.nonLus(e.moi).map { it.texte("id") }.toSet()
+        e.messagerie.synchroniser()
+        e.base.nonLus(e.moi)
+            .filter { it.texte("id") !in avant && !it.vrai("indechiffrable") && it.texte("type").let { t -> t.isEmpty() || t == "texte" } }
+            .map { m ->
+                val auteur = m.texte("de")
+                MessageRecu(m.texte("id"), auteur, e.annuaire.nomPersonne(auteur) ?: "", m.texte("texte"), m.entier("le") ?: 0L)
+            }
+    }
+
+    // --- Notifications (Firebase) -------------------------------------------------------
+
+    /**
+     * Active Firebase (désactivé au démarrage, CDC 17), récupère le jeton de
+     * l'appareil et le confie au serveur. Le message poussé ne contient
+     * jamais de texte : il ne fait que réveiller Finday.
+     */
+    suspend fun activerNotifications(): Resultat {
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        return try {
+            val messagerie = FirebaseMessaging.getInstance()
+            messagerie.isAutoInitEnabled = true
+            val jeton = messagerie.token.attendre()
+            session.connecte { reseau.api.enregistrerJetonFcm(JetonFcm(jeton)) }.getOrThrow()
+            prefs.edit().putBoolean(CLE_NOTIFICATIONS, true).apply()
+            Journal.event("internet_notifications", "activees")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.error("internet_notifications", e)
+            Resultat.Echec(contexte.getString(R.string.internet_notifications_indisponibles), (e as? ErreurServeur)?.code)
+        }
+    }
+
+    /** L'inverse : le serveur oublie le jeton, Firebase est coupé et le jeton détruit. */
+    suspend fun desactiverNotifications() {
+        prefs.edit().putBoolean(CLE_NOTIFICATIONS, false).apply()
+        val messagerie = FirebaseMessaging.getInstance()
+        if (connecte()) {
+            runCatching {
+                val jeton = messagerie.token.attendre()
+                session.connecte { reseau.api.retirerJetonFcm(JetonFcm(jeton)) }
+            }
+        }
+        runCatching { messagerie.deleteToken().attendre() }
+        messagerie.isAutoInitEnabled = false
+        Journal.event("internet_notifications", "desactivees")
+    }
+
+    /** Vrai si l'utilisateur a demandé les notifications : onNewToken n'envoie rien sinon. */
+    fun notificationsActivees(): Boolean = runCatching { prefs.getBoolean(CLE_NOTIFICATIONS, false) }.getOrDefault(false)
+
+    /** Jeton renouvelé par Firebase : le serveur doit connaître le nouveau. */
+    suspend fun envoyerJeton(jeton: String) {
+        if (!connecte() || !notificationsActivees()) return
+        session.connecte { reseau.api.enregistrerJetonFcm(JetonFcm(jeton)) }
+    }
+
+    // --- Interne ---------------------------------------------------------------------------
+
+    private fun echec(e: Throwable) = Resultat.Echec(messageErreur(contexte, e), (e as? ErreurServeur)?.code)
+
+    /** Au démarrage de l'application : le compte relu et l'espace ouvert, si une session existe. */
+    private suspend fun restaurer() {
+        if (!connecte()) return
+        ouvrirEspace()
+        // Le nom ou le nom d'utilisateur ont pu changer ailleurs : relecture discrète, sans bloquer.
+        session.connecte { reseau.api.moi() }.onSuccess { ranger(it) }
+    }
+
+    /** Retient le compte (pour l'afficher hors connexion) et fixe l'état. */
+    private fun ranger(moi: Moi) {
+        val numero = moi.telephone ?: ""
+        val nomRequis = moi.pseudo.isNullOrEmpty()
+        prefs.edit()
+            .putString(CLE_ID, moi.id)
+            .putString(CLE_NUMERO, numero)
+            .putString(CLE_NOM, moi.nom)
+            .putBoolean(CLE_NOM_REQUIS, nomRequis)
+            .apply()
+        _etat.value = if (nomRequis) EtatCompte.NomRequis(moi.id, numero) else EtatCompte.Connecte(moi.id, numero, moi.nom)
+    }
+
+    private fun etatEnregistre(): EtatCompte {
+        if (!connecte()) return EtatCompte.Deconnecte
+        val id = prefs.getString(CLE_ID, null) ?: return EtatCompte.Deconnecte
+        val numero = prefs.getString(CLE_NUMERO, "") ?: ""
+        return if (prefs.getBoolean(CLE_NOM_REQUIS, false)) {
+            EtatCompte.NomRequis(id, numero)
+        } else {
+            EtatCompte.Connecte(id, numero, prefs.getString(CLE_NOM, "") ?: "")
+        }
+    }
+
+    /**
+     * L'espace du compte (base, clés, temps réel). Créé à la demande, une
+     * seule fois : le réveil Firebase peut arriver avant tout écran.
+     */
+    private suspend fun ouvrirEspace(): EspaceCompte? = verrouEspace.withLock {
+        espace.value?.let { return@withLock it }
+        val id = prefs.getString(CLE_ID, null)
+            ?: session.connecte { reseau.api.moi() }.getOrNull()?.also { ranger(it) }?.id
+            ?: return@withLock null
+        val e = EspaceCompte(contexte, reseau, SERVEUR, session, id, scope)
+        preparerEspace(e)
+        espace.value = e
+        e
+    }
+
+    /** Clés prêtes, puis temps réel si Finday est visible : jamais l'inverse (voir EspaceCompte.preparer). */
+    private suspend fun preparerEspace(e: EspaceCompte) {
+        e.preparer()
+        _chiffrement.value = e.chiffrement.value
+        if (premierPlan && e.chiffrement.value == EtatChiffrement.PRET) e.messagerie.demarrer()
+    }
+
+    /** Session fermée (déconnexion, ou 401 du serveur) : tout ce qui touche au compte s'arrête. */
+    private fun apresFermeture() {
+        espace.value?.fermer()
+        espace.value = null
+        _chiffrement.value = EtatChiffrement.PREPARATION
+        demande = null
+        prefs.edit().clear().apply()
+        _etat.value = EtatCompte.Deconnecte
+    }
+
+    private companion object {
+        const val CLE_ID = "compte_id"
+        const val CLE_NUMERO = "compte_numero"
+        const val CLE_NOM = "compte_nom"
+        const val CLE_NOM_REQUIS = "compte_nom_requis"
+        const val CLE_DECOUVERTE = "decouverte"
+        const val CLE_NOTIFICATIONS = "notifications"
+    }
+}
+
+/** Une Task de Google Play Services attendue comme une fonction suspendue, sans bibliothèque de plus. */
+private suspend fun <T> Task<T>.attendre(): T = suspendCancellableCoroutine { suite ->
+    addOnSuccessListener { suite.resume(it) }
+    addOnFailureListener { suite.resumeWithException(it) }
+    addOnCanceledListener { suite.cancel() }
+}

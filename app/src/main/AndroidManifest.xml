@@ -54,6 +54,15 @@
         android:theme="@style/Theme.Finday"
         tools:targetApi="35">
 
+        <!-- Firebase ne démarre que si l'utilisateur active la messagerie
+             Internet (désactivée par défaut, CDC 17) ; aucune statistique. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="true" />
+
         <!-- Activité principale. Ses filtres font aussi de Finday un candidat
              aux rôles « application SMS » et « application Téléphone » :
              Android exige ces intentions pour proposer l'application. -->
@@ -248,6 +257,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- Réveil par Firebase quand un message Internet arrive et que Finday
+             n'est pas au premier plan ; le message poussé ne porte aucun texte. -->
+        <service
+            android:name=".unichat.FindayMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

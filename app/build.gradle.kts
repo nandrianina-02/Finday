@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    // Messagerie Internet (liaison UniChat) : réveil par Firebase Cloud Messaging.
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -119,6 +121,14 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.tesseract4android)
+
+    // Messagerie Internet partagée avec UniChat : réseau, chiffrement de bout en bout, réveil.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.okhttp)
+    implementation(libs.bouncycastle)
 
     testImplementation(libs.junit)
 }

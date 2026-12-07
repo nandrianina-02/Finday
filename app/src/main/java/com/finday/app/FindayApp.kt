@@ -44,6 +44,7 @@ class AppContainer(val context: Context) {
     val scheduled = com.finday.app.data.schedule.ScheduledRepository(context, db, smsSender)
     val messageNotifier = MessageNotifier(context)
     val callNotifier = CallNotifier(context)
+    val internet = com.finday.app.unichat.Internet(context, scope)
 }
 
 class FindayApp : Application() {

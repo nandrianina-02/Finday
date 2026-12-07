@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="internet_erreur_generique">Something went wrong.</string>
+    <string name="internet_erreur_reseau">Cannot reach the server. Check your network.</string>
+    <string name="internet_erreur_reessayer">Something went wrong. Try again in a moment.</string>
+    <string name="internet_numero_invalide">Enter a Malagasy mobile number: 032, 033, 034, 037, 038 or 039.</string>
+    <string name="internet_code_a_demander">Request a code by SMS first.</string>
+    <string name="internet_code_expire">This code has expired. Request a new one.</string>
+    <string name="internet_nom_invalide">Enter your name.</string>
+    <string name="internet_pseudo_invalide">Invalid username: 3 to 30 characters, letters, digits, dot or underscore, starting with a letter.</string>
+    <string name="internet_non_connecte">You are not signed in to Internet messaging.</string>
+    <string name="internet_notifications_indisponibles">Notifications cannot be turned on right now.</string>
+    <string name="internet_notif_nouveau_message">New message</string>
+</resources>
