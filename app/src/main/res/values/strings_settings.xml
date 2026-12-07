@@ -360,4 +360,5 @@
     <string name="set_stats_text">Appels et messages, calculés sur le téléphone</string>
     <string name="set_chat_style">Apparence des discussions</string>
     <string name="set_chat_style_hint">Style commun : couleurs, fond et taille du texte</string>
+    <string name="set_role_other_finday">C\'est l\'autre Finday installée (version de test ou légère) qui est par défaut. Choisissez celle-ci, ou désinstallez celle que vous n\'utilisez pas.</string>
 </resources>

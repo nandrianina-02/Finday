@@ -43,11 +43,33 @@ object Perms {
  */
 object Roles {
 
+    // Android 10 et plus : le gestionnaire des rôles fait foi. Certains
+    // fabricants (Samsung) tardent à mettre à jour l'ancienne réponse après un
+    // changement d'application par défaut ; on accepte l'une ou l'autre.
+    private fun roleTenu(context: Context, role: String): Boolean =
+        Build.VERSION.SDK_INT >= 29 &&
+            runCatching { context.getSystemService(RoleManager::class.java)?.isRoleHeld(role) == true }.getOrDefault(false)
+
     fun isDefaultSms(context: Context): Boolean =
-        Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+        roleTenu(context, "android.app.role.SMS") ||
+            Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
 
     fun isDefaultDialer(context: Context): Boolean =
-        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == context.packageName
+        roleTenu(context, "android.app.role.DIALER") ||
+            context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == context.packageName
+
+    /**
+     * Vrai si c'est l'AUTRE Finday installée (version de test ou version
+     * légère) qui tient ce rôle : les deux s'appelaient « Finday », on pouvait
+     * choisir la mauvaise dans les réglages d'Android.
+     */
+    fun otherFindayHolds(context: Context, kind: String): Boolean {
+        val titulaire = runCatching {
+            if (kind == SMS) Telephony.Sms.getDefaultSmsPackage(context)
+            else context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+        }.getOrNull() ?: return false
+        return titulaire != context.packageName && titulaire.startsWith("com.finday.app")
+    }
 
     /** Demande de rôle en cours, pour expliquer un éventuel blocage au retour. */
     val pending = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

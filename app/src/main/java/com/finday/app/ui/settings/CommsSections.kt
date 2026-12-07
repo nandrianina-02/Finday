@@ -56,10 +56,24 @@ import kotlinx.coroutines.launch
 
 /** Ligne d'état d'un rôle par défaut, avec l'action pour l'obtenir. */
 @Composable
-internal fun RoleRow(title: String, isDefault: Boolean, onRequest: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+internal fun RoleRow(
+    title: String,
+    isDefault: Boolean,
+    onRequest: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    kind: String? = null,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val autreFinday = !isDefault && kind != null && com.finday.app.core.system.Roles.otherFindayHolds(context, kind)
     SettingRow(
         title = title,
-        subtitle = stringResource(if (isDefault) R.string.set_role_is_default else R.string.set_role_not_default),
+        subtitle = stringResource(
+            when {
+                isDefault -> R.string.set_role_is_default
+                autreFinday -> R.string.set_role_other_finday
+                else -> R.string.set_role_not_default
+            },
+        ),
         icon = icon,
         onClick = if (isDefault) null else onRequest,
         trailing = {
@@ -124,7 +138,7 @@ internal fun MessagesSection() {
 
     SectionScaffold(stringResource(R.string.set_messages), snackbar) {
         item {
-            RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Outlined.Sms)
+            RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Outlined.Sms, com.finday.app.core.system.Roles.SMS)
         }
         if (sims.size > 1) {
             item {
@@ -272,7 +286,7 @@ internal fun CallsSection() {
 
     SectionScaffold(stringResource(R.string.set_calls)) {
         item {
-            RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad)
+            RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad, com.finday.app.core.system.Roles.DIALER)
         }
         if (sims.size > 1) {
             item {

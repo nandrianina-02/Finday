@@ -340,4 +340,5 @@
     <string name="set_stats_text">Calls and messages, computed on the phone</string>
     <string name="set_chat_style">Conversation appearance</string>
     <string name="set_chat_style_hint">Shared style: colors, background and text size</string>
+    <string name="set_role_other_finday">The other installed Finday (test or light version) is the default. Choose this one, or uninstall the one you do not use.</string>
 </resources>

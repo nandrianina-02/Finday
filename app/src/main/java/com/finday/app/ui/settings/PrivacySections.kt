@@ -176,8 +176,8 @@ internal fun PermissionsSection() {
 
     SectionScaffold(stringResource(R.string.set_permissions)) {
         item { SectionHeader(stringResource(R.string.set_default_apps)) }
-        item { RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Outlined.Sms) }
-        item { RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad) }
+        item { RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Outlined.Sms, com.finday.app.core.system.Roles.SMS) }
+        item { RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad, com.finday.app.core.system.Roles.DIALER) }
         item { NoteText(stringResource(R.string.set_roles_independent)) }
         item {
             SettingRow(

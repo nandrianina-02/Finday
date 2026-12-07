@@ -27,6 +27,8 @@ android {
         versionCode = construction
         versionName = "1.0.$construction"
         vectorDrawables.useSupportLibrary = true
+        // Nom affiché par Android (écran d'accueil, choix de l'application par défaut).
+        manifestPlaceholders["appLabel"] = "Finday"
         buildConfigField("String", "GOOGLE_CLIENT_WEB", "\"" + google.getProperty("clientWeb") + "\"")
         // Seulement les architectures des téléphones : la bibliothèque de lecture
         // de texte embarque du code natif, inutile pour les émulateurs x86 (CDC 19).
@@ -59,6 +61,9 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".test"
+            // Nom distinct : installées ensemble, les deux versions ne se confondent
+            // plus dans le choix de l'application SMS ou Téléphone par défaut.
+            manifestPlaceholders["appLabel"] = "Finday Test"
             versionNameSuffix = "-test"
             signingConfig = signingConfigs.getByName("test")
             // Volontairement non débogable : en mode débogage, Compose
