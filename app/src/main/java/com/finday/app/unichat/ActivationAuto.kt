@@ -111,7 +111,8 @@ class ActivationAuto(
         val nom = runCatching { contacts.profile()?.name }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
             ?: com.finday.app.core.util.PhoneNumbers.pretty(numero)
         repeat(3) {
-            val pseudo = "finday" + Random.nextInt(100_000, 1_000_000)
+            // Neutre : « finday… » est réservé aux comptes officiels (usurpation de l'agent Finday).
+            val pseudo = "u" + Random.nextInt(10_000_000, 100_000_000)
             if (internet.choisirNom(nom, pseudo) is Resultat.Reussi) return
         }
     }
@@ -162,7 +163,11 @@ internal fun codeRecu(context: Context, depuis: Long): String? =
         var trouve: String? = null
         while (trouve == null && cur.moveToNext()) {
             if (cur.long(Telephony.Sms.DATE) <= depuis) break
-            trouve = Otp.extract(cur.str(Telephony.Sms.BODY))
+            val corps = cur.str(Telephony.Sms.BODY).orEmpty()
+            // Seul le SMS du service (« … est votre code UniChat ») : un code de banque ou de
+            // Mobile Money arrivé au même moment ne doit jamais partir vers le serveur.
+            if (!corps.contains("UniChat", ignoreCase = true) && !corps.contains("Finday", ignoreCase = true)) continue
+            trouve = Otp.extract(corps)
         }
         trouve
     }

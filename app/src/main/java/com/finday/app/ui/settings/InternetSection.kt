@@ -1,5 +1,6 @@
 package com.finday.app.ui.settings
 
+import androidx.compose.material.icons.outlined.Computer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -17,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -57,6 +60,7 @@ import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.codeRecu
 import com.finday.app.unichat.numeroSim
 import com.finday.app.unichat.Resultat
+import com.finday.app.sync.EtatSync
 import com.finday.app.unichat.donnees.EtatChiffrement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -83,6 +87,28 @@ internal fun InternetSection() {
     var erreur by remember { mutableStateOf<String?>(null) }
     var confirmeDeconnexion by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf(internet.notificationsActivees()) }
+    val syncActive by c.findayWeb.syncActive.collectAsStateWithLifecycle()
+    val configFinday by c.findayWeb.config.collectAsStateWithLifecycle()
+    val derniereSync by c.findayWeb.derniereSync.collectAsStateWithLifecycle()
+    val etatSync by c.sync.etat.collectAsStateWithLifecycle(EtatSync.INACTIVE)
+    var consentement by remember { mutableStateOf(false) }
+    var confirmeEffacement by remember { mutableStateOf(false) }
+    var effacementEchoue by remember { mutableStateOf(false) }
+    var navigateurRelie by remember { mutableStateOf(false) }
+    // Le lecteur de QR sert deux liaisons : recevoir les clés (A_RELIER) ou les donner à un navigateur.
+    var modeDonneur by remember { mutableStateOf(false) }
+    var avertirLiaison by remember { mutableStateOf(false) }
+    // Sessions du compte : un navigateur relié par erreur se déconnecte ici.
+    var appareils by remember { mutableStateOf<List<com.finday.app.unichat.donnees.AppareilConnecte>?>(null) }
+    var erreurAppareils by remember { mutableStateOf(false) }
+    var aDeconnecter by remember { mutableStateOf<com.finday.app.unichat.donnees.AppareilConnecte?>(null) }
+    LaunchedEffect(etat is EtatCompte.Connecte, navigateurRelie) {
+        if (etat is EtatCompte.Connecte) {
+            internet.api { appareilsConnectes() }
+                .onSuccess { appareils = it.appareils; erreurAppareils = false }
+                .onFailure { erreurAppareils = true }
+        }
+    }
     val activationEnCours by c.activation.enCours.collectAsStateWithLifecycle()
     val erreurActivation by c.activation.erreur.collectAsStateWithLifecycle()
 
@@ -115,9 +141,11 @@ internal fun InternetSection() {
         etapeLiaison = context.getString(R.string.internet_liaison_etape_lecture)
         erreurLiaison = null
         scope.launch {
-            when (val r = internet.relierAppareil(contenu) { etapeLiaison = it }) {
+            val resultat = if (modeDonneur) internet.donnerAppareil(contenu) { etapeLiaison = it } else internet.relierAppareil(contenu) { etapeLiaison = it }
+            when (val r = resultat) {
                 Resultat.Reussi -> {
                     haptics.confirm()
+                    if (modeDonneur) navigateurRelie = true
                     lecteurOuvert = false
                 }
                 is Resultat.Echec -> {
@@ -147,6 +175,59 @@ internal fun InternetSection() {
             confirmLabel = stringResource(R.string.internet_logout),
             onConfirm = { scope.launch { internet.deconnecter() } },
             onDismiss = { confirmeDeconnexion = false },
+        )
+    }
+
+    if (consentement) {
+        ConfirmDialog(
+            title = stringResource(R.string.web_consent_title),
+            text = stringResource(R.string.web_consent_text),
+            confirmLabel = stringResource(R.string.web_consent_confirm),
+            destructive = false,
+            onConfirm = { c.sync.activer() },
+            onDismiss = { consentement = false },
+        )
+    }
+
+    if (avertirLiaison) {
+        ConfirmDialog(
+            title = stringResource(R.string.web_link_warn_title),
+            text = stringResource(R.string.web_link_warn_text),
+            confirmLabel = stringResource(R.string.web_link_warn_confirm),
+            destructive = false,
+            onConfirm = {
+                erreurLiaison = null
+                navigateurRelie = false
+                modeDonneur = true
+                lecteurOuvert = true
+            },
+            onDismiss = { avertirLiaison = false },
+        )
+    }
+
+    aDeconnecter?.let { a ->
+        ConfirmDialog(
+            title = stringResource(R.string.devices_disconnect_title),
+            text = stringResource(R.string.devices_disconnect_text, a.appareil.ifBlank { a.plateforme }),
+            confirmLabel = stringResource(R.string.devices_disconnect),
+            onConfirm = {
+                scope.launch {
+                    internet.api { deconnecterAppareil(a.id) }
+                        .onSuccess { appareils = appareils?.filter { it.id != a.id } }
+                        .onFailure { erreurAppareils = true }
+                }
+            },
+            onDismiss = { aDeconnecter = null },
+        )
+    }
+
+    if (confirmeEffacement) {
+        ConfirmDialog(
+            title = stringResource(R.string.web_erase_confirm_title),
+            text = stringResource(R.string.web_erase_confirm_text),
+            confirmLabel = stringResource(R.string.web_erase_confirm),
+            onConfirm = { scope.launch { effacementEchoue = !c.sync.desactiver() } },
+            onDismiss = { confirmeEffacement = false },
         )
     }
 
@@ -274,6 +355,7 @@ internal fun InternetSection() {
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = {
                                 erreurLiaison = null
+                                modeDonneur = false
                                 lecteurOuvert = true
                             }) {
                                 Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
@@ -298,6 +380,15 @@ internal fun InternetSection() {
                         icon = Icons.Outlined.Contacts,
                     )
                 }
+                if (!configFinday.messagerieInternet) {
+                    item {
+                        SettingRow(
+                            title = stringResource(R.string.internet_suspendue_title),
+                            subtitle = stringResource(R.string.internet_suspendue_hint),
+                            icon = Icons.Outlined.Cloud,
+                        )
+                    }
+                }
                 item {
                     SwitchRow(
                         title = stringResource(R.string.internet_notifications),
@@ -309,6 +400,109 @@ internal fun InternetSection() {
                             scope.launch { if (v) internet.activerNotifications() else internet.desactiverNotifications() }
                         },
                     )
+                }
+                item { SectionHeader(stringResource(R.string.web_title)) }
+                item {
+                    SwitchRow(
+                        title = stringResource(R.string.web_sync_title),
+                        subtitle = stringResource(R.string.web_sync_hint),
+                        icon = Icons.Outlined.Sync,
+                        checked = syncActive,
+                        // Activer demande un consentement explicite ; désactiver efface les copies (CDC 17).
+                        onChange = { v -> if (v) consentement = true else scope.launch { effacementEchoue = !c.sync.desactiver() } },
+                    )
+                }
+                if (syncActive) {
+                    item {
+                        val dernier = if (derniereSync > 0L) {
+                            stringResource(R.string.web_last, android.text.format.DateUtils.getRelativeTimeSpanString(derniereSync).toString())
+                        } else {
+                            stringResource(R.string.web_state_never)
+                        }
+                        val libelle = when (etatSync) {
+                            EtatSync.SUSPENDUE -> stringResource(R.string.web_state_suspendue)
+                            EtatSync.QUOTA -> stringResource(R.string.web_state_quota)
+                            EtatSync.ATTENTE_CLES -> stringResource(R.string.web_state_attente_cles)
+                            EtatSync.ERREUR -> stringResource(R.string.web_state_erreur)
+                            EtatSync.EN_COURS -> stringResource(R.string.web_state_en_cours)
+                            else -> stringResource(R.string.web_state_a_jour)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            if (etatSync == EtatSync.EN_COURS) {
+                                FindayLoader(size = 18.dp)
+                                Spacer(Modifier.width(12.dp))
+                            }
+                            Column {
+                                Text(libelle, style = MaterialTheme.typography.bodyMedium)
+                                Text(dernier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                item {
+                    SettingRow(
+                        title = stringResource(R.string.web_link_title),
+                        subtitle = stringResource(if (chiffrement == EtatChiffrement.PRET) R.string.web_link_hint else R.string.web_link_unavailable),
+                        icon = Icons.Outlined.QrCodeScanner,
+                        enabled = chiffrement == EtatChiffrement.PRET,
+                        // Avertir d'abord : lire le code de quelqu'un d'autre lui donnerait vos SMS.
+                        onClick = { avertirLiaison = true },
+                    )
+                }
+                item { SectionHeader(stringResource(R.string.devices_title)) }
+                if (erreurAppareils) {
+                    item {
+                        Text(
+                            stringResource(R.string.devices_error),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                appareils.orEmpty().forEach { a ->
+                    item(key = "appareil-" + a.id) {
+                        SettingRow(
+                            title = a.appareil.ifBlank { a.plateforme },
+                            subtitle = if (a.actuel) {
+                                stringResource(R.string.devices_this)
+                            } else {
+                                stringResource(R.string.devices_seen, com.finday.app.core.util.Dates.short(a.vuLe, yesterday = stringResource(R.string.common_yesterday)))
+                            },
+                            icon = if (a.plateforme == "web") Icons.Outlined.Computer else Icons.Outlined.PhoneAndroid,
+                            trailing = if (a.actuel) null else {
+                                { TextButton(onClick = { aDeconnecter = a }) { Text(stringResource(R.string.devices_disconnect)) } }
+                            },
+                        )
+                    }
+                }
+                if (navigateurRelie) {
+                    item {
+                        Text(
+                            stringResource(R.string.web_link_done),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                item {
+                    SettingRow(
+                        title = stringResource(R.string.web_erase_title),
+                        subtitle = stringResource(R.string.web_erase_hint),
+                        icon = Icons.Outlined.DeleteSweep,
+                        onClick = { confirmeEffacement = true },
+                    )
+                }
+                if (effacementEchoue) {
+                    item {
+                        Text(
+                            stringResource(R.string.web_erase_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
                 }
                 item {
                     SettingRow(

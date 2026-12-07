@@ -156,7 +156,12 @@ data class CodeTelephone(val code: String)
 data class AppareilRelie(val canal: String, val appareil: AppareilInscription)
 
 @Serializable
-data class ReponseLiaison(val cle: String, val preuve: String)
+data class ReponseLiaison(
+    val cle: String,
+    val preuve: String,
+    /** Identité scellée : seul le donneur la joint à sa réponse (le receveur n'en a pas). */
+    val cles: String? = null,
+)
 
 @Serializable
 data class EtatLiaison(
@@ -171,3 +176,72 @@ data class EtatLiaison(
 
 @Serializable
 data class EtatHistorique(val etat: String, val deposes: Int = 0, val morceaux: Int? = null, val cle: String? = null)
+
+/** Fin du dépôt d'historique par le donneur : 0 morceau quand il n'y a rien à transmettre. */
+@Serializable
+data class FinHistorique(val morceaux: Int, val cle: String? = null)
+
+// --- Finday dans UniChat (docs/FINDAY.md du dépôt UniChat, packages/shared/src/finday.ts) ---
+
+@Serializable
+data class ConfigFinday(
+    val versionMin: Int = 0,
+    val messagerieInternet: Boolean = true,
+    val syncWeb: Boolean = true,
+)
+
+@Serializable
+data class AppareilFinday(val versionCode: Int, val versionNom: String, val syncWeb: Boolean)
+
+@Serializable
+data class TexteAnnonce(val fr: String, val en: String? = null, val mg: String? = null)
+
+@Serializable
+data class AnnonceFinday(
+    val id: String,
+    val date: Long,
+    val texte: TexteAnnonce,
+    val lien: String? = null,
+    val versionMin: Int? = null,
+    val versionMax: Int? = null,
+)
+
+@Serializable
+data class ReponseAnnonces(val annonces: List<AnnonceFinday> = emptyList())
+
+@Serializable
+data class MetaBloc(val type: String, val bloc: String, val majLe: Long = 0, val taille: Long = 0)
+
+@Serializable
+data class ListeBlocs(val blocs: List<MetaBloc> = emptyList())
+
+@Serializable
+data class DepotBloc(val donnees: String)
+
+@Serializable
+data class MajBloc(val majLe: Long = 0)
+
+@Serializable
+data class CommandeFinday(val id: String, val donnees: String, val creeLe: Long)
+
+@Serializable
+data class ListeCommandes(val commandes: List<CommandeFinday> = emptyList())
+
+@Serializable
+data class ResultatCommande(val etat: String)
+
+/** Session ouverte du compte (navigateur, téléphone) : AppareilConnecte de packages/shared. */
+@Serializable
+data class AppareilConnecte(
+    val id: String,
+    val plateforme: String = "",
+    val appareil: String = "",
+    val ville: String? = null,
+    val pays: String? = null,
+    val creeLe: Long = 0,
+    val vuLe: Long = 0,
+    val actuel: Boolean = false,
+)
+
+@Serializable
+data class ListeAppareilsConnectes(val appareils: List<AppareilConnecte> = emptyList())

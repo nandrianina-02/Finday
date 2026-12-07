@@ -48,7 +48,30 @@ class AppContainer(val context: Context) {
     val callNotifier = CallNotifier(context)
     val internet = com.finday.app.unichat.Internet(context, scope)
     val activation = com.finday.app.unichat.ActivationAuto(context, internet, contacts, scope)
-    val agent = com.finday.app.core.agent.AgentFinday(context, internet, scope)
+    val findayWeb = com.finday.app.sync.ServiceFinday(context, internet)
+    val agent = com.finday.app.core.agent.AgentFinday(context, internet, findayWeb, scope)
+    val sync = com.finday.app.sync.MoteurSync(context, internet, findayWeb, sms, calls, contacts, sims, scope)
+    val commandes = com.finday.app.sync.CommandesWeb(context, internet, findayWeb, sync, smsSender, sims, scope)
+
+    init {
+        // Désactiver la synchronisation web efface les copies du serveur : avant de fermer la session, tant qu'il répond (CDC 17).
+        internet.avantDeconnexion = { sync.desactiver() }
+        // Messagerie Internet suspendue par l'administration d'UniChat : les envois passent par SMS.
+        scope.launch { findayWeb.config.collect { internet.autoriserMessagerie(it.messagerieInternet) } }
+        // Session fermée pendant l'exécution : l'index et les réglages de la synchronisation appartenaient à ce compte.
+        // Observé seulement après avoir vu une session, pour ne pas confondre avec un état lu avant le déverrouillage.
+        scope.launch {
+            var sessionVue = false
+            internet.etat.collect { etat ->
+                if (etat is com.finday.app.unichat.EtatCompte.Deconnecte) {
+                    if (sessionVue) sync.oublierCompte()
+                    sessionVue = false
+                } else if (etat !is com.finday.app.unichat.EtatCompte.CodeEnvoye) {
+                    sessionVue = true
+                }
+            }
+        }
+    }
 }
 
 class FindayApp : Application() {
@@ -91,14 +114,23 @@ class FindayApp : Application() {
             runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
             runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }
             runCatching { com.finday.app.core.agent.AgentFinday.planifier(this@FindayApp) }
+            runCatching { com.finday.app.sync.MoteurSync.planifier(this@FindayApp) }
         }
         // Agent Finday : son premier message (bienvenue) arrive dès la connexion au compte.
         container.scope.launch {
             container.internet.etat
                 .map { it is com.finday.app.unichat.EtatCompte.Connecte }
                 .distinctUntilChanged()
-                .collect { connecte -> if (connecte) runCatching { container.agent.actualiser() } }
+                .collect { connecte ->
+                    if (connecte) {
+                        // Rapport d'appareil et configuration d'abord : l'agent y lit la version minimale requise.
+                        runCatching { container.findayWeb.actualiser() }
+                        runCatching { container.internet.abonnerAnnonces() }
+                        runCatching { container.agent.actualiser() }
+                    }
+                }
         }
+        container.sync.demarrer()
         // Messagerie Internet : quels contacts du répertoire utilisent Finday ou UniChat.
         // Le cache de la façade limite les appels au serveur (une fois par jour au plus).
         container.scope.launch {

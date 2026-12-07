@@ -107,8 +107,9 @@ internal class ConversationViewModel(
 
     /** Canal automatique : Internet si le correspondant y est joignable et le chiffrement prêt, sinon SMS. */
     val parInternet: StateFlow<Boolean> =
-        combine(contactInternet, c.internet.chiffrement, _forcerSms) { ci, chiffrement, force ->
-            ci != null && chiffrement == EtatChiffrement.PRET && !force
+        combine(contactInternet, c.internet.chiffrement, _forcerSms, c.internet.messagerieAutorisee) { ci, chiffrement, force, autorisee ->
+            // Messagerie Internet suspendue par l'administration : tout part par SMS.
+            ci != null && chiffrement == EtatChiffrement.PRET && !force && autorisee
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val messagesInternet = contactInternet.flatMapLatest { ci ->

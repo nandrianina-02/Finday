@@ -38,7 +38,16 @@ class FindayMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        if (message.data["type"] != "message") return
+        when (message.data["type"]) {
+            "message" -> messageRecu()
+            // Annonce de l'équipe : l'agent la lit sur le serveur (le message poussé ne contient aucun texte).
+            "finday_annonce" -> runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { applicationContext.app.agent.actualiser() } } }
+            // Commande du web (SMS à envoyer) : lue, déchiffrée et exécutée ici, sur l'appareil.
+            "finday_commande" -> runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { applicationContext.app.commandes.executer() } } }
+        }
+    }
+
+    private fun messageRecu() {
         val internet = applicationContext.app.internet
         // Au premier plan, le temps réel reçoit déjà le message : une notification ferait doublon.
         if (internet.auPremierPlan) return
