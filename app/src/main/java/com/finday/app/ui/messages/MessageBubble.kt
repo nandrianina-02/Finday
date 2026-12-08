@@ -248,22 +248,24 @@ internal fun MessageItem(
                     }
                 }
             } else {
+                // Même arrondi que les messages de l'agent Finday, pour toutes les discussions
+                // (SMS et Internet) : coin adouci en haut côté expéditeur, les autres larges ;
+                // dans une série, les coins qui se touchent restent adoucis.
                 val grand = 18.dp
                 val serre = 6.dp
-                val pointe = 4.dp
                 val forme = if (sortant) {
                     RoundedCornerShape(
                         topStart = grand,
-                        topEnd = if (item.olderSame) serre else grand,
-                        bottomEnd = if (item.newerSame) serre else pointe,
+                        topEnd = serre,
+                        bottomEnd = if (item.newerSame) serre else grand,
                         bottomStart = grand,
                     )
                 } else {
                     RoundedCornerShape(
-                        topStart = if (item.olderSame) serre else grand,
+                        topStart = serre,
                         topEnd = grand,
                         bottomEnd = grand,
-                        bottomStart = if (item.newerSame) serre else pointe,
+                        bottomStart = if (item.newerSame) serre else grand,
                     )
                 }
                 val fond = if (sortant) couleurs.bubbleSent else couleurs.bubbleReceived

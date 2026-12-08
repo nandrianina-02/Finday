@@ -190,14 +190,18 @@ fun AgentScreen() {
 @Composable
 private fun BulleAgent(m: MessageAgent, onAction: () -> Unit, modifier: Modifier = Modifier) {
     val couleurs = FindayTheme.colors
+    // On ne répond pas à l'agent : ses messages prennent toute la largeur, en carte
+    // encadrée, comme les messages de service des opérateurs (MessageItem, asCard).
+    val forme = RoundedCornerShape(14.dp)
     Column(modifier.fillMaxWidth()) {
         Surface(
-            color = couleurs.bubbleReceived,
-            contentColor = couleurs.onBubbleReceived,
-            shape = RoundedCornerShape(topStart = 6.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp),
-            modifier = Modifier.widthIn(max = 340.dp),
+            color = couleurs.serviceCard,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = forme,
+            border = androidx.compose.foundation.BorderStroke(0.8.dp, couleurs.serviceCardBorder),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text(m.texte, style = MaterialTheme.typography.bodyLarge)
                 val (libelle, icone) = when (m.action) {
                     ActionAgent.MISE_A_JOUR -> stringResource(R.string.agent_action_update) to Icons.Outlined.SystemUpdate
@@ -212,13 +216,14 @@ private fun BulleAgent(m: MessageAgent, onAction: () -> Unit, modifier: Modifier
                         Text(libelle)
                     }
                 }
+                // Heure dans la carte, comme pour un message d'opérateur.
+                Text(
+                    Dates.short(m.date, yesterday = stringResource(R.string.common_yesterday)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = couleurs.bubbleMeta,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
-        Text(
-            Dates.short(m.date, yesterday = stringResource(R.string.common_yesterday)),
-            style = MaterialTheme.typography.labelSmall,
-            color = couleurs.bubbleMeta,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-        )
     }
 }
