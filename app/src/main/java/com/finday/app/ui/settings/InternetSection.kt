@@ -13,6 +13,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import com.finday.app.core.system.Perms
+import com.finday.app.unichat.donnees.normaliserTelephone
+import com.finday.app.unichat.nombreSimActives
 import com.finday.app.unichat.numerosSim
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -443,6 +446,7 @@ internal fun InternetSection() {
                         )
                     }
                 }
+                item { NumerosDuCompte() }
                 if (chiffrement == EtatChiffrement.A_RELIER) {
                     item {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -645,6 +649,118 @@ internal fun InternetSection() {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Numéros du compte pour un téléphone à double SIM : les deux sont rattachés à un
+ * seul compte, un message envoyé à l'un ou l'autre arrive au même endroit. Seul un
+ * numéro installé sur ce téléphone peut être ajouté : le code de vérification part
+ * par SMS vers lui et Finday le lit dans la boîte de réception (jamais saisi).
+ */
+@Composable
+private fun NumerosDuCompte() {
+    val context = LocalContext.current
+    val c = context.app
+    val internet = c.internet
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val telephones by internet.telephones.collectAsStateWithLifecycle()
+    val enVerification by internet.numeroSecondaireEnVerification.collectAsStateWithLifecycle()
+    val activationEnCours by c.activation.enCours.collectAsStateWithLifecycle()
+    val erreurActivation by c.activation.erreur.collectAsStateWithLifecycle()
+    var saisie by remember { mutableStateOf(false) }
+    var aRetirer by remember { mutableStateOf<String?>(null) }
+    var erreurRetrait by remember { mutableStateOf<String?>(null) }
+    // Le numéro que la SIM 2 déclare, s'il n'est pas déjà rattaché ; sinon la saisie libre prend le relais (deux SIM actives).
+    val candidat = remember(telephones) { numerosSim(context).mapNotNull { normaliserTelephone(it) }.firstOrNull { it !in telephones } }
+    val deuxSim = remember(telephones) { nombreSimActives(context) >= 2 }
+
+    if (saisie) {
+        var numero by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { saisie = false },
+            title = { Text(stringResource(R.string.internet_sim2_add)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.internet_sim2_saisie_hint), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = numero,
+                        onValueChange = { numero = it },
+                        label = { Text(stringResource(R.string.internet_phone)) },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Outlined.PhoneAndroid, null) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = numero.count(Char::isDigit) >= 9,
+                    onClick = {
+                        saisie = false
+                        c.activation.lancerSecondaire(numero)
+                    },
+                ) { Text(stringResource(R.string.internet_sim2_send_code)) }
+            },
+            dismissButton = { TextButton(onClick = { saisie = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
+
+    aRetirer?.let { n ->
+        ConfirmDialog(
+            title = stringResource(R.string.internet_sim2_remove_title),
+            text = stringResource(R.string.internet_sim2_remove_text, PhoneNumbers.pretty(n)),
+            confirmLabel = stringResource(R.string.internet_sim2_remove),
+            onConfirm = {
+                scope.launch {
+                    when (val r = internet.retirerNumeroSecondaire(n)) {
+                        Resultat.Reussi -> { haptics.confirm(); erreurRetrait = null }
+                        is Resultat.Echec -> { haptics.reject(); erreurRetrait = r.message }
+                    }
+                }
+            },
+            onDismiss = { aRetirer = null },
+        )
+    }
+
+    Column {
+        telephones.drop(1).forEach { n ->
+            SettingRow(
+                title = PhoneNumbers.pretty(n),
+                subtitle = stringResource(R.string.internet_sim2_attached),
+                icon = Icons.Outlined.PhoneAndroid,
+                trailing = { TextButton(onClick = { aRetirer = n }) { Text(stringResource(R.string.internet_sim2_remove)) } },
+            )
+        }
+        if (telephones.isNotEmpty() && telephones.size < 2) {
+            if (enVerification != null || activationEnCours) {
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FindayLoader(size = 22.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.internet_sim2_waiting), style = MaterialTheme.typography.bodyMedium)
+                }
+            } else if (candidat != null || deuxSim) {
+                SettingRow(
+                    title = stringResource(R.string.internet_sim2_add),
+                    subtitle = if (candidat != null) PhoneNumbers.pretty(candidat) else stringResource(R.string.internet_sim2_add_hint),
+                    icon = Icons.Outlined.PhoneAndroid,
+                    onClick = {
+                        if (candidat != null) c.activation.lancerSecondaire(candidat) else saisie = true
+                    },
+                )
+            }
+        }
+        (erreurRetrait ?: erreurActivation)?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
         }
     }
 }

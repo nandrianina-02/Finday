@@ -89,6 +89,7 @@ internal fun BackupSection() {
     var avecAppels by remember { mutableStateOf(true) }
     var avecReglages by remember { mutableStateOf(true) }
     var avecMms by remember { mutableStateOf(true) }
+    var avecInternet by remember { mutableStateOf(true) }
     var motDePasse by remember { mutableStateOf("") }
     var voirMotDePasse by remember { mutableStateOf(false) }
     var etape by remember { mutableStateOf<BackupStep?>(null) }
@@ -108,6 +109,8 @@ internal fun BackupSection() {
     val msgReglages = stringResource(R.string.backup_restore_settings_done)
     val msgMmsExport = stringResource(R.string.backup_export_mms_done)
     val msgMmsRestaure = stringResource(R.string.backup_restore_mms_done)
+    val msgInternetExport = stringResource(R.string.backup_export_internet_done)
+    val msgInternetRestaure = stringResource(R.string.backup_restore_internet_done)
 
     val haptics = rememberHaptics()
 
@@ -147,7 +150,7 @@ internal fun BackupSection() {
         scope.launch {
             etape = BackupStep.READING_SMS
             runCatching {
-                manager.export(uri, BackupOptions(avecSms, avecAppels, avecReglages, avecMms), motDePasse.ifEmpty { null }) { etape = it }
+                manager.export(uri, BackupOptions(avecSms, avecAppels, avecReglages, avecMms, avecInternet), motDePasse.ifEmpty { null }) { etape = it }
             }.onSuccess { r ->
                 haptics.confirm()
                 compteRendu = buildString {
@@ -242,6 +245,7 @@ internal fun BackupSection() {
         item { SectionHeader(stringResource(R.string.backup_export_section)) }
         item { CheckRow(stringResource(R.string.backup_include_sms), avecSms, !occupe) { avecSms = it } }
         item { CheckRow(stringResource(R.string.backup_include_mms), avecMms, !occupe) { avecMms = it } }
+        item { CheckRow(stringResource(R.string.backup_include_internet), avecInternet, !occupe) { avecInternet = it } }
         if (avecMms) {
             item {
                 // Les photos et vidéos des MMS pèsent bien plus que le texte des SMS.
@@ -380,6 +384,8 @@ private fun stepLabel(step: BackupStep?): String = stringResource(
     when (step) {
         BackupStep.READING_SMS, null -> R.string.backup_step_reading_sms
         BackupStep.READING_MMS -> R.string.backup_step_reading_mms
+        BackupStep.READING_INTERNET -> R.string.backup_step_reading_internet
+        BackupStep.RESTORING_INTERNET -> R.string.backup_step_restoring_internet
         BackupStep.RESTORING_MMS -> R.string.backup_step_restoring_mms
         BackupStep.READING_CALLS -> R.string.backup_step_reading_calls
         BackupStep.ENCRYPTING -> R.string.backup_step_encrypting
@@ -420,6 +426,7 @@ private fun RestoreDialog(
     var avecAppels by remember { mutableStateOf(true) }
     var avecReglages by remember { mutableStateOf(true) }
     var avecMms by remember { mutableStateOf(true) }
+    var avecInternet by remember { mutableStateOf(true) }
     var confirmeRemplacement by remember { mutableStateOf(false) }
 
     if (confirmeRemplacement) {
@@ -430,7 +437,7 @@ private fun RestoreDialog(
             confirmButton = {
                 TextButton(onClick = {
                     confirmeRemplacement = false
-                    onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages, avecMms))
+                    onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages, avecMms, avecInternet))
                 }) { Text(stringResource(R.string.backup_replace), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmeRemplacement = false }) { Text(stringResource(R.string.common_cancel)) } },
@@ -477,6 +484,9 @@ private fun RestoreDialog(
                 if (summary.mms != 0) {
                     RestoreCheck(stringResource(R.string.backup_include_mms), avecMms) { avecMms = it }
                 }
+                if (summary.encrypted || (summary.internet ?: 0) != 0) {
+                    RestoreCheck(stringResource(R.string.backup_include_internet), avecInternet) { avecInternet = it }
+                }
                 RestoreCheck(stringResource(R.string.backup_include_calls), avecAppels) { avecAppels = it }
                 RestoreCheck(stringResource(R.string.backup_include_settings), avecReglages) { avecReglages = it }
                 Spacer(Modifier.padding(top = 4.dp))
@@ -490,12 +500,12 @@ private fun RestoreDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = (!summary.encrypted || motDePasse.isNotEmpty()) && (avecSms || avecMms || avecAppels || avecReglages),
+                enabled = (!summary.encrypted || motDePasse.isNotEmpty()) && (avecSms || avecMms || avecInternet || avecAppels || avecReglages),
                 onClick = {
                     if (mode == RestoreMode.REPLACE) {
                         confirmeRemplacement = true
                     } else {
-                        onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages, avecMms))
+                        onConfirm(motDePasse.ifEmpty { null }, mode, BackupOptions(avecSms, avecAppels, avecReglages, avecMms, avecInternet))
                     }
                 },
             ) { Text(stringResource(R.string.backup_restore_action)) }

@@ -10,6 +10,7 @@ import com.finday.app.unichat.chiffrement.empreinteSha256
 import com.finday.app.unichat.chiffrement.texteVersOctets
 import com.finday.app.unichat.chiffrement.versHex
 import com.finday.app.unichat.donnees.AjoutContact
+import com.finday.app.unichat.donnees.Base
 import com.finday.app.unichat.donnees.CarteProfil
 import com.finday.app.unichat.donnees.CodeTelephone
 import com.finday.app.unichat.donnees.CreationGroupe
@@ -59,6 +60,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -171,6 +175,13 @@ data class ConversationInternet(
 /** Un message arrivé pendant une synchronisation en arrière-plan : de quoi bâtir une notification. */
 data class MessageRecu(val id: String, val utilisateurId: String, val nom: String, val texte: String, val date: Long)
 
+/**
+ * Un message Internet trouvé par la recherche globale. Une discussion à deux porte
+ * [utilisateurId] (l'autre personne), un groupe porte [groupeId] ; [nom] est celui
+ * de la personne ou du groupe, vide tant qu'il n'est pas connu.
+ */
+data class ResultatRecherche(val message: MessageInternet, val utilisateurId: String?, val groupeId: String?, val nom: String)
+
 @Serializable
 private class CacheDecouverte(
     val le: Long = 0,
@@ -201,6 +212,16 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         runCatching { etatEnregistre() }.getOrDefault(EtatCompte.Deconnecte),
     )
     val etat: StateFlow<EtatCompte> = _etat.asStateFlow()
+
+    private val _telephones = MutableStateFlow(runCatching { telephonesEnregistres() }.getOrDefault(emptyList()))
+
+    /** Numéros vérifiés du compte (+261...), le principal d'abord : jusqu'à deux pour un téléphone à double SIM. */
+    val telephones: StateFlow<List<String>> = _telephones.asStateFlow()
+
+    private val _numeroSecondaire = MutableStateFlow<String?>(null)
+
+    /** Numéro secondaire dont le code a été demandé et attend d'être lu dans le SMS ; null sinon. */
+    val numeroSecondaireEnVerification: StateFlow<String?> = _numeroSecondaire.asStateFlow()
 
     private val _chiffrement = MutableStateFlow(EtatChiffrement.PREPARATION)
 
@@ -431,6 +452,68 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             val moi = session.connecte { reseau.api.verifierTelephone(CodeTelephone(code.filter { it.isDigit() })) }.getOrThrow()
             ranger(moi)
             Journal.event("internet_numero", "verifie")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /**
+     * Rattache le numéro de la SIM 2 au compte déjà connecté : un code part par
+     * SMS vers ce numéro, qui arrive sur ce téléphone (Finday le lit dans la
+     * boîte de réception, jamais saisi à la main). Le serveur refuse un numéro
+     * pris par un autre compte, ou un compte qui en a déjà deux.
+     */
+    suspend fun ajouterNumeroSecondaire(numero: String): Resultat {
+        val normalise = normaliserTelephone(numero) ?: return Resultat.Echec(contexte.getString(R.string.internet_numero_invalide), "numero_invalide")
+        if (_etat.value !is EtatCompte.Connecte || !connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (normalise in _telephones.value || _telephones.value.size >= 2) {
+            return Resultat.Echec(contexte.getString(R.string.internet_numero_deja_rattache), "numero_deja_rattache")
+        }
+        return try {
+            session.connecte { reseau.api.demanderTelephoneSecondaire(DemandeTelephone(normalise)) }.getOrThrow()
+            _numeroSecondaire.value = normalise
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Le code lu dans le SMS contre le numéro secondaire : il rejoint alors la liste des numéros du compte. */
+    suspend fun verifierNumeroSecondaire(code: String): Resultat {
+        if (_numeroSecondaire.value == null) {
+            return Resultat.Echec(contexte.getString(R.string.internet_code_a_demander), "sans_demande")
+        }
+        return try {
+            val moi = session.connecte { reseau.api.verifierTelephoneSecondaire(CodeTelephone(code.filter { it.isDigit() })) }.getOrThrow()
+            _numeroSecondaire.value = null
+            ranger(moi)
+            Journal.event("internet_numero_secondaire", "verifie")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Abandonne l'ajout en cours sans consommer le code. */
+    fun annulerNumeroSecondaire() {
+        _numeroSecondaire.value = null
+    }
+
+    /** Retire le numéro secondaire du compte ; le principal ne se retire pas d'ici. */
+    suspend fun retirerNumeroSecondaire(numero: String): Resultat {
+        if (_etat.value !is EtatCompte.Connecte || !connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (_telephones.value.firstOrNull() == numero) return Resultat.Echec(contexte.getString(R.string.internet_numero_principal), "numero_principal")
+        return try {
+            val moi = session.connecte { reseau.api.retirerTelephone(numero.replace("+", "%2B")) }.getOrThrow()
+            ranger(moi)
+            Journal.event("internet_numero_secondaire", "retire")
             Resultat.Reussi
         } catch (e: CancellationException) {
             throw e
@@ -737,7 +820,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         return liste
     }
 
-    private fun versMessage(m: kotlinx.serialization.json.JsonObject, moi: String): MessageInternet? {
+    private fun versMessage(m: JsonObject, moi: String): MessageInternet? {
         // Les événements de groupe et les réglages système n'ont rien à montrer dans une discussion à deux.
         val type = m.texteOuNul("type")
         if (type != null && type != "texte") return null
@@ -777,6 +860,112 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         val e = espace.value ?: return
         e.messagerie.marquerLu(conversationDirecte(e.moi, utilisateurId))
     }
+
+    // --- Données sur le téléphone : recherche, suppression, sourdine, sauvegarde -------------
+
+    /** Identifiant de la discussion d'un correspondant (direct) ou d'un groupe, selon lequel des deux est donné. */
+    private fun conversationDe(e: EspaceCompte, utilisateurId: String?, groupeId: String?): String? =
+        groupeId?.let { "g:$it" } ?: utilisateurId?.let { conversationDirecte(e.moi, it) }
+
+    /**
+     * Messages Internet dont le texte contient [requete] (recherche globale). La
+     * base est sur le téléphone : aucune requête réseau.
+     */
+    suspend fun rechercherMessages(requete: String, limite: Int = 40): List<ResultatRecherche> = withContext(Dispatchers.IO) {
+        val e = espace.value ?: return@withContext emptyList()
+        e.base.rechercher(requete, limite).mapNotNull { m ->
+            val message = versMessage(m, e.moi) ?: return@mapNotNull null
+            val conversation = m.texte("conversation")
+            when {
+                conversation.startsWith("g:") -> {
+                    val id = conversation.removePrefix("g:")
+                    val nom = if (message.sortant) "" else e.annuaire.nomPersonne(message.de).orEmpty()
+                    ResultatRecherche(message.copy(auteur = nom), null, id, e.annuaire.nomGroupe(id).orEmpty())
+                }
+                conversation.startsWith("d:") -> {
+                    val parties = conversation.split(":")
+                    val autre = (if (parties.getOrNull(1) == e.moi) parties.getOrNull(2) else parties.getOrNull(1)) ?: return@mapNotNull null
+                    ResultatRecherche(message, autre, null, e.annuaire.nomPersonne(autre).orEmpty())
+                }
+                else -> null
+            }
+        }
+    }
+
+    /** Numéros du répertoire qui mènent à ce compte (un contact peut en avoir deux : double SIM), tels que la découverte les a trouvés. */
+    fun numerosDe(utilisateurId: String): List<String> =
+        _contacts.value.filterValues { it.utilisateurId == utilisateurId }.keys.sorted()
+
+    /** Supprime un message de ce téléphone seulement : le correspondant le garde. */
+    fun supprimerMessage(messageId: String) {
+        espace.value?.messagerie?.supprimerPourMoi(messageId)
+    }
+
+    /**
+     * Supprime une discussion (à deux ou de groupe) de ce téléphone : ses messages
+     * quittent la base locale, rien n'est transmis aux autres appareils ni au
+     * correspondant. Elle revient avec le prochain message reçu.
+     */
+    fun supprimerConversation(utilisateurId: String?, groupeId: String?) {
+        val e = espace.value ?: return
+        conversationDe(e, utilisateurId, groupeId)?.let { e.base.supprimerConversationLocale(it) }
+    }
+
+    /** Sourdine de la discussion, suivie dans la base (réglage partagé avec mes autres appareils, comme sur le web). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun notificationsCoupees(utilisateurId: String?, groupeId: String?): Flow<Boolean> =
+        espace.flatMapLatest { e ->
+            val conversation = e?.let { conversationDe(it, utilisateurId, groupeId) }
+            if (e == null || conversation == null) flowOf(false) else e.base.version.map { e.base.muette(conversation) }
+        }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    /** Coupe ou rétablit les notifications d'une discussion. Sans échéance : la sourdine dure jusqu'à ce qu'on la lève. */
+    fun couperNotifications(utilisateurId: String?, groupeId: String?, couper: Boolean) {
+        val e = espace.value ?: return
+        val conversation = conversationDe(e, utilisateurId, groupeId) ?: return
+        e.messagerie.regler(conversation, buildJsonObject {
+            put("muetJusqua", if (couper) SOURDINE_SANS_FIN else 0L)
+        })
+    }
+
+    /**
+     * Messages du compte à mettre dans une sauvegarde : l'identifiant du compte (une
+     * sauvegarde ne se restaure que dans le compte qui l'a écrite) et ses messages.
+     * Null si aucun compte n'est connecté.
+     */
+    suspend fun messagesPourSauvegarde(): Pair<String, List<JsonObject>>? = withContext(Dispatchers.IO) {
+        val id = moiId() ?: return@withContext null
+        val vivante = espace.value?.takeIf { it.moi == id }?.base
+        if (vivante != null) return@withContext id to vivante.messagesASauvegarder()
+        // Espace pas encore ouvert (ni réseau ni clés requis pour relire) : lecture directe, sans créer de base vide.
+        if (!contexte.getDatabasePath("unichat-$id.db").exists()) return@withContext id to emptyList()
+        val base = Base(contexte, id)
+        try {
+            id to base.messagesASauvegarder()
+        } finally {
+            base.close()
+        }
+    }
+
+    /**
+     * Range les messages d'une sauvegarde dans la base de [compte], même si ce compte
+     * n'est pas (ou pas encore) connecté ici : ils apparaîtront à la connexion. Rend
+     * (ajoutés, déjà présents).
+     */
+    suspend fun restaurerMessages(compte: String, messages: List<JsonObject>, remplacer: Boolean): Pair<Int, Int> =
+        withContext(Dispatchers.IO) {
+            val vivante = espace.value?.takeIf { it.moi == compte }?.base
+            if (vivante != null) return@withContext vivante.restaurerMessages(messages, remplacer)
+            val base = Base(contexte, compte)
+            try {
+                base.restaurerMessages(messages, remplacer)
+            } finally {
+                base.close()
+            }
+        }
+
+    /** Compte Internet connecté (identifiant), pour dire à une sauvegarde à qui elle appartient. */
+    fun compteConnecte(): String? = moiId()
 
     // --- Groupes ---------------------------------------------------------------------------
 
@@ -944,6 +1133,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         e.messagerie.synchroniser()
         e.base.nonLus(e.moi)
             .filter { it.texte("id") !in avant && !it.vrai("indechiffrable") && it.texte("type").let { t -> t.isEmpty() || t == "texte" } }
+            // Discussion en sourdine : le message est rangé, mais aucune notification ne part.
+            .filterNot { e.base.muette(it.texte("conversation")) }
             .map { m ->
                 val auteur = m.texte("de")
                 MessageRecu(m.texte("id"), auteur, e.annuaire.nomPersonne(auteur) ?: "", m.texte("texte"), m.entier("le") ?: 0L)
@@ -1028,10 +1219,14 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     /** Retient le compte (pour l'afficher hors connexion) et fixe l'état. */
     private fun ranger(moi: Moi) {
         val numero = moi.telephone ?: ""
+        // Un serveur plus ancien ne renvoie pas la liste : le numéro principal en tient lieu.
+        val telephones = moi.telephones.ifEmpty { listOfNotNull(numero.takeIf { it.isNotEmpty() }) }
+        _telephones.value = telephones
         val nomRequis = moi.pseudo.isNullOrEmpty()
         prefs.edit()
             .putString(CLE_ID, moi.id)
             .putString(CLE_NUMERO, numero)
+            .putString(CLE_TELEPHONES, telephones.joinToString(","))
             .putString(CLE_NOM, moi.nom)
             .putBoolean(CLE_NOM_REQUIS, nomRequis)
             .apply()
@@ -1042,6 +1237,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             nomRequis -> EtatCompte.NomRequis(moi.id, numero)
             else -> EtatCompte.Connecte(moi.id, numero, moi.nom)
         }
+    }
+
+    private fun telephonesEnregistres(): List<String> {
+        val liste = prefs.getString(CLE_TELEPHONES, null)?.split(",")?.filter { it.isNotEmpty() }.orEmpty()
+        return liste.ifEmpty { listOfNotNull(prefs.getString(CLE_NUMERO, null)?.takeIf { it.isNotEmpty() }) }
     }
 
     private fun etatEnregistre(): EtatCompte {
@@ -1084,6 +1284,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         espace.value = null
         _chiffrement.value = EtatChiffrement.PREPARATION
         demande = null
+        _numeroSecondaire.value = null
+        _telephones.value = emptyList()
         prefs.edit().clear().apply()
         _etat.value = EtatCompte.Deconnecte
     }
@@ -1091,6 +1293,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     private companion object {
         const val CLE_ID = "compte_id"
         const val CLE_NUMERO = "compte_numero"
+        const val CLE_TELEPHONES = "compte_telephones"
+
+        /** Plus grande date qu'un JavaScript sait lire : la sourdine du web la prend pour « sans fin ». */
+        const val SOURDINE_SANS_FIN = 8_640_000_000_000_000L
         const val CLE_NOM = "compte_nom"
         const val CLE_NOM_REQUIS = "compte_nom_requis"
         const val CLE_SANS_NUMERO = "compte_sans_numero"

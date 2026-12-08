@@ -50,6 +50,8 @@ import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.StarredItem
+import com.finday.app.unichat.AdresseInterne
+import kotlinx.coroutines.flow.flowOf
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.launch
 
@@ -97,7 +99,8 @@ fun StarredScreen() {
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
                     items(l, key = { it.key }) { e ->
                         val contact = index.find(e.address)
-                        val nom = contact?.name ?: PhoneNumbers.pretty(e.address)
+                        val nomInterne = nomDeAdresseInterne(e.address)
+                        val nom = nomInterne ?: contact?.name ?: PhoneNumbers.pretty(e.address)
                         Column(Modifier.animateItem().revealOnScroll()) {
                             StarredRow(
                                 e = e,
@@ -107,7 +110,8 @@ fun StarredScreen() {
                                 onOpen = {
                                     haptics.tap()
                                     PendingScroll.key = e.key
-                                    nav.conversation(e.threadId)
+                                    // Un message Internet n'a pas toujours de fil SMS : on rouvre la conversation par son adresse.
+                                    if (e.key.startsWith("i")) nav.conversationWith(e.address) else nav.conversation(e.threadId)
                                 },
                                 onUnstar = {
                                     haptics.confirm()
@@ -164,5 +168,29 @@ private fun StarredRow(
         IconButton(onClick = onUnstar) {
             Icon(Icons.Rounded.Star, stringResource(R.string.msg_unstar), tint = MaterialTheme.colorScheme.primary)
         }
+    }
+}
+
+/**
+ * Nom d'un compte ou d'un groupe Internet sans numéro (adresse interne), suivi dans la
+ * base ; null pour une adresse ordinaire. Un nom pas encore connu laisse un libellé neutre.
+ */
+@Composable
+private fun nomDeAdresseInterne(adresse: String): String? {
+    val groupe = AdresseInterne.idGroupe(adresse)
+    val compte = AdresseInterne.idCompte(adresse)
+    val c = LocalContext.current.app
+    val flux = remember(adresse) {
+        when {
+            groupe != null -> c.internet.nomGroupe(groupe)
+            compte != null -> c.internet.nomPersonne(compte)
+            else -> flowOf(null)
+        }
+    }
+    val nom by flux.collectAsStateWithLifecycle(null)
+    return when {
+        groupe != null -> nom ?: stringResource(R.string.internet_groupe_sans_nom)
+        compte != null -> nom ?: stringResource(R.string.internet_compte_sans_nom)
+        else -> null
     }
 }

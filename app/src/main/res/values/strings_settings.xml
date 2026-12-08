@@ -361,4 +361,9 @@
     <string name="set_chat_style">Apparence des discussions</string>
     <string name="set_chat_style_hint">Style commun : couleurs, fond et taille du texte</string>
     <string name="set_role_other_finday">C\'est l\'autre Finday installée (version de test ou légère) qui est par défaut. Choisissez celle-ci, ou désinstallez celle que vous n\'utilisez pas.</string>
+    <string name="backup_include_internet">Messages Internet</string>
+    <string name="backup_export_internet_done">%1$d messages Internet sauvegardés.</string>
+    <string name="backup_restore_internet_done">%1$d messages Internet restaurés, %2$d déjà présents.</string>
+    <string name="backup_step_reading_internet">Lecture des messages Internet</string>
+    <string name="backup_step_restoring_internet">Restauration des messages Internet</string>
 </resources>

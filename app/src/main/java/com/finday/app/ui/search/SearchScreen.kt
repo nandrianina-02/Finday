@@ -85,6 +85,7 @@ import com.finday.app.data.calls.CallType
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.sms.Conversation
 import com.finday.app.data.sms.Message
+import com.finday.app.ui.messages.rechercherMessagesInternet
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -99,6 +100,8 @@ private data class Results(
     val contacts: List<Contact> = emptyList(),
     val conversations: List<Conversation> = emptyList(),
     val messages: List<Message> = emptyList(),
+    /** Titre de la discussion des messages Internet trouvés, par clé de message : leur adresse n'est pas toujours un numéro. */
+    val titres: Map<String, String> = emptyMap(),
     val calls: List<CallEntry> = emptyList(),
 ) {
     val isEmpty get() = contacts.isEmpty() && conversations.isEmpty() && messages.isEmpty() && calls.isEmpty()
@@ -155,7 +158,13 @@ fun SearchScreen() {
                         !c.hidden &&
                         (chiffres.length >= 3 && c.addresses.any { it.filter(Char::isDigit).contains(chiffres) })
                 }.take(10)
-                val messages = runCatching { container.sms.search(q, 40) }.getOrDefault(emptyList()).filter { it.threadId !in privees }
+                val messagesSms = runCatching { container.sms.search(q, 40) }.getOrDefault(emptyList()).filter { it.threadId !in privees }
+                // Messages Internet : base du téléphone, comme les SMS. Une discussion privée (SMS) garde aussi sa part Internet hors des résultats.
+                val adressesPrivees = toutes.filter { it.hidden }.flatMap { it.addresses }.map { PhoneNumbers.key(it) }.toSet()
+                val trouvesInternet = runCatching { rechercherMessagesInternet(container, q, 40) }.getOrDefault(emptyList())
+                    .filter { PhoneNumbers.isInternal(it.message.address) || PhoneNumbers.key(it.message.address) !in adressesPrivees }
+                val messages = (messagesSms + trouvesInternet.map { it.message }).sortedByDescending { it.date }.take(40)
+                val titres = trouvesInternet.associate { it.message.key to it.titre }
                 val appels = withContext(Dispatchers.IO) {
                     container.calls.query(300).orEmpty()
                         .filter { e ->
@@ -165,7 +174,7 @@ fun SearchScreen() {
                         .distinctBy { PhoneNumbers.key(it.number) }
                         .take(8)
                 }
-                resultats = Results(q, contacts, convs, messages, appels)
+                resultats = Results(q, contacts, convs, messages, titres, appels)
                 enCours = false
             }
     }
@@ -317,7 +326,7 @@ fun SearchScreen() {
                 }
                 else -> results(r, onContact = { c -> retenir(); nav.contact(c.id) }, onCallContact = { n -> retenir(); appeler(n) },
                     onConversation = { c -> retenir(); nav.conversation(c.threadId) },
-                    onMessage = { m -> retenir(); nav.conversation(m.threadId) },
+                    onMessage = { m -> retenir(); if (m.viaInternet) nav.conversationWith(m.address) else nav.conversation(m.threadId) },
                     onCall = { e -> retenir(); nav.callDetails(e.number) })
             }
         }
@@ -370,9 +379,9 @@ private fun LazyListScope.results(
     if (r.messages.isNotEmpty()) {
         item(key = "t-messages") { SectionHeader(stringResource(R.string.search_messages)) }
         r.messages.forEach { m ->
-            item(key = "m-${m.id}") {
+            item(key = "m-${m.key}") {
                 val index = LocalContext.current.app.contacts.index.value
-                val nom = index.find(m.address)?.name ?: PhoneNumbers.pretty(m.address)
+                val nom = r.titres[m.key] ?: index.find(m.address)?.name ?: PhoneNumbers.pretty(m.address)
                 ResultRow(
                     modifier = Modifier.animateItem().revealOnScroll(),
                     avatar = { Avatar(nom, m.address, index.find(m.address)?.photoUri, size = 40.dp) },

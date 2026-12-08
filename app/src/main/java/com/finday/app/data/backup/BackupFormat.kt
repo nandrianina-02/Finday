@@ -2,6 +2,7 @@ package com.finday.app.data.backup
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -37,8 +38,12 @@ import javax.crypto.spec.SecretKeySpec
 
 @Serializable
 data class BackupFile(
-    /** 1 : SMS, appels, réglages ; 2 : MMS en plus. Un fichier 1 se relit tel quel. */
-    val version: Int = 2,
+    /**
+     * 1 : SMS, appels, réglages ; 2 : MMS en plus ; 3 : messages Internet en plus. Un
+     * fichier plus ancien se relit tel quel (le champ absent prend sa valeur par défaut),
+     * et un fichier plus récent se relit en ignorant ce qu'il ajoute (ignoreUnknownKeys).
+     */
+    val version: Int = 3,
     val createdAt: Long,
     /** Modèle de l'appareil seulement : aucun identifiant matériel. */
     val device: String,
@@ -47,6 +52,20 @@ data class BackupFile(
     val settings: Map<String, String> = emptyMap(),
     val finday: BackupFinday? = null,
     val mms: List<BackupMms> = emptyList(),
+    val internet: BackupInternet? = null,
+)
+
+/**
+ * Messages de la messagerie Internet (discussions à deux et groupes), déjà en clair
+ * sur le téléphone : le fichier les protège par le même chiffrement par mot de passe
+ * que le reste. Chaque message garde la forme du web (JSON), comme dans la base locale,
+ * pour qu'aucun champ ne se perde. [compte] est l'identifiant du compte qui les a
+ * écrits : ils ne se rangent que dans la base de ce compte.
+ */
+@Serializable
+data class BackupInternet(
+    val compte: String,
+    val messages: List<JsonObject> = emptyList(),
 )
 
 /** Adresse d'un MMS avec son rôle : 137 expéditeur, 151 destinataire, 130 copie. */

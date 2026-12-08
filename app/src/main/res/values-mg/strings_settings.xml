@@ -341,4 +341,9 @@
     <string name="set_chat_style">Endriky ny resaka</string>
     <string name="set_chat_style_hint">Endrika iombonana: loko, afara ary haben\'ny soratra</string>
     <string name="set_role_other_finday">Ilay Finday hafa napetraka (dikan-teny fitsapana na maivana) no ampiasaina ho azy. Safidio ity, na esory ilay tsy ampiasainao.</string>
+    <string name="backup_include_internet">Hafatra Internet</string>
+    <string name="backup_export_internet_done">Hafatra Internet %1$d voatahiry.</string>
+    <string name="backup_restore_internet_done">Hafatra Internet %1$d naverina, %2$d efa nisy.</string>
+    <string name="backup_step_reading_internet">Mamaky ny hafatra Internet</string>
+    <string name="backup_step_restoring_internet">Mamerina ny hafatra Internet</string>
 </resources>
