@@ -1509,6 +1509,24 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     /** Vrai si l'utilisateur a demandé les notifications : onNewToken n'envoie rien sinon. */
     fun notificationsActivees(): Boolean = runCatching { prefs.getBoolean(CLE_NOTIFICATIONS, false) }.getOrDefault(false)
 
+    /**
+     * À chaque connexion du compte et à chaque démarrage : le serveur rattache
+     * le jeton Firebase à la SESSION, et l'efface quand elle change (nouvelle
+     * connexion, nouvelles clés). Le réglage, lui, reste vrai sur le téléphone :
+     * sans réinscription, Finday fermée ne recevait plus ni message ni appel.
+     * Idempotent côté serveur.
+     */
+    suspend fun reinscrireJeton() {
+        if (!connecte() || !notificationsActivees()) return
+        runCatching {
+            val messagerie = FirebaseMessaging.getInstance()
+            messagerie.isAutoInitEnabled = true
+            val jeton = messagerie.token.attendre()
+            session.connecte { reseau.api.enregistrerJetonFcm(JetonFcm(jeton)) }.getOrThrow()
+        }.onFailure { Journal.event("internet_notifications", "reinscription_" + it.javaClass.simpleName) }
+        abonnerAnnonces()
+    }
+
     /** Jeton renouvelé par Firebase : le serveur doit connaître le nouveau. */
     suspend fun envoyerJeton(jeton: String) {
         if (!connecte() || !notificationsActivees()) return

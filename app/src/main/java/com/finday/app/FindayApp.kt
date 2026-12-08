@@ -136,7 +136,8 @@ class FindayApp : Application() {
                     if (connecte) {
                         // Rapport d'appareil et configuration d'abord : l'agent y lit la version minimale requise.
                         runCatching { container.findayWeb.actualiser() }
-                        runCatching { container.internet.abonnerAnnonces() }
+                        // Réinscrit le jeton Firebase (il disparaît avec l'ancienne session) et s'abonne aux annonces.
+                        runCatching { container.internet.reinscrireJeton() }
                         runCatching { container.agent.actualiser() }
                     }
                 }
