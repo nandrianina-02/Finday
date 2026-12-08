@@ -33,6 +33,12 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lecture d'un QR code de contact. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Appels voix par Internet : le micro est demandé au premier appel, avec une explication.
+         Le service de premier plan de type micro garde l'appel vivant écran éteint. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- Finday reste installable sur une tablette sans téléphonie : les
          fonctions concernées sont alors signalées indisponibles (CDC 22). -->
@@ -257,6 +263,22 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- Appels voix par Internet : écran d'appel et service de premier plan. -->
+        <activity
+            android:name=".appels.AppelActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Finday.Call"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+        <service
+            android:name=".appels.ServiceAppel"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- Réveil par Firebase quand un message Internet arrive et que Finday
              n'est pas au premier plan ; le message poussé ne porte aucun texte. -->

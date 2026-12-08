@@ -916,6 +916,27 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         return true
     }
 
+    /**
+     * Branché par le moteur d'appel : reçoit la signalisation des appels
+     * (compte de l'appelant, date serveur, message). Jamais rangée en base.
+     */
+    @Volatile
+    var surMessageAppel: ((String, Long, com.finday.app.appels.MessageAppel) -> Unit)? = null
+
+    /** Faux tant que la messagerie temps réel n'est pas connectée : la signalisation ne part pas hors ligne. */
+    suspend fun envoyerAppel(utilisateurId: String, message: com.finday.app.appels.MessageAppel): Boolean {
+        if (!connecte() || !_messagerieAutorisee.value) return false
+        val e = ouvrirEspace() ?: return false
+        if (_chiffrement.value != EtatChiffrement.PRET) return false
+        return e.messagerie.envoyerAppel(conversationDirecte(e.moi, utilisateurId), message.versJson())
+    }
+
+    /** Serveurs ICE du serveur UniChat ; null si la route échoue (l'appelant choisit alors son repli). */
+    suspend fun serveursIceAppel(): com.finday.app.appels.ReponseIce? = api { serveursIce() }.getOrNull()
+
+    /** Compte du téléphone, pour distinguer mes autres appareils ; null hors session. */
+    fun monId(): String? = espace.value?.moi
+
     /** À appeler quand la discussion est lue à l'écran : les non-lus retombent et l'auteur est prévenu. */
     fun marquerLu(utilisateurId: String) {
         val e = espace.value ?: return
@@ -1421,6 +1442,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             ?: session.connecte { reseau.api.moi() }.getOrNull()?.also { ranger(it) }?.id
             ?: return@withLock null
         val e = EspaceCompte(contexte, reseau, SERVEUR, session, id, scope)
+        // Les contenus qui ne sont pas des appels valides sont écartés ici, avant le moteur d'appel.
+        e.messagerie.surAppel = { de, le, contenu ->
+            com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, le, it) }
+        }
         preparerEspace(e)
         espace.value = e
         e

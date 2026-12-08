@@ -30,7 +30,7 @@ sealed interface Dechiffrement {
 /** Données associées du contenu scellé (associeContenu, packages/shared) : il ne se déplace ni vers un autre message, ni vers un autre auteur. */
 fun associeContenu(id: String, conversation: String, de: String) = "UniChat-contenu-v1|$id|$conversation|$de"
 
-private val ACTIONS = setOf("reaction", "suppression", "modification", "epingle", "vote", "ephemere", "ouvert")
+private val ACTIONS = setOf("reaction", "suppression", "modification", "epingle", "vote", "ephemere", "ouvert", "appel")
 
 /**
  * Ouvre les enveloppes chiffrées, porté de Chiffreur.dechiffrerUne

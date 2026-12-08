@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Internet voice calls between Finday users. -->
+    <string name="appel_bouton">Internet call</string>
+    <string name="appel_titre">Internet call</string>
+    <string name="appel_correspondant">Finday contact</string>
+    <string name="appel_entrant">Incoming Internet call</string>
+    <string name="appel_sortant">Calling…</string>
+    <string name="appel_sonne">Ringing…</string>
+    <string name="appel_connexion">Connecting…</string>
+    <string name="appel_termine">Call ended</string>
+    <string name="appel_refuse">Call declined</string>
+    <string name="appel_occupe">Line busy</string>
+    <string name="appel_echec">Call failed</string>
+    <string name="appel_accepter">Answer</string>
+    <string name="appel_refuser">Decline</string>
+    <string name="appel_raccrocher">Hang up</string>
+    <string name="appel_micro">Microphone</string>
+    <string name="appel_micro_coupe">Muted</string>
+    <string name="appel_haut_parleur">Speaker</string>
+    <string name="appel_chiffre">Voice encrypted end to end</string>
+    <string name="appel_micro_titre">Allow the microphone</string>
+    <string name="appel_micro_texte">Finday needs the microphone so the other person can hear you during an Internet call. Nothing is recorded.</string>
+    <string name="appel_micro_continuer">Continue</string>
+    <string name="appel_micro_refuse">The call is not possible without the microphone.</string>
+    <string name="appel_ligne_occupee">A call is already in progress.</string>
+    <string name="appel_notif_en_cours">Internet call in progress</string>
+    <string name="appel_notif_connexion">Connecting the Internet call…</string>
+</resources>

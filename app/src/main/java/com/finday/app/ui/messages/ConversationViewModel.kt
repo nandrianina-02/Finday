@@ -62,6 +62,9 @@ internal class ConversationViewModel(
     val internetSeul: Boolean = idCompteInterne != null || idGroupe != null
     val estGroupe: Boolean = idGroupe != null
 
+    /** Compte sans numéro de cette conversation, pour l'appel Internet (le correspondant joignable passe par [contactInternet]). */
+    val compteInterne: String? = idCompteInterne
+
     /** Identifiant du groupe Internet, pour ouvrir ses infos. */
     val groupeId: String? = idGroupe
 

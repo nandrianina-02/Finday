@@ -11,3 +11,7 @@
 -keepclasseswithmembers class com.finday.app.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# libwebrtc : appelée par JNI, ses classes ne doivent ni être renommées ni retirées.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

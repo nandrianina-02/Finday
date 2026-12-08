@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Appels voix par Internet entre utilisateurs de Finday. -->
+    <string name="appel_bouton">Appel Internet</string>
+    <string name="appel_titre">Appel Internet</string>
+    <string name="appel_correspondant">Correspondant Finday</string>
+    <string name="appel_entrant">Appel Internet entrant</string>
+    <string name="appel_sortant">Appel en cours…</string>
+    <string name="appel_sonne">Sonnerie…</string>
+    <string name="appel_connexion">Connexion…</string>
+    <string name="appel_termine">Appel terminé</string>
+    <string name="appel_refuse">Appel refusé</string>
+    <string name="appel_occupe">Ligne occupée</string>
+    <string name="appel_echec">Appel impossible</string>
+    <string name="appel_accepter">Répondre</string>
+    <string name="appel_refuser">Refuser</string>
+    <string name="appel_raccrocher">Raccrocher</string>
+    <string name="appel_micro">Micro</string>
+    <string name="appel_micro_coupe">Micro coupé</string>
+    <string name="appel_haut_parleur">Haut-parleur</string>
+    <string name="appel_chiffre">Voix chiffrée de bout en bout</string>
+    <string name="appel_micro_titre">Autoriser le micro</string>
+    <string name="appel_micro_texte">Finday a besoin du micro pour que votre correspondant vous entende pendant un appel Internet. Rien n\'est enregistré.</string>
+    <string name="appel_micro_continuer">Continuer</string>
+    <string name="appel_micro_refuse">Sans le micro, l\'appel est impossible.</string>
+    <string name="appel_ligne_occupee">Un appel est déjà en cours.</string>
+    <string name="appel_notif_en_cours">Appel Internet en cours</string>
+    <string name="appel_notif_connexion">Connexion à l\'appel Internet…</string>
+</resources>

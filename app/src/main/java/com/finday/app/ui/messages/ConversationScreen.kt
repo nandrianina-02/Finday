@@ -42,6 +42,8 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.WifiCalling
+import com.finday.app.appels.rememberAppelInternet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
@@ -136,6 +138,7 @@ fun ConversationScreen(
     val quitter: () -> Unit = { if (embedded) onClose?.invoke() else nav.back() }
     val scope = rememberCoroutineScope()
     val appeler = rememberCallLauncher()
+    val appelInternet = rememberAppelInternet()
     val vm: ConversationViewModel = viewModel(key = "conversation-$threadId-${address.orEmpty()}") {
         ConversationViewModel(c, threadId, address, body)
     }
@@ -151,6 +154,7 @@ fun ConversationScreen(
     // Messagerie Internet (UniChat) : correspondant joignable, et canal choisi.
     val joignable by vm.contactInternet.collectAsStateWithLifecycle()
     val parInternet by vm.parInternet.collectAsStateWithLifecycle()
+    val internetAutorisee by c.internet.messagerieAutorisee.collectAsStateWithLifecycle()
     // Compte sans numéro ou groupe : adresse interne, canal Internet seul, aucun chemin SMS.
     val internetSeul = vm.internetSeul
     val nomInterne by vm.nomInterne.collectAsStateWithLifecycle()
@@ -441,6 +445,13 @@ fun ConversationScreen(
                             vm.loadAllForSearch()
                             recherche = ""
                         }) { Icon(Icons.Outlined.Search, stringResource(R.string.msg_search_in_conversation)) }
+                    }
+                    // Appel voix par Internet : seulement vers un compte joignable (jamais un groupe), en plus de l'appel classique.
+                    val cibleInternet = if (vm.estGroupe || !internetAutorisee) null else vm.compteInterne ?: joignable?.utilisateurId
+                    if (cibleInternet != null) {
+                        IconButton(onClick = { appelInternet(cibleInternet, titre) }) {
+                            Icon(Icons.Outlined.WifiCalling, stringResource(R.string.appel_bouton))
+                        }
                     }
                     if (adresses.size == 1 && PhoneNumbers.isDialable(premiere)) {
                         IconButton(onClick = { appeler(premiere) }) {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Antso feo amin\'ny Internet eo amin\'ny mpampiasa Finday. -->
+    <string name="appel_bouton">Antso Internet</string>
+    <string name="appel_titre">Antso Internet</string>
+    <string name="appel_correspondant">Mpiresaka Finday</string>
+    <string name="appel_entrant">Antso Internet miditra</string>
+    <string name="appel_sortant">Mantso…</string>
+    <string name="appel_sonne">Mirohondrohona…</string>
+    <string name="appel_connexion">Mifandray…</string>
+    <string name="appel_termine">Vita ny antso</string>
+    <string name="appel_refuse">Nolavina ny antso</string>
+    <string name="appel_occupe">Mbola misy antso hafa</string>
+    <string name="appel_echec">Tsy tafita ny antso</string>
+    <string name="appel_accepter">Hamaly</string>
+    <string name="appel_refuser">Holaviana</string>
+    <string name="appel_raccrocher">Hampitsahatra</string>
+    <string name="appel_micro">Mikrô</string>
+    <string name="appel_micro_coupe">Mikrô vonoina</string>
+    <string name="appel_haut_parleur">Haino</string>
+    <string name="appel_chiffre">Feo voasoka (chiffré) manomboka amin\'ny iray ka hatrany amin\'ny iray</string>
+    <string name="appel_micro_titre">Avela ny mikrô</string>
+    <string name="appel_micro_texte">Mila ny mikrô i Finday mba ho re ny feonao mandritra ny antso Internet. Tsy misy voarakitra.</string>
+    <string name="appel_micro_continuer">Tohizana</string>
+    <string name="appel_micro_refuse">Tsy mety ny antso raha tsy misy mikrô.</string>
+    <string name="appel_ligne_occupee">Efa misy antso mandeha.</string>
+    <string name="appel_notif_en_cours">Antso Internet mandeha</string>
+    <string name="appel_notif_connexion">Mifandray ny antso Internet…</string>
+</resources>

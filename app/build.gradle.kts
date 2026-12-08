@@ -159,6 +159,8 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.bouncycastle)
+    // Appels voix par Internet : libwebrtc précompilée (Apache-2.0), voix Opus en pair à pair.
+    implementation(libs.stream.webrtc)
 
     testImplementation(libs.junit)
 }

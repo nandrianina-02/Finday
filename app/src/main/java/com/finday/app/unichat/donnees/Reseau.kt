@@ -240,6 +240,10 @@ interface UniChatApi {
     @POST("api/decouverte")
     suspend fun decouvrir(@Body demande: DemandeDecouverte): ReponseDecouverte
 
+    /** Serveurs STUN et TURN (identifiants temporaires) pour les appels voix par Internet. */
+    @GET("api/appels/ice")
+    suspend fun serveursIce(): com.finday.app.appels.ReponseIce
+
     @POST("api/push/fcm")
     suspend fun enregistrerJetonFcm(@Body jeton: JetonFcm)
 

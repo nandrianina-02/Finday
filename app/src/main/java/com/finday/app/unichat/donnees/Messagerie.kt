@@ -532,6 +532,8 @@ class Messagerie(
     /** Une enveloppe ouverte redevient l'entrée qu'elle aurait été en clair : la suite la traite pareil. */
     private fun ouvrir(e: JsonObject): JsonObject? {
         if (forge(e)) return null
+        // La signalisation d'un appel ne vaut que chiffrée de bout en bout : en clair, elle viendrait du serveur.
+        if (e.texte("type") == "appel") return null
         if (e.texte("type") != "chiffre") return e
         val env = e.objet("enveloppe") ?: return null
         val seq = e.entier("seq") ?: 0
@@ -600,6 +602,16 @@ class Messagerie(
         planifierAccuse()
         if (groupesAChanger.isNotEmpty()) portee.launch { rafraichirGroupes?.invoke() }
     }
+
+    /**
+     * Branché par le moteur d'appel : (compte de l'appelant, date de l'envoi côté serveur, contenu).
+     * Appelé pendant l'application d'un lot, donc il ne doit que poster le travail ailleurs.
+     */
+    @Volatile
+    var surAppel: ((String, Long, JsonObject) -> Unit)? = null
+
+    /** Envoie un message de signalisation d'appel, chiffré pour chaque appareil du correspondant. Faux s'il n'a pas pu partir. */
+    suspend fun envoyerAppel(conversation: String, contenu: JsonObject): Boolean = agir(conversation, contenu)
 
     /** Rafraîchit les noms des groupes (événement de groupe reçu) ; branché par le conteneur. */
     var rafraichirGroupes: (suspend () -> Unit)? = null
@@ -718,6 +730,8 @@ class Messagerie(
                 val gid = ev.texte("conversation").removePrefix("g:")
                 base.groupe(gid)?.let { base.ecrireGroupe(it.avec("membres", null)) }
             }
+            // Signalisation d'appel : remise au moteur d'appel, jamais rangée en base (ni conversation, ni aperçu, ni non-lu, ni sauvegarde).
+            "appel" -> if (e.texte("par") != moi) surAppel?.invoke(e.texte("par"), e.entier("le") ?: 0L, e)
             "preference" -> e.objet("preference")?.let { base.appliquerPreference(e.texte("conversation"), it) }
             // epingle, important, vote, ouvert, blocage : rien à montrer encore dans l'appli.
         }
