@@ -25,12 +25,21 @@ import com.finday.app.data.mms.MmsType
 import com.finday.app.data.mms.PduPart
 import java.util.Base64
 
-data class BackupOptions(val sms: Boolean = true, val calls: Boolean = true, val settings: Boolean = true, val mms: Boolean = true)
+data class BackupOptions(
+    val sms: Boolean = true,
+    val calls: Boolean = true,
+    val settings: Boolean = true,
+    val mms: Boolean = true,
+    val internet: Boolean = true,
+)
 
 enum class RestoreMode { MERGE, REPLACE }
 
 /** Étape en cours, pour l'affichage de la progression. */
-enum class BackupStep { READING_SMS, READING_MMS, READING_CALLS, ENCRYPTING, WRITING, DECRYPTING, RESTORING_SMS, RESTORING_MMS, RESTORING_CALLS, RESTORING_SETTINGS }
+enum class BackupStep {
+    READING_SMS, READING_MMS, READING_INTERNET, READING_CALLS, ENCRYPTING, WRITING, DECRYPTING,
+    RESTORING_SMS, RESTORING_MMS, RESTORING_INTERNET, RESTORING_CALLS, RESTORING_SETTINGS,
+}
 
 data class BackupSummary(
     val encrypted: Boolean,
@@ -41,9 +50,18 @@ data class BackupSummary(
     val mms: Int? = null,
     val calls: Int? = null,
     val hasSettings: Boolean? = null,
+    val internet: Int? = null,
 )
 
-data class ExportReport(val sms: Int, val calls: Int, val settings: Boolean, val callsSkipped: Boolean, val smsSkipped: Boolean, val mms: Int = 0)
+data class ExportReport(
+    val sms: Int,
+    val calls: Int,
+    val settings: Boolean,
+    val callsSkipped: Boolean,
+    val smsSkipped: Boolean,
+    val mms: Int = 0,
+    val internet: Int = 0,
+)
 
 data class RestoreReport(
     val smsAdded: Int = 0,
@@ -52,6 +70,8 @@ data class RestoreReport(
     val smsNeedsRole: Boolean = false,
     val mmsAdded: Int = 0,
     val mmsDuplicates: Int = 0,
+    val internetAdded: Int = 0,
+    val internetDuplicates: Int = 0,
     val callsAdded: Int = 0,
     val callsDuplicates: Int = 0,
     val callsNeedPermission: Boolean = false,
@@ -88,6 +108,13 @@ class BackupManager(private val context: Context) {
         } else {
             emptyList()
         }
+        // Les messages Internet sont sur le téléphone, mais n'existent que pour le compte connecté.
+        val internet = if (options.internet) {
+            withContext(Dispatchers.Main) { onStep(BackupStep.READING_INTERNET) }
+            container.internet.messagesPourSauvegarde()?.let { (compte, messages) -> BackupInternet(compte, messages) }
+        } else {
+            null
+        }
         val appels = if (options.calls && peutLireAppels) {
             withContext(Dispatchers.Main) { onStep(BackupStep.READING_CALLS) }
             readCalls()
@@ -99,6 +126,7 @@ class BackupManager(private val context: Context) {
             device = "${Build.MANUFACTURER} ${Build.MODEL}",
             sms = sms,
             mms = mms,
+            internet = internet,
             calls = appels,
             settings = if (options.settings) container.prefs.exportMap() else emptyMap(),
             finday = if (options.settings) readFinday() else null,
@@ -108,9 +136,10 @@ class BackupManager(private val context: Context) {
         withContext(Dispatchers.Main) { onStep(BackupStep.WRITING) }
         resolver.openOutputStream(uri, "wt")?.use { it.write(octets) } ?: error("flux indisponible")
         container.prefs.setLastBackupAt(System.currentTimeMillis())
-        Journal.event("sauvegarde", "export ${sms.size} sms, ${mms.size} mms, ${appels.size} appels")
+        Journal.event("sauvegarde", "export ${sms.size} sms, ${mms.size} mms, ${internet?.messages?.size ?: 0} internet, ${appels.size} appels")
         ExportReport(
             mms = mms.size,
+            internet = internet?.messages?.size ?: 0,
             sms = sms.size,
             calls = appels.size,
             settings = options.settings,
@@ -138,6 +167,7 @@ class BackupManager(private val context: Context) {
         device = f.device,
         sms = f.sms.size,
         mms = f.mms.size,
+        internet = f.internet?.messages?.size ?: 0,
         calls = f.calls.size,
         hasSettings = f.settings.isNotEmpty() || f.finday != null,
     )
@@ -170,6 +200,15 @@ class BackupManager(private val context: Context) {
                 val (ajoutes, doublons) = restoreMms(fichier.mms, mode)
                 rapport = rapport.copy(mmsAdded = ajoutes, mmsDuplicates = doublons)
             }
+        }
+        val sauvegardeInternet = fichier.internet
+        if (options.internet && sauvegardeInternet != null && sauvegardeInternet.messages.isNotEmpty()) {
+            withContext(Dispatchers.Main) { onStep(BackupStep.RESTORING_INTERNET) }
+            // Rangés dans la base du compte d'origine, connecté ou non : ils apparaissent à la connexion de ce compte.
+            val (ajoutes, doublons) = container.internet.restaurerMessages(
+                sauvegardeInternet.compte, sauvegardeInternet.messages, mode == RestoreMode.REPLACE,
+            )
+            rapport = rapport.copy(internetAdded = ajoutes, internetDuplicates = doublons)
         }
         if (options.calls && fichier.calls.isNotEmpty()) {
             if (!Perms.granted(context, Perms.CALL_LOG)) {

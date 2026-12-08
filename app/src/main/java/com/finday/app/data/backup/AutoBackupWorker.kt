@@ -47,7 +47,7 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
             enfants(ctx, arbre).filter { it.second == nom }.forEach { DocumentsContract.deleteDocument(ctx.contentResolver, it.first) }
             val fichier = DocumentsContract.createDocument(ctx.contentResolver, dossier, "application/octet-stream", nom)
                 ?: error("création refusée")
-            BackupManager(ctx).export(fichier, BackupOptions(sms = true, calls = true, settings = true, mms = true), null) { }
+            BackupManager(ctx).export(fichier, BackupOptions(sms = true, calls = true, settings = true, mms = true, internet = true), null) { }
             nettoyer(ctx, arbre)
             Result.success()
         }.getOrElse {

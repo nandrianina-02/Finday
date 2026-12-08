@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import com.finday.app.R
 import com.finday.app.core.log.Journal
 import com.finday.app.core.system.Perms
 import com.finday.app.core.util.Otp
@@ -89,6 +90,49 @@ class ActivationAuto(
         completerProfil(numero)
         Journal.event("internet_activation", "auto")
     }
+
+    /**
+     * Rattache le numéro de la SIM 2 au compte connecté. Même mécanisme que
+     * l'activation : le code part par SMS vers ce numéro, arrive sur ce
+     * téléphone (l'autre SIM) et Finday le lit dans la boîte de réception. Le
+     * code n'est jamais tapé : c'est la preuve que le numéro est installé ici.
+     */
+    fun lancerSecondaire(numero: String) {
+        if (_enCours.value) return
+        _enCours.value = true
+        _erreur.value = null
+        scope.launch {
+            try {
+                executerSecondaire(numero)
+            } finally {
+                _enCours.value = false
+            }
+        }
+    }
+
+    private suspend fun executerSecondaire(numero: String) {
+        val depuis = System.currentTimeMillis() - 5_000L
+        val demande = internet.ajouterNumeroSecondaire(numero)
+        if (demande is Resultat.Echec) {
+            _erreur.value = demande.message
+            return
+        }
+        val code = attendreCode(depuis)
+        if (code == null) {
+            // Sans lecture possible ou sans SMS à temps, on ne propose pas de saisie : l'ajout est abandonné.
+            internet.annulerNumeroSecondaire()
+            _erreur.value = context.getString(R.string.internet_sim2_code_non_recu)
+            return
+        }
+        val verification = internet.verifierNumeroSecondaire(code)
+        if (verification is Resultat.Echec) {
+            internet.annulerNumeroSecondaire()
+            _erreur.value = verification.message
+            return
+        }
+        Journal.event("internet_sim2", "ajoutee")
+    }
+
 
     /** Code lu dans le SMS de vérification, ou null s'il n'arrive pas à temps (saisie manuelle). */
     private suspend fun attendreCode(depuis: Long): String? {
@@ -180,3 +224,14 @@ internal fun codeRecu(context: Context, depuis: Long): String? =
         }
         trouve
     }
+
+/** Nombre de cartes SIM actives : deux signalent un téléphone à double SIM, même si Android ne donne pas leurs numéros. */
+@SuppressLint("MissingPermission")
+internal fun nombreSimActives(context: Context): Int {
+    val autorisation = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_PHONE_NUMBERS else Manifest.permission.READ_PHONE_STATE
+    // READ_PHONE_STATE couvre la liste des abonnements ; READ_PHONE_NUMBERS seul ne suffit pas sur toutes les versions.
+    if (!Perms.granted(context, autorisation) && !Perms.granted(context, Manifest.permission.READ_PHONE_STATE)) return 0
+    return runCatching {
+        context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty().size
+    }.getOrDefault(0)
+}

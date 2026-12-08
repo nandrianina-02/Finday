@@ -195,6 +195,25 @@ internal class ConversationViewModel(
     }
 
     /**
+     * Conversation qui n'existe que par Internet : compte ou groupe interne, ou
+     * correspondant joignable par Internet sans fil SMS. C'est là que le menu propose
+     * la sourdine et la suppression locales ; une conversation SMS garde les siennes.
+     */
+    val seulementInternet: StateFlow<Boolean> = combine(_thread, contactInternet) { t, ci ->
+        internetSeul || (t <= 0L && ci != null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), internetSeul)
+
+    /** Sourdine de la discussion Internet (null : ni compte ni groupe à qui la rattacher). */
+    val notificationsCoupees: StateFlow<Boolean> = contactInternet.flatMapLatest { ci ->
+        val utilisateur = idCompteInterne ?: ci?.utilisateurId
+        if (idGroupe == null && utilisateur == null) flowOf(false) else c.internet.notificationsCoupees(utilisateur, idGroupe)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun couperNotificationsInternet(couper: Boolean) {
+        c.internet.couperNotifications(idCompteInterne ?: contactInternet.value?.utilisateurId, idGroupe, couper)
+    }
+
+    /**
      * Recherche dans la conversation : on charge tout l'historique (jusqu'à
      * une limite large) pour que les messages anciens soient trouvés aussi.
      */
@@ -330,6 +349,11 @@ internal class ConversationViewModel(
     }
 
     fun deleteMessage(m: Message) {
+        if (m.viaInternet) {
+            // Base du téléphone : aucun droit SMS requis, et le correspondant garde son exemplaire.
+            m.internetId?.let { c.internet.supprimerMessage(it) }
+            return
+        }
         viewModelScope.launch {
             if (!c.sms.deleteMessage(m)) _events.emit(ConversationEvent.DELETE_FAILED)
         }
@@ -368,10 +392,15 @@ internal class ConversationViewModel(
 
     fun deleteConversation(onDone: () -> Unit) {
         val t = _thread.value
-        if (t <= 0) return
+        val utilisateur = idCompteInterne ?: contactInternet.value?.utilisateurId
+        if (t <= 0 && idGroupe == null && utilisateur == null) return
         c.scope.launch {
-            c.sms.deleteThreads(listOf(t))
-            c.messageNotifier.cancel(t)
+            if (t > 0) {
+                c.sms.deleteThreads(listOf(t))
+                c.messageNotifier.cancel(t)
+            }
+            // La part Internet de la conversation part avec elle, sinon la discussion resterait dans la liste.
+            if (idGroupe != null || utilisateur != null) c.internet.supprimerConversation(utilisateur, idGroupe)
         }
         onDone()
     }

@@ -179,4 +179,16 @@
     <string name="internet_code_not_arrived">Tsy tonga eto amin\'ity findaina ity ny kaody. Tsy maintsy ny laharan\'ny karatra SIM an\'ity findaina ity ilay laharana.</string>
     <string name="internet_resend_code">Alefaso indray ny kaody</string>
     <string name="internet_change_number">Hanova laharana</string>
+    <string name="internet_numero_deja_rattache">Efa mifandray amin\'ny kaontinao io laharana io, na efa manana laharana roa ny kaonty.</string>
+    <string name="internet_numero_principal">Tsy azo esorina eto ny laharana fototra.</string>
+    <string name="internet_sim2_add">Ampio ny laharan\'ny SIM 2</string>
+    <string name="internet_sim2_add_hint">Ny hafatra alefa amin\'ny laharana iray na ny iray hafa dia tonga amin\'ity kaonty ity</string>
+    <string name="internet_sim2_saisie_hint">Tsy omen\'i Android ny laharan\'ny SIM 2. Soraty izany : hisy kaody halefa amin\'ny SMS amin\'io laharana io, izay tsy maintsy napetraka ao amin\'ity findainao ity.</string>
+    <string name="internet_sim2_send_code">Alefaso ny kaody</string>
+    <string name="internet_sim2_attached">Laharan\'ny SIM 2, mifandray amin\'ity kaonty ity</string>
+    <string name="internet_sim2_waiting">Manamarina ny laharana : mamaky ny SMS voaray tamin\'ny SIM 2…</string>
+    <string name="internet_sim2_code_non_recu">Tsy tonga tao amin\'ity findainao ity ny kaody. Jereo raha mandray SMS ny SIM 2 ary afaka mamaky azy i Finday, avy eo andramo indray.</string>
+    <string name="internet_sim2_remove">Esory</string>
+    <string name="internet_sim2_remove_title">Esorina ve io laharana io ?</string>
+    <string name="internet_sim2_remove_text">Tsy hifandray amin\'ny kaontinao intsony i %1$s. Tsy hahita anao amin\'io laharana io intsony ny mpifandray aminao.</string>
 </resources>

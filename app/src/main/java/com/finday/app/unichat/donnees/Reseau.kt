@@ -79,6 +79,17 @@ interface UniChatApi {
     @POST("api/moi/telephone/verifier")
     suspend fun verifierTelephone(@Body code: CodeTelephone): Moi
 
+    /** Second numéro du compte (SIM 2) : un code part par SMS vers lui. Réponse comme api/moi. */
+    @POST("api/moi/telephones")
+    suspend fun demanderTelephoneSecondaire(@Body demande: DemandeTelephone): Moi
+
+    @POST("api/moi/telephones/verifier")
+    suspend fun verifierTelephoneSecondaire(@Body code: CodeTelephone): Moi
+
+    /** Retire le numéro secondaire ; le « + » est encodé à la main (%2B) pour rester sans ambiguïté dans le chemin. */
+    @DELETE("api/moi/telephones/{numero}")
+    suspend fun retirerTelephone(@Path("numero", encoded = true) numero: String): Moi
+
     /** Nom et nom d'utilisateur choisis à l'accueil d'un compte ouvert par numéro. */
     @PATCH("api/moi")
     suspend fun majProfil(@Body maj: MajProfil): Moi

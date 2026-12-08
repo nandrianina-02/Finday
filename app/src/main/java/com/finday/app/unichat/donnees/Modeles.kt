@@ -19,6 +19,8 @@ data class Moi(
     val pseudo: String? = null,
     /** Numéro vérifié par SMS (+261...), visible de soi seul : il sert à être trouvé. */
     val telephone: String? = null,
+    /** Tous les numéros vérifiés du compte (deux au plus, le principal d'abord) : un téléphone à double SIM les rattache à un seul compte. */
+    val telephones: List<String> = emptyList(),
     val trouvableParTelephone: Boolean = true,
     /** Numéro qui attend le code reçu par SMS. */
     val verificationTelephone: VerificationTelephone? = null,

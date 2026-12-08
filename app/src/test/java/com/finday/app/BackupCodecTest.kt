@@ -4,11 +4,16 @@ import com.finday.app.data.backup.BackupCall
 import com.finday.app.data.backup.BackupCodec
 import com.finday.app.data.backup.BackupException
 import com.finday.app.data.backup.BackupFile
+import com.finday.app.data.backup.BackupInternet
 import com.finday.app.data.backup.BackupMms
 import com.finday.app.data.backup.BackupMmsAddress
 import com.finday.app.data.backup.BackupMmsPart
 import com.finday.app.data.backup.BackupSms
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -87,7 +92,7 @@ class BackupCodecTest {
         val avecMms = fichier.copy(mms = listOf(mms))
         val relu = BackupCodec.decode(BackupCodec.encode(avecMms, "secret"), "secret")
         assertEquals(avecMms, relu)
-        assertEquals(2, relu.version)
+        assertEquals(3, relu.version)
         assertEquals(mms.dedupKey("341234567"), relu.mms.first().dedupKey("341234567"))
     }
 
@@ -98,5 +103,63 @@ class BackupCodecTest {
         val relu = BackupCodec.decode(BackupCodec.encode(v1, null), null)
         assertEquals(1, relu.version)
         assertTrue(relu.mms.isEmpty())
+    }
+
+    private fun messageInternet(id: String, texte: String, le: Long): JsonObject = buildJsonObject {
+        put("id", id)
+        put("conversation", "d:compte-a:compte-b")
+        put("de", "compte-b")
+        put("type", "texte")
+        put("texte", texte)
+        put("le", le)
+        put("lu", true)
+    }
+
+    @Test
+    fun allerRetourAvecMessagesInternet() {
+        val internet = BackupInternet(
+            compte = "compte-a",
+            messages = listOf(messageInternet("m1", "Salama, tonga ve ?", 1_764_000_300_000L), messageInternet("m2", "Oui, à tout à l'heure", 1_764_000_360_000L)),
+        )
+        val avecInternet = fichier.copy(internet = internet)
+        // Chiffré comme le reste : le même mot de passe protège les messages Internet.
+        val octets = BackupCodec.encode(avecInternet, "secret")
+        assertTrue(BackupCodec.isEncrypted(octets))
+        val relu = BackupCodec.decode(octets, "secret")
+        assertEquals(avecInternet, relu)
+        assertEquals(listOf("m1", "m2"), relu.internet!!.messages.map { it.getValue("id").toString().trim('"') })
+        assertEquals("compte-a", relu.internet!!.compte)
+    }
+
+    @Test
+    fun messagesInternetIllisiblesSansMotDePasse() {
+        val avecInternet = fichier.copy(internet = BackupInternet("compte-a", listOf(messageInternet("m1", "secret de famille", 1L))))
+        val octets = BackupCodec.encode(avecInternet, "secret")
+        // Le texte ne figure nulle part en clair dans le fichier chiffré.
+        assertFalse(String(octets, Charsets.ISO_8859_1).contains("secret de famille"))
+        try {
+            BackupCodec.decode(octets, "autre")
+            fail("mot de passe accepté à tort")
+        } catch (_: BackupException.WrongPassword) {
+        }
+    }
+
+    @Test
+    fun fichierSansMessagesInternetSeRelit() {
+        // Une sauvegarde écrite avant les messages Internet (versions 1 et 2) n'a pas ce champ.
+        val ancien = BackupCodec.decode(BackupCodec.encode(fichier.copy(version = 2), null), null)
+        assertNull(ancien.internet)
+        assertEquals(2, ancien.version)
+        assertEquals(fichier.sms, ancien.sms)
+    }
+
+    @Test
+    fun champsInconnusIgnores() {
+        // Une sauvegarde plus récente ajoute des champs : une version plus ancienne de Finday les ignore.
+        val json = """{"version":9,"createdAt":1,"device":"Futur","nouveau":{"a":1},"internet":{"compte":"c","messages":[],"autre":true}}"""
+        val relu = BackupCodec.json.decodeFromString(BackupFile.serializer(), json)
+        assertEquals(9, relu.version)
+        assertEquals("c", relu.internet!!.compte)
+        assertTrue(relu.internet!!.messages.isEmpty())
     }
 }

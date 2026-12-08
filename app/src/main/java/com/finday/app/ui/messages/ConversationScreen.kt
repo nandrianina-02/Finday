@@ -196,6 +196,8 @@ fun ConversationScreen(
     var resultat by remember { mutableIntStateOf(0) }
     var dialogueSourdine by remember { mutableStateOf(false) }
     val etoiles by vm.starredKeys.collectAsStateWithLifecycle()
+    val seulInternet by vm.seulementInternet.collectAsStateWithLifecycle()
+    val coupees by vm.notificationsCoupees.collectAsStateWithLifecycle()
 
     val styleFlux = remember(tid) { c.prefs.chatStyle(tid) }
     val styleLu by styleFlux.collectAsStateWithLifecycle(null as ChatStyle?)
@@ -444,9 +446,10 @@ fun ConversationScreen(
                             Icon(Icons.Outlined.Call, stringResource(R.string.common_call))
                         }
                     }
-                    if (!internetSeul) Box {
+                    Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (!internetSeul) {
                             if (inconnu) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.common_add_contact)) },
@@ -549,6 +552,32 @@ fun ConversationScreen(
                                         if (!parDefaut) {
                                             scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
                                         } else if (settings.confirmDelete) {
+                                            supprimerConversation = true
+                                        } else {
+                                            haptics.reject()
+                                            vm.deleteConversation { quitter() }
+                                        }
+                                    },
+                                )
+                            }
+                            }
+                            if (seulInternet) {
+                                // Données Internet sur le téléphone : sourdine et suppression locales, sans rôle SMS.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (coupees) R.string.msg_unmute else R.string.msg_mute)) },
+                                    leadingIcon = { Icon(if (coupees) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff, null) },
+                                    onClick = {
+                                        menu = false
+                                        haptics.confirm()
+                                        vm.couperNotificationsInternet(!coupees)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.msg_delete_conversation)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                                    onClick = {
+                                        menu = false
+                                        if (settings.confirmDelete) {
                                             supprimerConversation = true
                                         } else {
                                             haptics.reject()
@@ -715,7 +744,7 @@ fun ConversationScreen(
                                         Actions.copy(context, code, sensitive = true)
                                     },
                                     onShare = { Actions.shareText(context, el.message.body) },
-                                    onDelete = if (parDefaut && !el.message.viaInternet) {
+                                    onDelete = if (parDefaut || el.message.viaInternet) {
                                         {
                                             if (settings.confirmDelete) {
                                                 aSupprimer = el.message

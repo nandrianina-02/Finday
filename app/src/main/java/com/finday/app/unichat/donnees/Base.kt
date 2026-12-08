@@ -264,6 +264,96 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    // --- Sauvegarde, recherche, suppression locales ---------------------------------------
+
+    /**
+     * Les messages à sauvegarder, du plus ancien au plus récent. Ceux qui n'ont
+     * pas encore quitté l'appareil (file d'envoi) et les illisibles n'ont rien à
+     * garder : restaurés ailleurs, les premiers partiraient en double.
+     */
+    fun messagesASauvegarder(): List<JsonObject> =
+        readableDatabase.rawQuery("SELECT contenu FROM messages WHERE indechiffrable = 0 ORDER BY le", null).use { c ->
+            buildList { while (c.moveToNext()) add(Json.parseToJsonElement(c.getString(0)).jsonObject) }
+        }.filter { it.texteOuNul("etat") != "attente" }
+
+    /**
+     * Range des messages sauvegardés : rend (ajoutés, déjà présents). Un identifiant
+     * connu n'est jamais réécrit (restauration sans doublon). [remplacer] vide
+     * d'abord les messages de la base. Les messages restaurés sont marqués lus :
+     * ce ne sont pas de nouveaux messages.
+     */
+    fun restaurerMessages(messages: List<JsonObject>, remplacer: Boolean): Pair<Int, Int> {
+        var ajoutes = 0
+        var doublons = 0
+        transaction {
+            val db = writableDatabase
+            if (remplacer) db.delete("messages", null, null)
+            for (m in messages) {
+                val id = m.texteOuNul("id")
+                val le = m.entier("le")
+                if (id.isNullOrEmpty() || le == null || m.texte("conversation").isEmpty() || m.texte("de").isEmpty()) continue
+                val existe = db.rawQuery("SELECT 1 FROM messages WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
+                if (existe) {
+                    doublons++
+                } else {
+                    ecrireMessage(m.avec("lu", true), db)
+                    ajoutes++
+                }
+            }
+        }
+        signaler()
+        return ajoutes to doublons
+    }
+
+    /**
+     * Messages dont le texte contient [requete], du plus récent au plus ancien.
+     * Le texte vit dans le JSON : un filtre SQL dégrossit quand la requête s'écrit
+     * sans échappement JSON (ASCII simple), la lecture tranche toujours.
+     */
+    fun rechercher(requete: String, limite: Int): List<JsonObject> {
+        val q = requete.trim()
+        if (q.isEmpty()) return emptyList()
+        val filtrable = q.all { it.code in 32..126 && it != '"' && it != '\' }
+        val curseur = if (filtrable) {
+            val motif = "%" + q.replace("%", "\%").replace("_", "\_") + "%"
+            readableDatabase.rawQuery("SELECT contenu FROM messages WHERE contenu LIKE ? ESCAPE '\' ORDER BY le DESC", arrayOf(motif))
+        } else {
+            readableDatabase.rawQuery("SELECT contenu FROM messages ORDER BY le DESC", null)
+        }
+        return curseur.use { c ->
+            buildList {
+                while (size < limite && c.moveToNext()) {
+                    val m = Json.parseToJsonElement(c.getString(0)).jsonObject
+                    val type = m.texteOuNul("type")
+                    if ((type == null || type == "texte") && !m.vrai("supprime") && !m.vrai("indechiffrable") &&
+                        m.texte("texte").contains(q, ignoreCase = true)
+                    ) {
+                        add(m)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Retire la discussion de cet appareil seulement : ses messages et, si elle
+     * avait été « effacée » avant, la date d'effacement qui la maintenait dans la
+     * liste. Aucune préférence n'est envoyée aux autres appareils (contrairement
+     * à appliquerPreference). Les réglages (sourdine, épingle) restent.
+     */
+    fun supprimerConversationLocale(conversation: String) {
+        transaction {
+            writableDatabase.delete("messages", "conversation = ?", arrayOf(conversation))
+            conversation(conversation)?.takeIf { "videeLe" in it }?.let { ecrireConversation(it.avec("videeLe", null)) }
+        }
+        signaler()
+    }
+
+    /** Vrai si la sourdine de la discussion court encore. */
+    fun muette(conversation: String, maintenant: Long = System.currentTimeMillis()): Boolean =
+        (conversation(conversation)?.objet("reglages")?.entier("muetJusqua") ?: 0L) > maintenant
+
+
     /** Plusieurs écritures d'un coup : un lot du journal se range entièrement, ou pas du tout. */
     fun <T> transaction(bloc: () -> T): T {
         val db = writableDatabase

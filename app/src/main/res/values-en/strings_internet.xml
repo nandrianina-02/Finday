@@ -179,4 +179,16 @@
     <string name="internet_code_not_arrived">The code did not arrive on this phone. The number must be the one of this phone\'s SIM card.</string>
     <string name="internet_resend_code">Resend the code</string>
     <string name="internet_change_number">Change number</string>
+    <string name="internet_numero_deja_rattache">This number is already attached to your account, or the account already has two numbers.</string>
+    <string name="internet_numero_principal">The main number cannot be removed here.</string>
+    <string name="internet_sim2_add">Add the SIM 2 number</string>
+    <string name="internet_sim2_add_hint">Messages sent to either number arrive on this account</string>
+    <string name="internet_sim2_saisie_hint">Android does not give the SIM 2 number. Enter it: a code will be sent by SMS to that number, which must be installed on this phone.</string>
+    <string name="internet_sim2_send_code">Send the code</string>
+    <string name="internet_sim2_attached">SIM 2 number, attached to this account</string>
+    <string name="internet_sim2_waiting">Verifying the number: reading the SMS received on SIM 2…</string>
+    <string name="internet_sim2_code_non_recu">The code did not arrive on this phone. Check that SIM 2 receives SMS and that Finday can read them, then try again.</string>
+    <string name="internet_sim2_remove">Remove</string>
+    <string name="internet_sim2_remove_title">Remove this number?</string>
+    <string name="internet_sim2_remove_text">%1$s will no longer be attached to your account. Your contacts will no longer find you by this number.</string>
 </resources>

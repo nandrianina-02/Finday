@@ -13,6 +13,7 @@ import com.finday.app.unichat.ConversationInternet
 import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.EtatMessageInternet
 import com.finday.app.unichat.MessageInternet
+import com.finday.app.unichat.ResultatRecherche
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlin.math.abs
@@ -56,8 +57,16 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
     combine(c.sms.conversations, c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.contactsInternet, c.internet.etat) { sms, internet, groupes, contacts, etat ->
         if (sms == null) return@combine null
         if (etat !is EtatCompte.Connecte || (internet.isEmpty() && groupes.isEmpty())) return@combine sms
-        val numeroDe = contacts.entries.associate { (numero, contact) -> contact.utilisateurId to numero }
-        val parCle = internet.mapNotNull { ic -> numeroDe[ic.utilisateurId]?.let { PhoneNumbers.key(it) to (ic to it) } }.toMap()
+        // Un compte peut avoir deux numéros dans le répertoire (double SIM) : aucun n'est perdu.
+        // La conversation Internet se rattache au fil SMS le plus récent parmi ses numéros.
+        val numerosDe = contacts.entries.groupBy({ it.value.utilisateurId }, { it.key })
+        val dateSms = sms.filter { !it.isGroup }.groupBy { PhoneNumbers.key(it.address) }.mapValues { (_, l) -> l.maxOf { it.date } }
+        val parCle = HashMap<String, Pair<ConversationInternet, String>>()
+        for (ic in internet) {
+            val numeros = numerosDe[ic.utilisateurId] ?: continue
+            val numero = numeroRattache(numeros, dateSms)
+            parCle[PhoneNumbers.key(numero)] = ic to numero
+        }
         val joints = HashSet<String>()
         val fusion = sms.map { conv ->
             val cle = PhoneNumbers.key(conv.address)
@@ -88,7 +97,7 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
         }
         // Un compte qui a écrit sans être rattaché à un numéro (ni répertoire, ni conversation SMS) :
         // ses messages seraient invisibles. Il paraît sous son nom UniChat, à une adresse interne non composable.
-        val sansNumero = internet.filter { it.utilisateurId !in numeroDe }.map { ic ->
+        val sansNumero = internet.filter { it.utilisateurId !in numerosDe }.map { ic ->
             conversationInternet(
                 ic = ic,
                 adresse = AdresseInterne.compte(ic.utilisateurId),
@@ -151,3 +160,36 @@ private fun conversationInternet(
     hasAttachment = false,
     draft = null,
 )
+
+/**
+ * Adresse sous laquelle l'écran des conversations ouvre une discussion Internet
+ * trouvée par la recherche : le numéro qui porte la conversation (même règle que
+ * la liste), l'adresse interne d'un compte sans numéro, ou celle du groupe.
+ */
+internal fun adresseOuverture(c: AppContainer, r: ResultatRecherche): String {
+    r.groupeId?.let { return AdresseInterne.groupe(it) }
+    val id = r.utilisateurId ?: return ""
+    val numeros = c.internet.numerosDe(id)
+    if (numeros.isEmpty()) return AdresseInterne.compte(id)
+    val dates = c.sms.conversations.value.orEmpty().filter { !it.isGroup }
+        .groupBy { PhoneNumbers.key(it.address) }.mapValues { (_, l) -> l.maxOf { it.date } }
+    return numeroRattache(numeros, dates)
+}
+
+/** Message Internet trouvé, prêt à s'afficher dans les résultats, avec le titre de sa discussion. */
+internal class MessageTrouve(val message: Message, val titre: String)
+
+/** Recherche dans les messages Internet du téléphone (CDC 12) : même présentation que les SMS trouvés. */
+internal suspend fun rechercherMessagesInternet(c: AppContainer, requete: String, limite: Int): List<MessageTrouve> =
+    c.internet.rechercherMessages(requete, limite).map { r ->
+        val adresse = adresseOuverture(c, r)
+        val contact = if (r.groupeId == null) c.contacts.index.value.find(adresse) else null
+        val titre = when {
+            r.groupeId != null -> r.nom.ifBlank { c.context.getString(R.string.internet_groupe_sans_nom) }
+            contact != null -> contact.name
+            r.nom.isNotBlank() -> r.nom
+            PhoneNumbers.isDialable(adresse) -> PhoneNumbers.pretty(adresse)
+            else -> c.context.getString(R.string.internet_compte_sans_nom)
+        }
+        MessageTrouve(r.message.versMessage(0L, adresse), titre)
+    }
