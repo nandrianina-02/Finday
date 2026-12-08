@@ -36,6 +36,8 @@ enum class EvenementAppel {
     DELAI_ABSENCE,
     /** Signalisation ou connexion impossible. */
     ECHEC,
+    /** Un autre appareil du même compte a répondu ou refusé : celui-ci cesse de sonner (lot 3). */
+    REPONDU_AILLEURS,
 }
 
 /**
@@ -55,6 +57,7 @@ fun transition(etat: EtatAppel, evenement: EvenementAppel): EtatAppel {
         EvenementAppel.FIN_DISTANTE, EvenementAppel.RACCROCHER, EvenementAppel.DELAI_ABSENCE -> EtatAppel.TERMINE
         EvenementAppel.REFUSER -> if (etat == EtatAppel.ENTRANT) EtatAppel.REFUSE else EtatAppel.TERMINE
         EvenementAppel.ECHEC -> EtatAppel.ECHEC
+        EvenementAppel.REPONDU_AILLEURS -> if (etat == EtatAppel.ENTRANT) EtatAppel.TERMINE else etat
     }
 }
 

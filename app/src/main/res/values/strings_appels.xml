@@ -27,4 +27,20 @@
     <string name="appel_notif_en_cours">Appel Internet en cours</string>
     <string name="appel_notif_connexion">Connexion à l\'appel Internet…</string>
     <string name="appel_manque">Appel Internet manqué</string>
+    <string name="appel_reconnexion">Reconnexion…</string>
+    <string name="appel_attente">Appel en attente</string>
+    <string name="appel_ailleurs">Répondu sur un autre appareil</string>
+    <string name="appel_code">Code de vérification</string>
+    <string name="appel_code_aide">Comparez-le à voix haute avec votre correspondant : s\'il diffère, l\'appel n\'est pas sûr.</string>
+    <string name="appel_bilan">Durée %1$s · %2$s échangés</string>
+    <string name="appel_bilan_duree">Durée %1$s</string>
+    <string name="appel_sortie_ecouteur">Écouteur</string>
+    <string name="appel_sortie_casque">Casque</string>
+    <string name="appel_sortie_bluetooth">Bluetooth</string>
+    <string name="appel_wifi_requis">Les appels Internet sont limités au Wi-Fi (réglage de la messagerie Internet).</string>
+    <string name="call_internet_mention">Internet</string>
+    <string name="call_internet_echec">Échec</string>
+    <string name="call_internet_rappeler">Rappeler par Internet</string>
+    <string name="internet_appels_wifi">Appels Internet en Wi-Fi seulement</string>
+    <string name="internet_appels_wifi_hint">Évite de consommer votre forfait de données : les appels Internet sont refusés hors Wi-Fi.</string>
 </resources>

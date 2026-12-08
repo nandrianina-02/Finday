@@ -734,7 +734,8 @@ class Messagerie(
                 base.groupe(gid)?.let { base.ecrireGroupe(it.avec("membres", null)) }
             }
             // Signalisation d'appel : remise au moteur d'appel, jamais rangée en base (ni conversation, ni aperçu, ni non-lu, ni sauvegarde).
-            "appel" -> if (e.texte("par") != moi) surAppel?.invoke(e.texte("par"), e.entier("le") ?: 0L, e)
+            // Seule la phase « pris » vient aussi de mes autres appareils : elle arrête la sonnerie de celui-ci (lot 3).
+            "appel" -> if (e.texte("par") != moi || e.texte("phase") == "pris") surAppel?.invoke(e.texte("par"), e.entier("le") ?: 0L, e)
             "preference" -> e.objet("preference")?.let { base.appliquerPreference(e.texte("conversation"), it) }
             // epingle, important, vote, ouvert, blocage : rien à montrer encore dans l'appli.
         }

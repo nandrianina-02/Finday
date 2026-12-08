@@ -27,4 +27,20 @@
     <string name="appel_notif_en_cours">Internet call in progress</string>
     <string name="appel_notif_connexion">Connecting the Internet call…</string>
     <string name="appel_manque">Missed Internet call</string>
+    <string name="appel_reconnexion">Reconnecting…</string>
+    <string name="appel_attente">Call on hold</string>
+    <string name="appel_ailleurs">Answered on another device</string>
+    <string name="appel_code">Verification code</string>
+    <string name="appel_code_aide">Compare it out loud with the other person: if it differs, the call is not secure.</string>
+    <string name="appel_bilan">Duration %1$s · %2$s exchanged</string>
+    <string name="appel_bilan_duree">Duration %1$s</string>
+    <string name="appel_sortie_ecouteur">Earpiece</string>
+    <string name="appel_sortie_casque">Headset</string>
+    <string name="appel_sortie_bluetooth">Bluetooth</string>
+    <string name="appel_wifi_requis">Internet calls are limited to Wi-Fi (Internet messaging setting).</string>
+    <string name="call_internet_mention">Internet</string>
+    <string name="call_internet_echec">Failed</string>
+    <string name="call_internet_rappeler">Call back over the Internet</string>
+    <string name="internet_appels_wifi">Internet calls on Wi-Fi only</string>
+    <string name="internet_appels_wifi_hint">Avoids using your data plan: Internet calls are declined when not on Wi-Fi.</string>
 </resources>

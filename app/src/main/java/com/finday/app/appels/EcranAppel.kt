@@ -27,11 +27,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +59,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -63,11 +72,13 @@ import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Avatar
 import com.finday.app.core.util.Dates
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Écran d'un appel Internet : appel entrant (accepter, refuser), appel
- * sortant, appel en cours (durée, micro, haut-parleur, raccrocher) et issue
- * de l'appel. L'état vient de [GestionnaireAppels].
+ * sortant, appel en cours (durée, code de vérification, micro, sortie audio,
+ * raccrocher) et issue de l'appel avec sa durée et les données échangées.
+ * L'état vient de [GestionnaireAppels].
  */
 @Composable
 fun EcranAppel(onFinish: () -> Unit, repondreAuto: Boolean = false) {
@@ -98,7 +109,7 @@ fun EcranAppel(onFinish: () -> Unit, repondreAuto: Boolean = false) {
 }
 
 @Composable
-private fun Entete(a: AppelInternet, statut: String) {
+private fun Entete(a: AppelInternet, statut: String, extra: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(statut, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
@@ -114,6 +125,103 @@ private fun Entete(a: AppelInternet, statut: String) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        extra()
+    }
+}
+
+/**
+ * Code à six chiffres dérivé des deux empreintes DTLS : il est identique des
+ * deux côtés si personne ne s'est glissé dans l'échange de clés. À comparer à
+ * voix haute.
+ */
+@Composable
+private fun CodeVerification(code: String) {
+    Column(Modifier.padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.VerifiedUser, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(stringResource(R.string.appel_code), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(codeEnGroupes(code), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.appel_code_aide),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Durée de la voix et données consommées, affichées à la fin d'un appel établi. */
+@Composable
+private fun Bilan(a: AppelInternet) {
+    val contexte = LocalContext.current
+    val duree = Dates.chrono(a.dureeSecondes)
+    val texte = if (a.octetsEnvoyes != null && a.octetsRecus != null) {
+        stringResource(R.string.appel_bilan, duree, android.text.format.Formatter.formatShortFileSize(contexte, a.octetsEnvoyes + a.octetsRecus))
+    } else {
+        stringResource(R.string.appel_bilan_duree, duree)
+    }
+    Text(texte, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
+}
+
+private fun iconeSortie(s: TypeSortie): ImageVector = when (s) {
+    TypeSortie.ECOUTEUR -> Icons.Rounded.Hearing
+    TypeSortie.HAUT_PARLEUR -> Icons.Rounded.VolumeUp
+    TypeSortie.CASQUE_FILAIRE -> Icons.Rounded.Headset
+    TypeSortie.BLUETOOTH -> Icons.Rounded.Bluetooth
+}
+
+private fun libelleSortie(s: TypeSortie): Int = when (s) {
+    TypeSortie.ECOUTEUR -> R.string.appel_sortie_ecouteur
+    TypeSortie.HAUT_PARLEUR -> R.string.appel_haut_parleur
+    TypeSortie.CASQUE_FILAIRE -> R.string.appel_sortie_casque
+    TypeSortie.BLUETOOTH -> R.string.appel_sortie_bluetooth
+}
+
+/**
+ * Sélecteur de sortie audio. Avec seulement l'écouteur et le haut-parleur, un
+ * toucher bascule de l'un à l'autre ; dès qu'un casque ou un Bluetooth est
+ * là, un menu propose chaque sortie. Le Bluetooth n'est listé par Android que
+ * si l'autorisation « appareils à proximité » est accordée : elle est demandée
+ * au premier toucher, sans bloquer le choix.
+ */
+@Composable
+private fun SelecteurSortie(a: AppelInternet, fond: Color, contenu: Color) {
+    val context = LocalContext.current
+    val gestionnaire = context.app.appels
+    var menu by remember { mutableStateOf(false) }
+    val demandeBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        gestionnaire.actualiserSorties()
+        menu = true
+    }
+    val sorties = a.sorties.sortedBy { it.ordinal }
+    val simple = sorties.all { it == TypeSortie.ECOUTEUR || it == TypeSortie.HAUT_PARLEUR }
+    Box {
+        Action(iconeSortie(a.sortie), stringResource(libelleSortie(a.sortie)), fond, contenu, taille = 64.dp) {
+            val bluetoothManquant = android.os.Build.VERSION.SDK_INT >= 31 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            when {
+                bluetoothManquant && simple -> demandeBluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                simple && (sorties.isEmpty() || TypeSortie.ECOUTEUR in sorties) ->
+                    gestionnaire.choisirSortie(if (a.sortie == TypeSortie.HAUT_PARLEUR) TypeSortie.ECOUTEUR else TypeSortie.HAUT_PARLEUR)
+                else -> menu = true
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            sorties.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(libelleSortie(s))) },
+                    leadingIcon = { Icon(iconeSortie(s), null) },
+                    trailingIcon = { if (s == a.sortie) Icon(Icons.Rounded.Check, null) },
+                    onClick = {
+                        menu = false
+                        gestionnaire.choisirSortie(s)
+                    },
+                )
+            }
         }
     }
 }
@@ -180,6 +288,9 @@ private fun EnCours(a: AppelInternet) {
         }
     }
     val statut = when {
+        a.ailleurs -> stringResource(R.string.appel_ailleurs)
+        a.etat == EtatAppel.EN_COURS && a.reconnexion -> stringResource(R.string.appel_reconnexion)
+        a.etat == EtatAppel.EN_COURS && (a.enAttente || a.attenteDistante) -> stringResource(R.string.appel_attente)
         a.etat == EtatAppel.EN_COURS && a.connecteLe != null -> Dates.chrono(((maintenant - a.connecteLe) / 1000).coerceAtLeast(0))
         a.etat == EtatAppel.SORTANT -> stringResource(R.string.appel_sortant)
         a.etat == EtatAppel.SONNE -> stringResource(R.string.appel_sonne)
@@ -192,7 +303,10 @@ private fun EnCours(a: AppelInternet) {
     val actif = !a.etat.termine
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(56.dp))
-        Entete(a, statut)
+        Entete(a, statut) {
+            if (actif && a.etat == EtatAppel.EN_COURS && a.code != null) CodeVerification(a.code)
+            if (a.etat.termine && a.connecteLe != null) Bilan(a)
+        }
         Spacer(Modifier.weight(1f))
         if (actif) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
@@ -205,13 +319,12 @@ private fun EnCours(a: AppelInternet) {
                     if (a.microCoupe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     taille = 64.dp,
                 ) { gestionnaire.couperMicro(!a.microCoupe) }
-                Action(
-                    Icons.Rounded.VolumeUp,
-                    stringResource(R.string.appel_haut_parleur),
-                    if (a.hautParleur) choisi else neutre,
-                    if (a.hautParleur) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    taille = 64.dp,
-                ) { gestionnaire.hautParleur(!a.hautParleur) }
+                val special = a.sortie != TypeSortie.ECOUTEUR
+                SelecteurSortie(
+                    a,
+                    if (special) choisi else neutre,
+                    if (special) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.height(32.dp))
             Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_raccrocher), FindayTheme.colors.callDecline, Color.White) { gestionnaire.raccrocher() }
@@ -245,11 +358,15 @@ fun rememberAppelInternet(): (String, String) -> Unit {
     var explique by remember { mutableStateOf<Pair<String, String>?>(null) }
     var enAttente by remember { mutableStateOf<Pair<String, String>?>(null) }
 
+    val scope = rememberCoroutineScope()
+
     fun lancer(cible: Pair<String, String>) {
-        if (context.app.appels.appeler(cible.first, cible.second)) {
-            context.startActivity(Intent(context, AppelActivity::class.java))
-        } else {
-            Toast.makeText(context, R.string.appel_ligne_occupee, Toast.LENGTH_SHORT).show()
+        scope.launch {
+            when (context.app.appels.appeler(cible.first, cible.second)) {
+                ResultatAppel.LANCE -> context.startActivity(Intent(context, AppelActivity::class.java))
+                ResultatAppel.OCCUPE -> Toast.makeText(context, R.string.appel_ligne_occupee, Toast.LENGTH_SHORT).show()
+                ResultatAppel.WIFI_REQUIS -> Toast.makeText(context, R.string.appel_wifi_requis, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

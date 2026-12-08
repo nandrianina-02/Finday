@@ -7,6 +7,8 @@ import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -44,6 +46,8 @@ fun modeSonnerie(ringerMode: Int, filtreInterruption: Int): ModeSonnerie {
 class SonnerieAppel(private val contexte: Context) {
     private var sonnerie: Ringtone? = null
     private var vibreur: Vibrator? = null
+    private val tic = Handler(Looper.getMainLooper())
+    private var relance: Runnable? = null
 
     fun demarrer() {
         if (sonnerie != null || vibreur != null) return
@@ -72,7 +76,25 @@ class SonnerieAppel(private val contexte: Context) {
             if (Build.VERSION.SDK_INT >= 28) son.isLooping = true
             son.play()
             sonnerie = son
+            if (Build.VERSION.SDK_INT < 28) surveiller()
         }
+    }
+
+    /**
+     * Avant Android 9, `isLooping` n'existe pas et la sonnerie ne joue qu'une
+     * fois : on la relance dès qu'elle s'arrête, jusqu'à ce que l'appel soit
+     * accepté, refusé, annulé ou expiré.
+     */
+    private fun surveiller() {
+        val tache = object : Runnable {
+            override fun run() {
+                val s = sonnerie ?: return
+                if (doitRelancerSonnerie(Build.VERSION.SDK_INT, actif = true, enLecture = s.isPlaying)) runCatching { s.play() }
+                tic.postDelayed(this, 500L)
+            }
+        }
+        relance = tache
+        tic.postDelayed(tache, 500L)
     }
 
     @Suppress("DEPRECATION")
@@ -89,6 +111,8 @@ class SonnerieAppel(private val contexte: Context) {
     }
 
     fun arreter() {
+        relance?.let { tic.removeCallbacks(it) }
+        relance = null
         runCatching { sonnerie?.stop() }
         sonnerie = null
         runCatching { vibreur?.cancel() }

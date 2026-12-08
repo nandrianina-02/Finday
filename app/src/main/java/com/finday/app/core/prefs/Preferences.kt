@@ -97,6 +97,8 @@ data class Settings(
     val rechargeAirtel: String = "*888*{code}#",
     /** Rapports de plantage anonymes envoyés au lancement suivant (CDC 17, FINDAY.md 11) : désactivés par défaut. */
     val crashReports: Boolean = false,
+    /** Appels Internet refusés hors Wi-Fi, pour ne pas consommer le forfait de données (lot 3) : désactivé par défaut. */
+    val appelsWifiSeulement: Boolean = false,
 )
 
 class Preferences(private val context: Context) {
@@ -108,6 +110,7 @@ class Preferences(private val context: Context) {
         val notificationPreview = booleanPreferencesKey("notification_preview")
         val showOnLockScreen = booleanPreferencesKey("show_on_lock_screen")
         val crashReports = booleanPreferencesKey("crash_reports")
+        val appelsWifiSeulement = booleanPreferencesKey("appels_wifi_seulement")
         val confirmDelete = booleanPreferencesKey("confirm_delete")
         val smsSubscriptionId = intPreferencesKey("sms_subscription_id")
         val callAccountId = stringPreferencesKey("call_account_id")
@@ -152,6 +155,7 @@ class Preferences(private val context: Context) {
                 notificationPreview = p[K.notificationPreview] ?: d.notificationPreview,
                 showOnLockScreen = p[K.showOnLockScreen] ?: d.showOnLockScreen,
                 crashReports = p[K.crashReports] ?: d.crashReports,
+                appelsWifiSeulement = p[K.appelsWifiSeulement] ?: d.appelsWifiSeulement,
                 confirmDelete = p[K.confirmDelete] ?: d.confirmDelete,
                 smsSubscriptionId = p[K.smsSubscriptionId] ?: d.smsSubscriptionId,
                 callAccountId = p[K.callAccountId] ?: d.callAccountId,
@@ -194,6 +198,7 @@ class Preferences(private val context: Context) {
     suspend fun setNotificationPreview(v: Boolean) = context.dataStore.edit { it[K.notificationPreview] = v }
     suspend fun setShowOnLockScreen(v: Boolean) = context.dataStore.edit { it[K.showOnLockScreen] = v }
     suspend fun setCrashReports(v: Boolean) = context.dataStore.edit { it[K.crashReports] = v }
+    suspend fun setAppelsWifiSeulement(v: Boolean) = context.dataStore.edit { it[K.appelsWifiSeulement] = v }
     suspend fun setConfirmDelete(v: Boolean) = context.dataStore.edit { it[K.confirmDelete] = v }
     suspend fun setSmsSubscriptionId(v: Int) = context.dataStore.edit { it[K.smsSubscriptionId] = v }
     suspend fun setCallAccountId(v: String) = context.dataStore.edit { it[K.callAccountId] = v }

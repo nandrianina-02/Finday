@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.telecom.DisconnectCause
 import androidx.core.telecom.CallAttributesCompat
+import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
+import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import com.finday.app.core.log.Journal
 import kotlinx.coroutines.CancellationException
@@ -26,8 +28,11 @@ import kotlinx.coroutines.launch
  * [AppelActivity]. Si Android refuse la déclaration, l'appel continue sans elle :
  * le service de premier plan suffit à le tenir en vie.
  *
- * L'audio reste géré par [AudioAppel] ; le choix du Bluetooth et du
- * haut-parleur par les points de terminaison Core-Telecom est prévu au lot 3.
+ * Lot 3 : quand l'appel est déclaré, Android propose les sorties audio (points
+ * de terminaison : écouteur, haut-parleur, casque, Bluetooth) et c'est lui qui
+ * route le son ; sinon [AudioAppel] s'en charge. L'appel déclare aussi qu'il
+ * peut être mis en attente : un appel téléphonique qui arrive le suspend au
+ * lieu de le couper.
  */
 class TelecomAppel(
     private val contexte: Context,
@@ -35,6 +40,10 @@ class TelecomAppel(
     private val surReponse: () -> Unit,
     /** Android met fin à l'appel (autre appel prioritaire, casque). */
     private val surFin: () -> Unit,
+    /** Android met l'appel en attente (vrai) ou le reprend (faux). */
+    private val surAttente: (Boolean) -> Unit = {},
+    /** Les sorties audio proposées ou la sortie courante ont changé. */
+    private val surSorties: () -> Unit = {},
 ) {
     private val portee = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val gestion by lazy { CallsManager(contexte.applicationContext) }
@@ -44,6 +53,34 @@ class TelecomAppel(
     private var controle: CallControlScope? = null
     private var tache: Job? = null
     private var fin: CompletableDeferred<Unit>? = null
+
+    @Volatile
+    private var dispo: List<CallEndpointCompat> = emptyList()
+    @Volatile
+    private var courant: CallEndpointCompat? = null
+
+    /** Vrai tant qu'Android a accepté l'appel : le son est alors routé par lui. */
+    val declare: Boolean get() = controle != null
+
+    /** Sorties proposées par Android pour cet appel. */
+    fun sortiesDisponibles(): Set<TypeSortie> = dispo.mapNotNull { typeSortie(it.type) }.toSet()
+
+    fun sortieCourante(): TypeSortie? = courant?.let { typeSortie(it.type) }
+
+    /** Demande à Android de router le son vers [sortie]. Faux si elle n'est pas proposée ou si Android refuse. */
+    suspend fun choisirSortie(sortie: TypeSortie): Boolean {
+        val c = controle ?: return false
+        val cible = dispo.firstOrNull { typeSortie(it.type) == sortie } ?: return false
+        return runCatching { c.requestEndpointChange(cible) is CallControlResult.Success }.getOrDefault(false)
+    }
+
+    private fun typeSortie(type: Int): TypeSortie? = when (type) {
+        CallEndpointCompat.TYPE_EARPIECE -> TypeSortie.ECOUTEUR
+        CallEndpointCompat.TYPE_SPEAKER -> TypeSortie.HAUT_PARLEUR
+        CallEndpointCompat.TYPE_WIRED_HEADSET -> TypeSortie.CASQUE_FILAIRE
+        CallEndpointCompat.TYPE_BLUETOOTH -> TypeSortie.BLUETOOTH
+        else -> null
+    }
 
     /** Déclare un appel ; sans effet sur l'appel lui-même si Android le refuse. */
     fun declarer(id: String, nom: String, entrant: Boolean) {
@@ -62,17 +99,19 @@ class TelecomAppel(
                     Uri.fromParts("sip", "$id@finday", null),
                     if (entrant) CallAttributesCompat.DIRECTION_INCOMING else CallAttributesCompat.DIRECTION_OUTGOING,
                     CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
-                    // Pas de mise en attente : un autre appel prioritaire met fin à celui-ci.
-                    0,
+                    // Mise en attente permise : un appel téléphonique entrant suspend celui-ci au lieu de le couper.
+                    CallAttributesCompat.SUPPORTS_SET_INACTIVE,
                 )
                 gestion.addCall(
                     attributs,
                     { surReponse() },
                     { surFin() },
-                    { },
-                    { },
+                    { surAttente(false) },
+                    { surAttente(true) },
                 ) {
                     controle = this
+                    launch { availableEndpoints.collect { dispo = it; surSorties() } }
+                    launch { currentCallEndpoint.collect { courant = it; surSorties() } }
                     // Le bloc n'est pas suspendu : un enfant garde l'appel ouvert jusqu'à ce que Finday le termine ou que le système le coupe.
                     launch { termine.await() }
                 }
@@ -82,6 +121,8 @@ class TelecomAppel(
                 Journal.event("appel_internet_telecom", "refuse")
             } finally {
                 controle = null
+                dispo = emptyList()
+                courant = null
             }
         }
     }
@@ -94,6 +135,11 @@ class TelecomAppel(
     /** La voix est établie : l'appel sortant devient actif pour Android. */
     fun actif() {
         portee.launch { runCatching { controle?.setActive() } }
+    }
+
+    /** Informe Android que l'appel est en attente (vrai) ou repris (faux), quand c'est Finday qui le décide. */
+    fun attente(enAttente: Boolean) {
+        portee.launch { runCatching { if (enAttente) controle?.setInactive() else controle?.setActive() } }
     }
 
     /** Termine l'appel côté Android, quelle qu'en soit l'issue. */

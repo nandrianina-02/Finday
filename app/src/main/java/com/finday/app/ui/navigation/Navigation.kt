@@ -319,7 +319,10 @@ fun FindayNavHost(
     val route = entry?.destination?.route
     val barreVisible = route in Routes.tabs
     val nonLus by container.sms.unreadTotal.collectAsStateWithLifecycle(0)
-    val manques by remember { container.calls.observeNewMissed() }.collectAsStateWithLifecycle(0)
+    val manquesGsm by remember { container.calls.observeNewMissed() }.collectAsStateWithLifecycle(0)
+    // Les appels Internet manqués s'ajoutent à la pastille de l'onglet Appels.
+    val manquesInternet by remember { container.db.appelsInternet().observeNouveaux() }.collectAsStateWithLifecycle(0)
+    val manques = manquesGsm + manquesInternet
     val lien by deepLinks.collectAsStateWithLifecycle()
 
     LaunchedEffect(lien, entry != null) {

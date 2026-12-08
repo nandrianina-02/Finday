@@ -21,7 +21,10 @@ import kotlin.coroutines.resumeWithException
 interface EcouteurMoteur {
     fun candidatLocal(candidat: CandidatIce)
     fun mediaEtabli()
+    /** ICE `FAILED` : la liaison est morte. */
     fun connexionPerdue()
+    /** ICE `DISCONNECTED` : souvent passager, la voix peut revenir sans rien faire. */
+    fun liaisonInstable()
 }
 
 /**
@@ -40,6 +43,17 @@ class MoteurAudio(
     private val enAttente = mutableListOf<IceCandidate>()
     @Volatile
     private var ferme = false
+
+    /** Une offre locale est posée et attend sa réponse : un redémarrage ICE croisé se règle selon cet état (lot 3). */
+    @Volatile
+    var offreLocaleEnAttente = false
+        private set
+
+    // Gardés pour le code de vérification (empreintes DTLS) ; jamais journalisés.
+    @Volatile
+    private var sdpLocal: String? = null
+    @Volatile
+    private var sdpDistant: String? = null
 
     private val pc: PeerConnection = run {
         val ice = serveurs.map { s ->
@@ -71,6 +85,7 @@ class MoteurAudio(
             when (etat) {
                 PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> ecouteur.mediaEtabli()
                 PeerConnection.IceConnectionState.FAILED -> ecouteur.connexionPerdue()
+                PeerConnection.IceConnectionState.DISCONNECTED -> ecouteur.liaisonInstable()
                 else -> {}
             }
         }
@@ -87,13 +102,28 @@ class MoteurAudio(
         override fun onAddTrack(r: RtpReceiver?, flux: Array<out MediaStream>?) {}
     }
 
-    /** Offre locale, prête à être envoyée ; le SDP est ajusté pour Opus avant d'être posé. */
-    suspend fun creerOffre(): String {
-        val contraintes = MediaConstraints().apply { mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true")) }
+    /**
+     * Offre locale, prête à être envoyée ; le SDP est ajusté pour Opus avant d'être posé.
+     * Avec [redemarrageIce], les identifiants ICE changent : les deux côtés
+     * cherchent de nouveaux chemins sans toucher à la session DTLS (lot 3).
+     */
+    suspend fun creerOffre(redemarrageIce: Boolean = false): String {
+        val contraintes = MediaConstraints().apply {
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
+            if (redemarrageIce) mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+        }
         val brute = creer { pc.createOffer(it, contraintes) }
         val sdp = reglerOpus(brute.description)
         poser(local = true, SessionDescription(SessionDescription.Type.OFFER, sdp))
+        offreLocaleEnAttente = true
         return sdp
+    }
+
+    /** Retire l'offre locale en attente (retour en arrière) : l'offre du correspondant l'emporte. */
+    suspend fun annulerOffreLocale() {
+        if (!offreLocaleEnAttente) return
+        offreLocaleEnAttente = false
+        poser(local = true, SessionDescription(SessionDescription.Type.ROLLBACK, ""))
     }
 
     /** Pose l'offre distante et rend la réponse locale. */
@@ -107,6 +137,8 @@ class MoteurAudio(
     }
 
     suspend fun poserReponse(reponse: String) {
+        if (!offreLocaleEnAttente) return
+        offreLocaleEnAttente = false
         poser(local = false, SessionDescription(SessionDescription.Type.ANSWER, reponse))
         distantePosee()
     }
@@ -124,6 +156,30 @@ class MoteurAudio(
         if (ferme) return
         val candidat = IceCandidate(c.sdpMid, c.sdpMLineIndex, c.candidate)
         if (distanteVue) pc.addIceCandidate(candidat) else enAttente += candidat
+    }
+
+    /** Code à six chiffres à comparer à voix haute ; null tant que les deux empreintes ne sont pas connues. */
+    fun code(): String? = codeVerification(sdpLocal, sdpDistant)
+
+    /**
+     * Octets envoyés et reçus depuis le début de l'appel (transport DTLS, donc
+     * un peu plus que la voix seule). Null si libwebrtc ne répond pas.
+     */
+    suspend fun octets(): Pair<Long, Long>? = suspendCancellableCoroutine { suite ->
+        try {
+            pc.getStats { rapport ->
+                var envoyes = 0L
+                var recus = 0L
+                for (stat in rapport.statsMap.values) {
+                    if (stat.type != "transport") continue
+                    envoyes += (stat.members["bytesSent"] as? Number)?.toLong() ?: 0L
+                    recus += (stat.members["bytesReceived"] as? Number)?.toLong() ?: 0L
+                }
+                if (suite.isActive) suite.resume(envoyes to recus)
+            }
+        } catch (e: Exception) {
+            if (suite.isActive) suite.resume(null)
+        }
     }
 
     fun couperMicro(coupe: Boolean) {
@@ -156,6 +212,9 @@ class MoteurAudio(
             override fun onCreateFailure(erreur: String?) {}
             override fun onSetSuccess() = suite.resume(Unit)
             override fun onSetFailure(erreur: String?) = suite.resumeWithException(IllegalStateException("SDP refusé"))
+        }
+        if (sdp.type != SessionDescription.Type.ROLLBACK) {
+            if (local) sdpLocal = sdp.description else sdpDistant = sdp.description
         }
         if (local) pc.setLocalDescription(obs, sdp) else pc.setRemoteDescription(obs, sdp)
     }

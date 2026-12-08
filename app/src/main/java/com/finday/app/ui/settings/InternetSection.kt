@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -621,6 +622,16 @@ internal fun InternetSection() {
                             notifications = v
                             scope.launch { if (v) internet.activerNotifications() else internet.desactiverNotifications() }
                         },
+                    )
+                }
+                item {
+                    val reglages by c.prefs.settings.collectAsStateWithLifecycle(com.finday.app.core.prefs.Settings())
+                    SwitchRow(
+                        title = stringResource(R.string.internet_appels_wifi),
+                        subtitle = stringResource(R.string.internet_appels_wifi_hint),
+                        icon = Icons.Outlined.Wifi,
+                        checked = reglages.appelsWifiSeulement,
+                        onChange = { v -> scope.launch { c.prefs.setAppelsWifiSeulement(v) } },
                     )
                 }
                 item { SectionHeader(stringResource(R.string.web_title)) }

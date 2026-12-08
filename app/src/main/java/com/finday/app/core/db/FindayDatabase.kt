@@ -294,13 +294,54 @@ interface CallReminderDao {
     suspend fun delete(id: Long)
 }
 
+/**
+ * Journal des appels voix par Internet (lot 3). Le système ne connaît pas ces
+ * appels : ils ne sont pas dans le journal GSM, donc Finday les garde ici, à
+ * côté, pour les mêler au journal par date. Le nom est celui affiché au moment
+ * de l'appel ; rien de tout cela n'est écrit dans les journaux techniques.
+ */
+@Entity(tableName = "appel_internet")
+data class AppelInternetJournal(
+    /** Identifiant de l'appel : un même appel rejoué par une resynchronisation ne s'inscrit qu'une fois. */
+    @PrimaryKey val id: String,
+    val utilisateurId: String,
+    val nom: String,
+    val sortant: Boolean,
+    /** « manque », « refuse », « termine » ou « echec » (IssueAppel). */
+    val issue: String,
+    val date: Long,
+    val dureeSecondes: Long = 0L,
+    val octetsEnvoyes: Long = 0L,
+    val octetsRecus: Long = 0L,
+    /** Manqué et pas encore vu dans l'onglet Appels : alimente la pastille. */
+    @ColumnInfo(defaultValue = "0") val nouveau: Boolean = false,
+)
+
+@Dao
+interface AppelInternetDao {
+    @Query("SELECT * FROM appel_internet ORDER BY date DESC LIMIT :limite")
+    fun observe(limite: Int): Flow<List<AppelInternetJournal>>
+
+    @Query("SELECT COUNT(*) FROM appel_internet WHERE nouveau = 1")
+    fun observeNouveaux(): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun inserer(value: AppelInternetJournal): Long
+
+    @Query("UPDATE appel_internet SET nouveau = 0 WHERE nouveau = 1")
+    suspend fun marquerVus()
+
+    @Query("DELETE FROM appel_internet WHERE id IN (:ids)")
+    suspend fun supprimer(ids: List<String>)
+}
+
 @Database(
     entities = [
         ThreadMeta::class, Draft::class, SenderCategory::class, QuickReply::class,
         SpamWord::class, LocalBlock::class, SearchEntry::class, ScheduledMessage::class,
-        StarredMessage::class, CallReminder::class,
+        StarredMessage::class, CallReminder::class, AppelInternetJournal::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class FindayDatabase : RoomDatabase() {
@@ -314,6 +355,7 @@ abstract class FindayDatabase : RoomDatabase() {
     abstract fun scheduled(): ScheduledDao
     abstract fun starred(): StarredDao
     abstract fun callReminders(): CallReminderDao
+    abstract fun appelsInternet(): AppelInternetDao
 
     companion object {
         fun create(context: Context): FindayDatabase =
@@ -340,7 +382,7 @@ abstract class FindayDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }
@@ -370,6 +412,18 @@ private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `call_reminder` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`number` TEXT NOT NULL, `at` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
+        )
+    }
+}
+
+/** Version 4 : journal des appels Internet. */
+private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `appel_internet` (`id` TEXT NOT NULL, `utilisateurId` TEXT NOT NULL, " +
+                "`nom` TEXT NOT NULL, `sortant` INTEGER NOT NULL, `issue` TEXT NOT NULL, `date` INTEGER NOT NULL, " +
+                "`dureeSecondes` INTEGER NOT NULL, `octetsEnvoyes` INTEGER NOT NULL, `octetsRecus` INTEGER NOT NULL, " +
+                "`nouveau` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         )
     }
 }

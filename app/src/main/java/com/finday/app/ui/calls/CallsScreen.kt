@@ -106,6 +106,11 @@ import com.finday.app.core.ui.rememberCallLauncher
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
+import androidx.compose.material.icons.rounded.Wifi
+import com.finday.app.appels.IssueAppel
+import com.finday.app.appels.fusionnerParDate
+import com.finday.app.appels.rememberAppelInternet
+import com.finday.app.core.db.AppelInternetJournal
 import com.finday.app.data.calls.CallEntry
 import com.finday.app.data.calls.CallGroup
 import com.finday.app.data.calls.CallLogRepository
@@ -131,6 +136,27 @@ private enum class TypeFilter(val label: Int) {
         OUTGOING -> t == CallType.OUTGOING
         REJECTED -> t == CallType.REJECTED || t == CallType.BLOCKED
     }
+
+    /** Un appel Internet se range comme un appel GSM : le type se déduit du sens et de l'issue. */
+    fun matches(e: AppelInternetJournal): Boolean = matches(typeDe(e))
+}
+
+/** Type d'appel du journal GSM le plus proche de l'issue d'un appel Internet, pour le filtre et le pictogramme. */
+private fun typeDe(e: AppelInternetJournal): CallType = when (IssueAppel.depuis(e.issue)) {
+    IssueAppel.MANQUE -> CallType.MISSED
+    IssueAppel.REFUSE -> CallType.REJECTED
+    else -> if (e.sortant) CallType.OUTGOING else CallType.INCOMING
+}
+
+/** Ce que l'onglet Appels affiche : un groupe d'appels GSM, ou un appel Internet. */
+private sealed interface Element {
+    val date: Long
+    data class Gsm(val g: CallGroup) : Element {
+        override val date: Long get() = g.first.date
+    }
+    data class Net(val e: AppelInternetJournal) : Element {
+        override val date: Long get() = e.date
+    }
 }
 
 /** Filtre par période (CDC 5, 12). */
@@ -153,6 +179,9 @@ private sealed interface Ligne {
     data class Jour(val label: String, override val key: String) : Ligne
     data class Groupe(val g: CallGroup) : Ligne {
         override val key: String get() = "g" + g.first.id
+    }
+    data class Internet(val e: AppelInternetJournal) : Ligne {
+        override val key: String get() = "i" + e.id
     }
 }
 
@@ -199,6 +228,17 @@ fun CallsScreen() {
 
     val entries by remember(perm.granted) { container.calls.observe(1000) }.collectAsStateWithLifecycle(null)
     val favoris by remember { container.contacts.favorites() }.collectAsStateWithLifecycle(emptyList())
+    // Appels voix par Internet : le système ne les connaît pas, ils se mêlent aux appels GSM par date.
+    val internets by remember { container.db.appelsInternet().observe(500) }.collectAsStateWithLifecycle(emptyList())
+    val rappelerInternet = rememberAppelInternet()
+    var surlignesInternet by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(internets) {
+        val nouveaux = internets.filter { it.nouveau }.map { it.id }
+        if (nouveaux.isNotEmpty()) {
+            surlignesInternet = surlignesInternet + nouveaux
+            container.db.appelsInternet().marquerVus()
+        }
+    }
 
     // Les manqués non consultés restent mis en évidence le temps de la visite,
     // puis sont marqués vus dans le journal système (CDC 5).
@@ -214,18 +254,31 @@ fun CallsScreen() {
         val limite = periode.since(System.currentTimeMillis())
         CallLogRepository.group(entries.orEmpty().filter { filtre.matches(it.type) && it.date >= limite })
     }
+    val appelsNet = remember(internets, filtre, periode) {
+        val limite = periode.since(System.currentTimeMillis())
+        internets.filter { filtre.matches(it) && it.date >= limite }
+    }
     val aujourdhui = stringResource(R.string.common_today)
     val hier = stringResource(R.string.common_yesterday)
-    val lignes = remember(groupes, aujourdhui, hier) {
+    val lignes = remember(groupes, appelsNet, aujourdhui, hier) {
+        val elements = fusionnerParDate(
+            groupes.map<CallGroup, Element> { Element.Gsm(it) },
+            appelsNet.map<AppelInternetJournal, Element> { Element.Net(it) },
+        ) { it.date }
         buildList<Ligne> {
             var jour: LocalDate? = null
-            groupes.forEach { g ->
-                val d = Dates.dayOf(g.first.date)
+            elements.forEach { el ->
+                val d = Dates.dayOf(el.date)
                 if (d != jour) {
                     jour = d
-                    add(Ligne.Jour(Dates.day(g.first.date, today = aujourdhui, yesterday = hier), "j$d"))
+                    add(Ligne.Jour(Dates.day(el.date, today = aujourdhui, yesterday = hier), "j$d"))
                 }
-                add(Ligne.Groupe(g))
+                add(
+                    when (el) {
+                        is Element.Gsm -> Ligne.Groupe(el.g)
+                        is Element.Net -> Ligne.Internet(el.e)
+                    },
+                )
             }
         }
     }
@@ -421,7 +474,7 @@ fun CallsScreen() {
                                 icon = Icons.Rounded.Call,
                                 title = stringResource(R.string.call_empty_title),
                                 text = stringResource(
-                                    if (entries.orEmpty().isEmpty()) R.string.call_empty_text else R.string.call_empty_filter,
+                                    if (entries.orEmpty().isEmpty() && internets.isEmpty()) R.string.call_empty_text else R.string.call_empty_filter,
                                 ),
                             )
                         }
@@ -429,6 +482,13 @@ fun CallsScreen() {
                     items(lignes, key = { it.key }, contentType = { if (it is Ligne.Jour) 0 else 1 }) { l ->
                         when (l) {
                             is Ligne.Jour -> SectionHeader(l.label, Modifier.animateItem().revealOnScroll())
+                            is Ligne.Internet -> InternetRow(
+                                e = l.e,
+                                highlighted = l.e.id in surlignesInternet,
+                                modifier = Modifier.animateItem().revealOnScroll(),
+                                // Un toucher rappelle par Internet ; la sélection (suppression) ne concerne que le journal GSM.
+                                onClick = { if (selection.isEmpty()) rappelerInternet(l.e.utilisateurId, l.e.nom) },
+                            )
                             is Ligne.Groupe -> {
                                 val g = l.g
                                 val choisi = g.first.id in selection
@@ -530,6 +590,75 @@ private fun Filtres(filtre: TypeFilter, onFiltre: (TypeFilter) -> Unit, periode:
                 },
             )
         }
+    }
+}
+
+/**
+ * Un appel voix par Internet dans le journal : même gabarit qu'un appel GSM,
+ * avec la mention « Internet » et un pictogramme Wi-Fi pour le distinguer.
+ */
+@Composable
+private fun InternetRow(e: AppelInternetJournal, highlighted: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val issue = IssueAppel.depuis(e.issue)
+    val manque = issue == IssueAppel.MANQUE || issue == IssueAppel.REFUSE
+    val type = typeDe(e)
+    val libelle = stringResource(
+        when (issue) {
+            IssueAppel.MANQUE -> R.string.call_type_missed
+            IssueAppel.REFUSE -> R.string.call_type_rejected
+            IssueAppel.ECHEC -> R.string.call_internet_echec
+            IssueAppel.TERMINE -> if (e.sortant) R.string.call_type_outgoing else R.string.call_type_incoming
+        },
+    )
+    val details = listOfNotNull(
+        libelle,
+        stringResource(R.string.call_internet_mention),
+        Dates.short(e.date, yesterday = stringResource(R.string.common_yesterday)),
+        if (e.dureeSecondes > 0) Dates.chrono(e.dureeSecondes) else null,
+    ).joinToString(" · ")
+    Column(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(FindayTheme.colors.sheet)
+                .clickable(onClickLabel = stringResource(R.string.call_internet_rappeler), onClick = onClick)
+                .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(e.nom, e.utilisateurId, null, size = 44.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    e.nom,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
+                    color = if (manque) FindayTheme.colors.missed else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CallTypeIcon(type)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        details,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Rounded.Wifi,
+                    contentDescription = stringResource(R.string.call_internet_mention),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        ListDivider(inset = true)
     }
 }
 

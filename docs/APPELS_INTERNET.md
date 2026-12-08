@@ -233,3 +233,14 @@ Aucune dépense n'est prévue dans ce plan. Les seules dépenses possibles : dé
 - Plafonds du plan gratuit Workers et Durable Objects (https://developers.cloudflare.com/durable-objects/platform/pricing/) au regard de la signalisation d'appel.
 - Exigences de la Play Console pour `phoneCall` et l'intention plein écran.
 - Taux réel de relais TURN sur chacun des opérateurs malgaches.
+
+## Annexe : réalisation du lot 3 (consolidation)
+
+- **Reconnexion** : `ConnectivityManager.NetworkCallback` (perte, changement de réseau) et ICE `DISCONNECTED` ou `FAILED` pendant un appel établi font afficher « Reconnexion… » et envoient une `offre` du même identifiant d'appel avec `relance: true` et un redémarrage ICE, sans l'indice `urgence` (le téléphone du correspondant ne se réveille pas, il ne sonne pas : la relance sans appel correspondant est ignorée). Une tentative toutes les 5 s, abandon à 20 s. Deux offres croisées : l'appelant d'origine garde la sienne, l'appelé la retire (retour en arrière) et répond. Un lecteur des lots 1 et 2 prend la relance pour une offre déjà vue et l'ignore.
+- **Sorties audio** : Core-Telecom (points de terminaison) si l'appel est déclaré, sinon `AudioManager` (appareil de communication depuis Android 12, haut-parleur et Bluetooth SCO avant). Choix automatique du Bluetooth puis du casque filaire à leur branchement ; le choix manuel reste tant qu'il est possible.
+- **Journal** : table Room `appel_internet` (base version 4), mêlée par date au journal GSM de l'onglet Appels ; pastille de l'onglet = manqués GSM + manqués Internet. Une offre de plus de 45 s lue après coup, une ligne occupée et un refus par le réglage Wi-Fi seulement sont enregistrés comme manqués.
+- **Plusieurs appareils** : nouvelle phase `pris`, envoyée par l'appareil qui répond ou refuse. Elle voyage dans la conversation à deux ; le serveur la remet aussi aux autres appareils de l'expéditeur (`ajouter(enveloppe(moi))`), qui sont les seuls à la traiter. Aucun changement serveur.
+- **Collision** : l'identifiant de compte le plus petit garde son appel sortant ; l'autre abandonne le sien en silence et accepte l'appel entrant sans sonner.
+- **Attente** : un appel GSM met l'appel Internet en attente (micro coupé, phases `attente` puis `reprise`, `setInactive` Core-Telecom).
+- **Code de vérification** : six chiffres, SHA-256 des deux empreintes DTLS triées, affiché pendant l'appel pour comparaison à voix haute.
+- **Limites connues** : le réglage Wi-Fi seulement s'applique au début de l'appel, pas si le téléphone passe ensuite en données mobiles ; les appels Internet du journal ne se suppriment pas par sélection ; la voix ne se reconnecte pas si les deux téléphones changent de réseau en même temps et que TURN est injoignable.

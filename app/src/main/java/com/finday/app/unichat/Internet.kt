@@ -937,7 +937,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
         // Seule l'offre réveille les téléphones fermés (lot 2) : l'indice n'est jamais ajouté aux autres messages.
-        val urgence = if (message.phase == com.finday.app.appels.PhaseAppel.OFFRE) com.finday.app.appels.URGENCE_APPEL else null
+        // Une renégociation (redémarrage ICE) ne réveille personne : l'appel est déjà établi.
+        val urgence = if (message.phase == com.finday.app.appels.PhaseAppel.OFFRE && !message.relance) com.finday.app.appels.URGENCE_APPEL else null
         return e.messagerie.envoyerAppel(conversationDirecte(e.moi, utilisateurId), message.versJson(), urgence)
     }
 

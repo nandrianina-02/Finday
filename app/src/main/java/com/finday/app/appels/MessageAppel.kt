@@ -4,6 +4,7 @@ import com.finday.app.unichat.donnees.entier
 import com.finday.app.unichat.donnees.objet
 import com.finday.app.unichat.donnees.texte
 import com.finday.app.unichat.donnees.texteOuNul
+import com.finday.app.unichat.donnees.vrai
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,7 +20,12 @@ enum class PhaseAppel(val code: String) {
     REFUS("refus"),
     OCCUPE("occupe"),
     FIN("fin"),
-    ANNULE("annule");
+    ANNULE("annule"),
+    /** Un autre appareil du même compte a répondu ou refusé : celui-ci cesse de sonner (lot 3). */
+    PRIS("pris"),
+    /** Le correspondant a mis l'appel en attente (appel téléphonique entrant, lot 3). */
+    ATTENTE("attente"),
+    REPRISE("reprise");
 
     companion object {
         fun depuis(code: String): PhaseAppel? = entries.find { it.code == code }
@@ -41,6 +47,13 @@ data class MessageAppel(
     val sdp: String? = null,
     /** Un message `ice` porte une liste : les candidats sont regroupés avant l'envoi (lot 2). */
     val candidats: List<CandidatIce> = emptyList(),
+    /**
+     * Offre de renégociation (redémarrage ICE) d'un appel déjà établi, de même
+     * identifiant : le correspondant la traite comme une reconnexion, jamais
+     * comme un nouvel appel qui sonne. Un lecteur du lot 1 ou 2 la prend pour
+     * une offre déjà vue et l'ignore, sans sonner.
+     */
+    val relance: Boolean = false,
 ) {
     /** Compatibilité du lot 1, où un message `ice` ne portait qu'un seul candidat. */
     constructor(appel: String, phase: PhaseAppel, date: Long, sdp: String? = null, candidat: CandidatIce?) :
@@ -60,6 +73,7 @@ data class MessageAppel(
         put("phase", phase.code)
         put("date", date)
         sdp?.let { put("sdp", it) }
+        if (relance) put("relance", true)
         if (candidats.isNotEmpty()) {
             put("candidats", JsonArray(candidats.map { it.versJson() }))
             // Un lecteur du lot 1 ne connaît que « candidat » : un seul candidat reste lisible par lui.
@@ -80,7 +94,7 @@ data class MessageAppel(
             // Une offre ou une réponse sans SDP, ou un message ice sans candidat, ne mène à rien.
             if ((phase == PhaseAppel.OFFRE || phase == PhaseAppel.REPONSE) && sdp.isNullOrBlank()) return null
             if (phase == PhaseAppel.ICE && candidats.isEmpty()) return null
-            return MessageAppel(id, phase, o.entier("date") ?: 0L, sdp, candidats)
+            return MessageAppel(id, phase, o.entier("date") ?: 0L, sdp, candidats, relance = phase == PhaseAppel.OFFRE && o.vrai("relance"))
         }
 
         /**

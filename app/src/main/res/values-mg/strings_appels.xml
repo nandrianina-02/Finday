@@ -27,4 +27,20 @@
     <string name="appel_notif_en_cours">Antso Internet mandeha</string>
     <string name="appel_notif_connexion">Mifandray ny antso Internet…</string>
     <string name="appel_manque">Antso Internet tsy voaray</string>
+    <string name="appel_reconnexion">Mifandray indray…</string>
+    <string name="appel_attente">Antso miandry</string>
+    <string name="appel_ailleurs">Novaliana tamin\'ny finday hafa</string>
+    <string name="appel_code">Kaody fanamarinana</string>
+    <string name="appel_code_aide">Ampitahao amin\'ny feo miaraka amin\'ny mpiresaka aminao : raha tsy mitovy, tsy azo antoka ny antso.</string>
+    <string name="appel_bilan">Faharetana %1$s · %2$s nifamindra</string>
+    <string name="appel_bilan_duree">Faharetana %1$s</string>
+    <string name="appel_sortie_ecouteur">Mpihaino</string>
+    <string name="appel_sortie_casque">Headset</string>
+    <string name="appel_sortie_bluetooth">Bluetooth</string>
+    <string name="appel_wifi_requis">Voafetra amin\'ny Wi-Fi ihany ny antso Internet (fanamboarana ao amin\'ny hafatra Internet).</string>
+    <string name="call_internet_mention">Internet</string>
+    <string name="call_internet_echec">Tsy lasa</string>
+    <string name="call_internet_rappeler">Antsoy indray amin\'ny Internet</string>
+    <string name="internet_appels_wifi">Antso Internet amin\'ny Wi-Fi ihany</string>
+    <string name="internet_appels_wifi_hint">Tsy mandany ny data : lavina ny antso Internet raha tsy Wi-Fi.</string>
 </resources>
