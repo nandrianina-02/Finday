@@ -32,7 +32,13 @@ android {
         buildConfigField("String", "GOOGLE_CLIENT_WEB", "\"" + google.getProperty("clientWeb") + "\"")
         // Seulement les architectures des téléphones : la bibliothèque de lecture
         // de texte embarque du code natif, inutile pour les émulateurs x86 (CDC 19).
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // Tests sur émulateur (CI) : -PfindayEmulateur ajoute x86_64, fournie par la
+        // bibliothèque de lecture de texte. Sans ce drapeau, l'APK publiée reste
+        // limitée aux téléphones et ne grossit pas.
+        val abis = mutableListOf("arm64-v8a", "armeabi-v7a")
+        if (providers.gradleProperty("findayEmulateur").isPresent) abis += "x86_64"
+        ndk { abiFilters += abis }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Deux distributions : « direct » (APK de GitHub, mise à jour intégrée) et
@@ -161,4 +167,12 @@ dependencies {
     implementation(libs.bouncycastle)
 
     testImplementation(libs.junit)
+
+    // Tests instrumentés (émulateur, CI) : parcours clés de l'interface.
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
