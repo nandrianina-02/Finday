@@ -150,6 +150,20 @@ class ClesAppareil(private val api: UniChatApi, private val trousseau: Rangement
         )
     }
 
+    /**
+     * Finday sans autre appareil pour lui transmettre l'identité : celui-ci en
+     * crée une neuve et efface les autres appareils inscrits (le serveur exige
+     * une connexion récente, sinon il répond 403 reconnexion_requise, que
+     * l'appelant reçoit en [ErreurServeur]).
+     */
+    suspend fun reinitialiser(): EtatChiffrement = verrou.withLock {
+        val identite = creerIdentite()
+        val (appareil, jeton) = ranger(identite)
+        val etat = appel { api.reinitialiserCles(InscriptionCles(versTransport(identite), appareil)) }.getOrThrow()
+        rangerAppareil(etat.appareil!!.numero, jeton)
+        EtatChiffrement.PRET
+    }
+
     /** Appareil relié : il range l'identité reçue et s'inscrit au nom de la liaison. */
     suspend fun relier(canal: String, identite: IdentitePrivee): EtatChiffrement = verrou.withLock {
         val (appareil, jeton) = ranger(identite)

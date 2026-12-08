@@ -476,6 +476,31 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     }
 
     /**
+     * Finday s'utilise seul : cet appareil crée sa propre identité de
+     * chiffrement au lieu de recevoir celle d'un autre appareil. Les autres
+     * appareils du compte sont effacés côté serveur et devront être reliés de
+     * nouveau. Un 403 « reconnexion_requise » revient dans [Resultat.Echec.code].
+     */
+    suspend fun utiliserCeTelephone(): Resultat {
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (_chiffrement.value != EtatChiffrement.A_RELIER) {
+            return Resultat.Echec(contexte.getString(R.string.internet_erreur_reessayer), "pas_a_relier")
+        }
+        return try {
+            val e = ouvrirEspace() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+            e.cles.reinitialiser()
+            preparerEspace(e)
+            Journal.event("internet_cles", "reinitialisees")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_cles", e.javaClass.simpleName)
+            echec(e)
+        }
+    }
+
+    /**
      * Rôle donneur : [contenuQr] est le code affiché par UniChat web, qui n'a
      * pas encore les clés. Finday lui transmet l'identité du compte, scellée
      * sous une clé que seuls les deux appareils connaissent. Rien à envoyer

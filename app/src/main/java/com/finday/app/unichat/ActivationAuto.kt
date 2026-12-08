@@ -132,10 +132,18 @@ class ActivationAuto(
 
 /** Numéro inscrit sur la carte SIM, si Android le connaît. */
 @SuppressLint("MissingPermission", "HardwareIds")
-internal fun numeroSim(context: Context): String? {
+internal fun numeroSim(context: Context): String? = numerosSim(context).firstOrNull()
+
+/**
+ * Tous les numéros que les cartes SIM actives déclarent (deux SIM : jusqu'à
+ * deux numéros), sans doublon ; vide si Android n'en connaît aucun. Le compte
+ * Internet ne s'attache qu'à l'un d'eux (le code arrive sur ce téléphone).
+ */
+@SuppressLint("MissingPermission", "HardwareIds")
+internal fun numerosSim(context: Context): List<String> {
     // Android 13 et plus exige READ_PHONE_NUMBERS ; avant, READ_PHONE_STATE suffit.
     val autorisation = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_PHONE_NUMBERS else Manifest.permission.READ_PHONE_STATE
-    if (!Perms.granted(context, autorisation)) return null
+    if (!Perms.granted(context, autorisation)) return emptyList()
     return runCatching {
         val sm = context.getSystemService(SubscriptionManager::class.java)
         val subs = sm?.activeSubscriptionInfoList.orEmpty()
@@ -147,8 +155,9 @@ internal fun numeroSim(context: Context): String? {
         }
         @Suppress("DEPRECATION")
         val ligne = runCatching { context.getSystemService(TelephonyManager::class.java)?.line1Number }.getOrNull()
-        numeros.firstOrNull { !it.isNullOrBlank() } ?: ligne
-    }.getOrNull()?.takeIf { it.isNotBlank() }
+        (numeros + ligne).filter { !it.isNullOrBlank() }.map { it!! }
+            .distinctBy { normaliserTelephone(it) ?: it.filter(Char::isDigit) }
+    }.getOrDefault(emptyList())
 }
 
 /** Code à usage unique du SMS le plus récent arrivé depuis [depuis] ; jamais journalisé (CDC 17). */

@@ -12,11 +12,11 @@
     <string name="internet_notifications_indisponibles">Impossible d\'activer les notifications pour le moment.</string>
     <string name="internet_notif_nouveau_message">Nouveau message</string>
     <string name="internet_title">Messagerie Internet</string>
-    <string name="internet_intro">Écrivez gratuitement par Internet, même avec peu de données, aux contacts qui utilisent Finday ou UniChat. Les autres reçoivent toujours un SMS. Les messages sont chiffrés de bout en bout. Désactivée, Finday reste entièrement sur votre téléphone.</string>
+    <string name="internet_intro">Écrivez gratuitement par Internet, même avec peu de données, aux contacts qui utilisent Finday. Les autres reçoivent toujours un SMS. Les messages sont chiffrés de bout en bout. Désactivée, Finday reste entièrement sur votre téléphone.</string>
     <string name="internet_settings_subtitle_off">Désactivée</string>
     <string name="internet_settings_subtitle_on">Connectée : %1$s</string>
     <string name="internet_phone">Votre numéro</string>
-    <string name="internet_phone_hint">Un mobile malgache. Un code de vérification vous sera envoyé par SMS.</string>
+    <string name="internet_phone_hint">Android ne connaît pas le numéro de votre carte SIM : saisissez-le. Le code de vérification arrivera par SMS sur ce téléphone, qui doit donc porter ce numéro.</string>
     <string name="internet_send_code">Recevoir le code</string>
     <string name="internet_code_sent">Code envoyé par SMS au %1$s. Finday le lit dès qu\'il arrive.</string>
     <string name="internet_code">Code reçu</string>
@@ -29,9 +29,9 @@
     <string name="internet_username_hint">Lettres, chiffres, point ou tiret bas, 3 caractères au moins.</string>
     <string name="internet_continue">Continuer</string>
     <string name="internet_account">Compte</string>
-    <string name="internet_connected_as">Connecté avec le %1$s, compte utilisable aussi dans UniChat</string>
+    <string name="internet_connected_as">Connecté avec le %1$s</string>
     <string name="internet_link_needed_title">Compte déjà utilisé sur un autre appareil</string>
-    <string name="internet_link_needed_text">Les messages de ce compte sont chiffrés pour vos autres appareils. Reliez Finday à l\'un d\'eux pour lire et envoyer des messages Internet ici.</string>
+    <string name="internet_link_needed_text">Les messages de ce compte sont chiffrés pour vos autres appareils. Finday peut créer ses propres clés sur ce téléphone, ou être relié à l\'un de ces appareils.</string>
     <string name="internet_preparing">Préparation du chiffrement</string>
     <string name="internet_reachable_title">Contacts joignables par Internet</string>
     <string name="internet_notifications">Recevoir les messages quand Finday est fermée</string>
@@ -48,17 +48,17 @@
     <string name="internet_google_aucun_compte">Aucun compte Google n\'est disponible sur ce téléphone. Ajoutez-en un dans les paramètres d\'Android.</string>
     <string name="internet_google_indisponible">Google n\'a pas pu ouvrir la connexion. Réessayez.</string>
     <string name="internet_google_sans_identite">Google a répondu sans identité. Réessayez.</string>
-    <string name="internet_google_hint">Vous avez déjà un compte UniChat ? Retrouvez-le avec Google.</string>
+    <string name="internet_google_hint">Vous avez déjà un compte Google relié à Finday ? Retrouvez-le avec Google.</string>
     <string name="internet_google_continue">Continuer avec Google</string>
     <string name="internet_numero_requis">Associez votre numéro pour que vos contacts vous trouvent et vous écrivent depuis Finday.</string>
-    <string name="internet_link_action">Relier à mon autre appareil</string>
+    <string name="internet_link_action">Relier à un autre appareil</string>
     <string name="internet_liaison_camera_title">Accès à l\'appareil photo</string>
     <string name="internet_liaison_camera_text">Pour lire le code de liaison affiché sur votre autre appareil. Les images ne sont ni enregistrées ni envoyées.</string>
-    <string name="internet_liaison_consigne">Sur UniChat (site ou application), ouvrez Paramètres, Compte, Appareils connectés, puis « Relier un appareil » et « Afficher un code ». Visez ce code.</string>
+    <string name="internet_liaison_consigne">Sur Finday sur le web, ou sur votre autre appareil Finday, ouvrez Paramètres, Compte, Appareils connectés, puis « Relier un appareil » et « Afficher un code ». Visez ce code.</string>
     <string name="internet_liaison_echec_title">La liaison a échoué</string>
     <string name="internet_liaison_etape_lecture">Lecture du code…</string>
     <string name="internet_liaison_expire">Le code a expiré. Affichez-en un nouveau sur l\'autre appareil.</string>
-    <string name="internet_liaison_code_invalide">Ce n\'est pas un code de liaison UniChat.</string>
+    <string name="internet_liaison_code_invalide">Ce n\'est pas un code de liaison Finday.</string>
     <string name="internet_liaison_role_invalide">Ce code vient d\'un appareil qui n\'a pas non plus les clés. Lisez le code d\'un appareil déjà relié.</string>
     <string name="internet_liaison_etape_code_lu">Code lu. En attente des clés de l\'autre appareil…</string>
     <string name="internet_liaison_etape_cles">Clés reçues. Inscription de cet appareil…</string>
@@ -75,7 +75,7 @@
     <string name="internet_activate">Activer</string>
     <string name="internet_activating">Activation en cours…</string>
     <string name="onb_internet_title">Messagerie Internet</string>
-    <string name="onb_internet_point1">Écrivez par Internet aux contacts qui utilisent Finday ou UniChat, sans frais de SMS</string>
+    <string name="onb_internet_point1">Écrivez par Internet aux contacts qui utilisent Finday, sans frais de SMS</string>
     <string name="onb_internet_point2">Messages chiffrés de bout en bout, dans les mêmes conversations que vos SMS</string>
     <string name="onb_internet_point3">Vos contacts sont reconnus sans que votre répertoire quitte le téléphone</string>
     <string name="onb_internet_hint">Finday lit lui-même le code reçu par SMS. Désactivable à tout moment dans Paramètres.</string>
@@ -92,21 +92,21 @@
     <string name="agent_action_changelog">Voir les nouveautés</string>
     <string name="agent_action_link">Ouvrir</string>
 
-    <string name="internet_liaison_donner_role_invalide">Cet autre appareil a déjà les clés du compte : il n\'y a rien à lui transmettre. Affichez le code d\'un navigateur UniChat web qui n\'est pas encore relié.</string>
+    <string name="internet_liaison_donner_role_invalide">Cet autre appareil a déjà les clés du compte : il n\'y a rien à lui transmettre. Affichez le code d\'un navigateur Finday sur le web qui n\'est pas encore relié.</string>
     <string name="internet_liaison_donner_pas_pret">Ce téléphone n\'a pas encore les clés du compte : il ne peut pas les transmettre. Reliez-le d\'abord à votre compte.</string>
     <string name="internet_liaison_donner_etape_cles">Transmission des clés au navigateur…</string>
     <string name="internet_liaison_donner_etape_fin">Clés transmises. Le navigateur termine la liaison…</string>
     <string name="internet_suspendue_title">Messagerie Internet suspendue</string>
-    <string name="internet_suspendue_hint">L\'administration d\'UniChat l\'a suspendue pour le moment : vos messages partent par SMS.</string>
+    <string name="internet_suspendue_hint">L\'administration de Finday l\'a suspendue pour le moment : vos messages partent par SMS.</string>
     <string name="agent_update_required">Une mise à jour de Finday est requise pour continuer à utiliser la messagerie Internet et la synchronisation web. Installez la dernière version.</string>
     <string name="web_title">Finday sur le web</string>
-    <string name="web_sync_title">Synchroniser avec UniChat web</string>
+    <string name="web_sync_title">Synchroniser avec Finday sur le web</string>
     <string name="web_sync_hint">SMS, appels et noms des contacts, chiffrés sur le téléphone, illisibles par le serveur</string>
     <string name="web_consent_title">Activer la synchronisation ?</string>
-    <string name="web_consent_text">Finday déposera sur le serveur d\'UniChat une copie de vos SMS, de votre journal d\'appels et des noms de vos contacts sur douze mois, pour les lire et envoyer des SMS depuis UniChat web. Tout est chiffré sur ce téléphone avec une clé que le serveur ne connaît pas : il ne peut rien lire. Vous pouvez désactiver à tout moment, ce qui efface les copies.</string>
+    <string name="web_consent_text">Finday déposera sur son serveur une copie de vos SMS, de votre journal d\'appels et des noms de vos contacts sur douze mois, pour les lire et envoyer des SMS depuis Finday sur le web. Tout est chiffré sur ce téléphone avec une clé que le serveur ne connaît pas : il ne peut rien lire. Vous pouvez désactiver à tout moment, ce qui efface les copies.</string>
     <string name="web_consent_confirm">Activer</string>
     <string name="web_link_title">Relier un navigateur</string>
-    <string name="web_link_hint">Lire le code affiché par UniChat web</string>
+    <string name="web_link_hint">Lire le code affiché par Finday sur le web</string>
     <string name="web_link_unavailable">Reliez d\'abord ce téléphone à votre compte</string>
     <string name="web_link_done">Navigateur relié à votre compte</string>
     <string name="web_erase_title">Effacer les copies du serveur</string>
@@ -118,7 +118,7 @@
     <string name="web_state_never">Pas encore synchronisé</string>
     <string name="web_state_en_cours">Synchronisation en cours</string>
     <string name="web_state_a_jour">À jour</string>
-    <string name="web_state_suspendue">Suspendue par l\'administration d\'UniChat</string>
+    <string name="web_state_suspendue">Suspendue par l\'administration de Finday</string>
     <string name="web_state_quota">Espace du serveur atteint : effacez les copies pour repartir</string>
     <string name="web_state_attente_cles">En attente : reliez d\'abord ce téléphone à votre compte</string>
     <string name="web_state_erreur">Dernier essai échoué, nouvel essai prévu</string>
@@ -134,7 +134,7 @@
     <string name="devices_disconnect_text">%1$s ne pourra plus lire vos messages ni envoyer de SMS depuis ce téléphone.</string>
     <string name="devices_error">Liste des appareils indisponible. Vérifiez la connexion.</string>
     <string name="web_sent_channel">SMS envoyés depuis le web</string>
-    <string name="web_sent_notif_title">SMS envoyé depuis UniChat web</string>
+    <string name="web_sent_notif_title">SMS envoyé depuis Finday sur le web</string>
     <string name="web_sent_notif_text">À %1$s. Si ce n\'est pas vous, déconnectez le navigateur.</string>
     <string name="web_login_title">Connecter ce navigateur ?</string>
     <string name="web_login_text">%1$s sera connecté à votre compte. Il pourra lire vos messages Internet et vos SMS synchronisés, et envoyer des SMS depuis ce téléphone. N\'acceptez que si c\'est votre propre ordinateur.</string>
@@ -143,7 +143,7 @@
     <string name="internet_sent_by_internet">Le SMS n\'est pas parti : message envoyé par Internet.</string>
 
     <!-- Inconnus, invitation et groupes Internet -->
-    <string name="internet_compte_sans_nom">Compte UniChat</string>
+    <string name="internet_compte_sans_nom">Compte Internet</string>
     <string name="internet_compte_sous_titre">Compte Internet, numéro inconnu</string>
     <string name="internet_inviter">Inviter sur Finday</string>
     <string name="internet_invite_texte">J\'utilise Finday pour mes messages et mes appels. Installe-le ici : %1$s</string>
@@ -164,4 +164,19 @@
     <string name="internet_connected_without_number">Connecté avec votre compte Google, sans numéro</string>
     <string name="internet_add_number">Ajouter un numéro</string>
     <string name="internet_add_number_hint">Pour que vos contacts vous trouvent par votre numéro</string>
+    <string name="internet_use_phone_action">Utiliser Finday sur ce téléphone</string>
+    <string name="internet_use_phone_title">Utiliser Finday sur ce téléphone ?</string>
+    <string name="internet_use_phone_text">Finday créera de nouvelles clés. Les messages chiffrés pour vos autres appareils ne seront pas lisibles ici, et ces appareils devront être reliés de nouveau.</string>
+    <string name="internet_use_phone_confirm">Créer les clés</string>
+    <string name="internet_use_phone_relogin">Pour créer de nouvelles clés, votre connexion doit être récente. Reconnectez-vous, puis recommencez.</string>
+    <string name="internet_use_phone_relogin_action">Me reconnecter</string>
+    <string name="internet_sim_number">Numéro de la carte SIM de ce téléphone</string>
+    <string name="internet_sim_choose">Choisissez le numéro de la carte SIM à utiliser</string>
+    <string name="internet_sim_hint">Un code de vérification sera envoyé par SMS à ce téléphone.</string>
+    <string name="internet_waiting_sms">En attente du SMS de vérification sur ce téléphone…</string>
+    <string name="internet_sms_permission">Finday doit pouvoir lire le SMS de vérification pour s\'assurer que le numéro est bien celui de ce téléphone.</string>
+    <string name="internet_sms_permission_action">Autoriser la lecture des SMS</string>
+    <string name="internet_code_not_arrived">Le code n\'est pas arrivé sur ce téléphone. Le numéro doit être celui de la carte SIM de ce téléphone.</string>
+    <string name="internet_resend_code">Renvoyer le code</string>
+    <string name="internet_change_number">Changer de numéro</string>
 </resources>

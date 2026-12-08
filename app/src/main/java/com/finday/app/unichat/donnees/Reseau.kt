@@ -91,6 +91,10 @@ interface UniChatApi {
     @POST("api/cles/identite")
     suspend fun inscrireCles(@Body inscription: InscriptionCles): EtatCles
 
+    /** Identité neuve : les autres appareils inscrits sont effacés ; exige une connexion de moins de 24 h. */
+    @POST("api/cles/reinitialisation")
+    suspend fun reinitialiserCles(@Body inscription: InscriptionCles): EtatCles
+
     @POST("api/cles/reprendre")
     suspend fun reprendreCles(@Body reprise: RepriseCles): EtatCles
 
