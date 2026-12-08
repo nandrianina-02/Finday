@@ -257,12 +257,14 @@ class AgentFinday(
         const val FIL = Long.MIN_VALUE + 7
 
         /**
-         * Relève de secours toutes les six heures, avec réseau et batterie non faible. Le réveil
-         * principal est le message Firebase envoyé à chaque annonce et à chaque nouvelle version :
-         * l'ancienne cadence de deux heures réveillait le téléphone trois fois plus pour rien.
+         * Relève de secours toutes les deux heures, avec réseau et batterie non faible. Le réveil
+         * principal est le message Firebase envoyé à chaque annonce et à chaque nouvelle version ;
+         * mais sans lui (clé de réveil absente, notifications Internet coupées), c'est la seule
+         * façon d'annoncer une version avec Finday fermée. La relève est légère : une lecture
+         * de la fiche de version et des annonces.
          */
         fun planifier(context: Context) {
-            val requete = PeriodicWorkRequestBuilder<AgentWorker>(6, TimeUnit.HOURS)
+            val requete = PeriodicWorkRequestBuilder<AgentWorker>(2, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(TRAVAIL, ExistingPeriodicWorkPolicy.UPDATE, requete)
