@@ -144,6 +144,9 @@
     <string name="internet_invite_texte">Mampiasa Finday aho ho an\'ny hafatra sy ny antso. Apetraho eto izy: %1$s</string>
     <string name="internet_groupe_sans_nom">Vondrona Internet</string>
     <string name="internet_groupe_sous_titre">Vondrona Internet</string>
+    <string name="msg_status_seen">Hita</string>
+    <string name="internet_ecrit">mandefa soratra…</string>
+    <string name="internet_ecrit_groupe">%1$s mandefa soratra…</string>
     <string name="internet_groupe_evenement">Hetsika ao amin\'ny vondrona</string>
     <string name="internet_auteur_inconnu">Mpikambana</string>
     <string name="internet_groupe_creer">Hamorona vondrona Internet</string>

@@ -2,6 +2,7 @@ package com.finday.app.ui.settings
 
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -146,6 +147,17 @@ internal fun PrivacySection() {
                         Toast.makeText(context, histOk, Toast.LENGTH_SHORT).show()
                     }
                 },
+            )
+        }
+        item { ListDivider() }
+        item { SectionHeader(stringResource(R.string.set_crash_section)) }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_crash_reports),
+                subtitle = stringResource(R.string.set_crash_reports_text),
+                checked = s.crashReports,
+                icon = Icons.Outlined.BugReport,
+                onChange = { v -> scope.launch { container.prefs.setCrashReports(v) } },
             )
         }
         item { ListDivider() }

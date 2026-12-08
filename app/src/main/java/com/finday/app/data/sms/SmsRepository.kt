@@ -76,6 +76,8 @@ data class Message(
     val internetId: String? = null,
     /** Nom de l'auteur, pour les messages reçus d'un groupe Internet ; null ailleurs. */
     val author: String? = null,
+    /** Message Internet sortant dont le correspondant a accusé la lecture (jamais renseigné pour un SMS, CDC 9). */
+    val seen: Boolean = false,
 ) {
     /** Clé stable pour les listes : un SMS, un MMS et un message Internet peuvent partager un identifiant. */
     val key: String get() = if (viaInternet) "i$internetId" else (if (isMms) "m" else "s") + id

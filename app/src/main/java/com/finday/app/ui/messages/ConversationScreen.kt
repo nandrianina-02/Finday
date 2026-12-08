@@ -158,6 +158,7 @@ fun ConversationScreen(
     // Compte sans numéro ou groupe : adresse interne, canal Internet seul, aucun chemin SMS.
     val internetSeul = vm.internetSeul
     val nomInterne by vm.nomInterne.collectAsStateWithLifecycle()
+    val ecrit by vm.ecriture.collectAsStateWithLifecycle()
     val peutInviter by vm.peutInviter.collectAsStateWithLifecycle()
     val index by c.contacts.index.collectAsStateWithLifecycle()
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
@@ -416,7 +417,15 @@ fun ConversationScreen(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(titre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (contact != null && adresses.size == 1) {
+                            if (ecrit != null) {
+                                // Signal reçu par Internet : il remplace le sous-titre le temps de la saisie.
+                                Text(
+                                    if (ecrit.orEmpty().isEmpty()) stringResource(R.string.internet_ecrit) else stringResource(R.string.internet_ecrit_groupe, ecrit.orEmpty()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                )
+                            } else if (contact != null && adresses.size == 1) {
                                 Text(
                                     PhoneNumbers.pretty(premiere),
                                     style = MaterialTheme.typography.bodySmall,

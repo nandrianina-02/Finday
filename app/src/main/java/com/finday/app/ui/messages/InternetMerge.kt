@@ -11,7 +11,6 @@ import com.finday.app.R
 import com.finday.app.unichat.AdresseInterne
 import com.finday.app.unichat.ConversationInternet
 import com.finday.app.unichat.EtatCompte
-import com.finday.app.unichat.EtatLocalInternet
 import com.finday.app.unichat.EtatMessageInternet
 import com.finday.app.unichat.MessageInternet
 import com.finday.app.unichat.ResultatRecherche
@@ -43,6 +42,7 @@ internal fun MessageInternet.versMessage(threadId: Long, numero: String, auteurS
     subscriptionId = -1,
     viaInternet = true,
     internetId = id,
+    seen = sortant && etat == EtatMessageInternet.LU,
     // Dans un groupe, le nom de l'auteur s'affiche au-dessus des messages reçus ; un nom pas encore connu est remplacé par auteurSiGroupe.
     author = if (auteurSiGroupe != null && !sortant) auteur.ifBlank { auteurSiGroupe } else null,
 )
@@ -55,9 +55,7 @@ internal fun MessageInternet.versMessage(threadId: Long, numero: String, auteurS
  * sans numéro connu et un groupe Internet y figurent aussi, à une adresse interne.
  */
 internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>?> {
-    // L'état du compte et l'épingle/archive locale voyagent ensemble : combine n'accepte que cinq flux typés.
-    val compte = combine(c.internet.etat, c.internet.etatLocal) { etat, local -> etat to local }
-    return combine(c.sms.conversations, c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.contactsInternet, compte) { sms, internet, groupes, contacts, (etat, local) ->
+    return combine(c.sms.conversations, c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.etat, c.internet.contactsInternet) { sms, internet, groupes, etat, contacts ->
         if (sms == null) return@combine null
         if (etat !is EtatCompte.Connecte || (internet.isEmpty() && groupes.isEmpty())) return@combine sms
         // Un compte peut avoir deux numéros dans le répertoire (double SIM) : aucun n'est perdu.
@@ -96,7 +94,6 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
                 contactId = contact?.id,
                 photoUri = contact?.photoUri,
                 inconnu = contact == null,
-                local = local,
             )
         }
         // Un compte qui a écrit sans être rattaché à un numéro (ni répertoire, ni conversation SMS) :
@@ -109,7 +106,6 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
                 contactId = null,
                 photoUri = null,
                 inconnu = false,
-                local = local,
             )
         }
         val enGroupe = groupes.map { g ->
@@ -123,8 +119,9 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
                 date = g.date,
                 unread = g.nonLus,
                 messageCount = 1,
-                pinned = local.epingle(AdresseInterne.groupe(g.id)),
-                archived = local.archivee(AdresseInterne.groupe(g.id)),
+                pinned = g.epinglee,
+                archived = g.archivee,
+                muteUntil = if (g.muette) Long.MAX_VALUE else 0L,
                 spam = false,
                 category = Category.PERSONAL,
                 isUnknown = false,
@@ -152,7 +149,6 @@ private fun conversationInternet(
     contactId: Long?,
     photoUri: String?,
     inconnu: Boolean,
-    local: EtatLocalInternet,
 ): Conversation = Conversation(
     threadId = threadIdCompte(ic.utilisateurId),
     addresses = listOf(adresse),
@@ -163,8 +159,9 @@ private fun conversationInternet(
     date = ic.date,
     unread = ic.nonLus,
     messageCount = 1,
-    pinned = local.epingle(AdresseInterne.compte(ic.utilisateurId)),
-    archived = local.archivee(AdresseInterne.compte(ic.utilisateurId)),
+    pinned = ic.epinglee,
+    archived = ic.archivee,
+    muteUntil = if (ic.muette) Long.MAX_VALUE else 0L,
     spam = false,
     category = Category.PERSONAL,
     isUnknown = inconnu,

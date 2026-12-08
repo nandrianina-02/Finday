@@ -120,6 +120,9 @@
     <string name="set_search_history_clear">Fafao ny tantaran\'ny fikarohana</string>
     <string name="set_search_history_cleared">Voafafa ny tantara</string>
     <string name="set_your_data">Ny angonao</string>
+    <string name="set_crash_section">Tatitra momba ny fiatoana</string>
+    <string name="set_crash_reports">Alefaso ny tatitra momba ny fiatoana</string>
+    <string name="set_crash_reports_text">Raha miato tampoka i Finday, dia haterina rehefa mandeha indray ny tatitra tsy mitonona anarana: môdely ny findainao, kinova Android sy Finday, anaran\'ny fiasana voakasik\'izany. Tsy misy hafatra, laharana, olona fantatra na kaonty ao anatiny. Tsy mandeha ho azy.</string>
     <string name="set_your_data_text">Mijanona ao amin\'ny Android ny SMS, antso ary mpifandray: mamaky sy manova azy ireo i Finday raha manaiky ianao, tsy mandika azy. Ny angony manokana ihany no tehirizin\'i Finday (fandrindrana, drafitra voaaro, valiny haingana, sokajy), amin\'ity finday ity ihany.</string>
     <string name="set_finday_data_delete">Fafao ny angon\'i Finday</string>
     <string name="set_finday_data_delete_hint">Fandrindrana, drafitra, valiny haingana, sokajy, cache</string>

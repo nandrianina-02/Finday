@@ -95,6 +95,8 @@ data class Settings(
     val rechargeOrange: String = "202{code}",
     /** Format de recharge par carte, « {code} » remplacé par le code lu : code USSD, ou numéro appelé (Orange). */
     val rechargeAirtel: String = "*888*{code}#",
+    /** Rapports de plantage anonymes envoyés au lancement suivant (CDC 17, FINDAY.md 11) : désactivés par défaut. */
+    val crashReports: Boolean = false,
 )
 
 class Preferences(private val context: Context) {
@@ -105,6 +107,7 @@ class Preferences(private val context: Context) {
         val textScale = floatPreferencesKey("text_scale")
         val notificationPreview = booleanPreferencesKey("notification_preview")
         val showOnLockScreen = booleanPreferencesKey("show_on_lock_screen")
+        val crashReports = booleanPreferencesKey("crash_reports")
         val confirmDelete = booleanPreferencesKey("confirm_delete")
         val smsSubscriptionId = intPreferencesKey("sms_subscription_id")
         val callAccountId = stringPreferencesKey("call_account_id")
@@ -148,6 +151,7 @@ class Preferences(private val context: Context) {
                 textScale = p[K.textScale] ?: d.textScale,
                 notificationPreview = p[K.notificationPreview] ?: d.notificationPreview,
                 showOnLockScreen = p[K.showOnLockScreen] ?: d.showOnLockScreen,
+                crashReports = p[K.crashReports] ?: d.crashReports,
                 confirmDelete = p[K.confirmDelete] ?: d.confirmDelete,
                 smsSubscriptionId = p[K.smsSubscriptionId] ?: d.smsSubscriptionId,
                 callAccountId = p[K.callAccountId] ?: d.callAccountId,
@@ -189,6 +193,7 @@ class Preferences(private val context: Context) {
     suspend fun setTextScale(v: Float) = context.dataStore.edit { it[K.textScale] = v }
     suspend fun setNotificationPreview(v: Boolean) = context.dataStore.edit { it[K.notificationPreview] = v }
     suspend fun setShowOnLockScreen(v: Boolean) = context.dataStore.edit { it[K.showOnLockScreen] = v }
+    suspend fun setCrashReports(v: Boolean) = context.dataStore.edit { it[K.crashReports] = v }
     suspend fun setConfirmDelete(v: Boolean) = context.dataStore.edit { it[K.confirmDelete] = v }
     suspend fun setSmsSubscriptionId(v: Int) = context.dataStore.edit { it[K.smsSubscriptionId] = v }
     suspend fun setCallAccountId(v: String) = context.dataStore.edit { it[K.callAccountId] = v }
@@ -273,7 +278,8 @@ class Preferences(private val context: Context) {
     /** Export brut pour la sauvegarde locale (CDC 16.1). */
     suspend fun exportMap(): Map<String, String> =
         context.dataStore.data.first().asMap().mapKeys { it.key.name }.mapValues { it.value.toString() }
-            .filterKeys { !it.startsWith("chat_style_") }
+            // Le consentement aux rapports de plantage est propre à l'appareil : une sauvegarde ne l'emporte pas.
+            .filterKeys { !it.startsWith("chat_style_") && it != "crash_reports" }
 
     /** Restauration : on ne relit que les clés connues, avec leur type attendu. */
     suspend fun importMap(values: Map<String, String>) = context.dataStore.edit { p ->

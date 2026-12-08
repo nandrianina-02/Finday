@@ -251,6 +251,10 @@
             android:name=".sms.MessageActionReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".unichat.InternetActionReceiver"
+            android:exported="false" />
+
         <!-- Widget d'écran d'accueil (CDC 19). -->
         <receiver
             android:name=".widget.FindayWidget"

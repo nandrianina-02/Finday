@@ -11,10 +11,11 @@ import kotlinx.coroutines.flow.first
  * un fil SMS (qui peut porter une part Internet fusionnée), négatifs pour une
  * conversation sans fil SMS (compte sans numéro, groupe, correspondant joint
  * seulement par Internet). Ces conversations n'ont pas de ligne dans la base SMS :
- * leur épingle et leur archive vivent dans l'état local de la façade Internet.
+ * leur épingle, leur archive et leur sourdine sont des réglages de la base Internet,
+ * partagés avec mes autres appareils comme sur le web.
  */
 internal class CibleInternet(
-    /** Adresse interne stable (compte ou groupe) : clé de l'état local. */
+    /** Adresse interne stable (compte ou groupe) : clé du réglage. */
     val cle: String,
     val utilisateurId: String?,
     val groupeId: String?,
@@ -50,14 +51,23 @@ internal suspend fun epinglerTout(c: AppContainer, ids: Collection<Long>, epingl
     val sms = ids.filter { it > 0 }
     if (sms.isNotEmpty()) c.sms.setPinned(sms, epingler)
     val cles = ciblesInternet(c, ids.filter { it < 0 }).map { it.cle }
-    if (cles.isNotEmpty()) c.internet.epinglerLocalement(cles, epingler)
+    if (cles.isNotEmpty()) c.internet.epingler(cles, epingler)
 }
 
 internal suspend fun archiverTout(c: AppContainer, ids: Collection<Long>, archiver: Boolean) {
     val sms = ids.filter { it > 0 }
     if (sms.isNotEmpty()) c.sms.setArchived(sms, archiver)
     val cles = ciblesInternet(c, ids.filter { it < 0 }).map { it.cle }
-    if (cles.isNotEmpty()) c.internet.archiverLocalement(cles, archiver)
+    if (cles.isNotEmpty()) c.internet.archiver(cles, archiver)
+}
+
+/**
+ * Sourdine de la part Internet jusqu'à [until] (0 la lève). Les fils SMS fusionnés
+ * y passent aussi : leur sourdine SMS ne ferait pas taire les messages Internet du même correspondant.
+ */
+internal suspend fun couperTout(c: AppContainer, ids: Collection<Long>, until: Long) {
+    val cles = ciblesInternet(c, ids).map { it.cle }
+    if (cles.isNotEmpty()) c.internet.couper(cles, until)
 }
 
 /** Marque lu la part Internet (le fil SMS, lui, relève du rôle SMS et reste à la charge de l'appelant). */

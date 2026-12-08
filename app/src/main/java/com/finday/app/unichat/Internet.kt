@@ -25,6 +25,7 @@ import com.finday.app.unichat.donnees.DemandeTelephone
 import com.finday.app.unichat.donnees.ErreurServeur
 import com.finday.app.unichat.donnees.EspaceCompte
 import com.finday.app.unichat.donnees.EtatChiffrement
+import com.finday.app.unichat.donnees.EtatConnexion
 import com.finday.app.unichat.donnees.EtatSession
 import com.finday.app.unichat.donnees.JetonFcm
 import com.finday.app.unichat.donnees.UniChatApi
@@ -56,9 +57,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -158,6 +162,9 @@ data class ConversationGroupe(
     val dernierTexte: String,
     val date: Long,
     val nonLus: Int,
+    val epinglee: Boolean = false,
+    val archivee: Boolean = false,
+    val muette: Boolean = false,
 )
 
 /** Issue d'une création de groupe : l'identifiant du groupe, ou le message à montrer. */
@@ -174,6 +181,10 @@ data class ConversationInternet(
     val date: Long,
     val nonLus: Int,
     val dernierSortant: Boolean,
+    /** Réglages de la discussion, partagés avec mes autres appareils comme sur le web. */
+    val epinglee: Boolean = false,
+    val archivee: Boolean = false,
+    val muette: Boolean = false,
 )
 
 /** Un message arrivé pendant une synchronisation en arrière-plan : de quoi bâtir une notification. */
@@ -227,11 +238,6 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     val etat: StateFlow<EtatCompte> = _etat.asStateFlow()
 
     private val _telephones = MutableStateFlow(runCatching { telephonesEnregistres() }.getOrDefault(emptyList()))
-
-    private val _etatLocal = MutableStateFlow(runCatching { lireEtatLocal() }.getOrDefault(EtatLocalInternet()))
-
-    /** Épingle et archive des conversations Internet seules, gardées sur ce téléphone (voir [EtatLocalInternet]). */
-    val etatLocal: StateFlow<EtatLocalInternet> = _etatLocal.asStateFlow()
 
     /** Numéros vérifiés du compte (+261...), le principal d'abord : jusqu'à deux pour un téléphone à double SIM. */
     val telephones: StateFlow<List<String>> = _telephones.asStateFlow()
@@ -298,7 +304,6 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         if (um == null || um.isUserUnlocked) {
             // Préférences en stockage chiffré : lues seulement après le premier déverrouillage.
             _contacts.value = runCatching { lireCacheDecouverte().trouves }.getOrDefault(emptyMap())
-            _etatLocal.value = runCatching { lireEtatLocal() }.getOrDefault(_etatLocal.value)
             scope.launch { runCatching { restaurer() } }
         }
     }
@@ -874,6 +879,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 date = d.dernier.entier("le") ?: 0L,
                 nonLus = d.nonLus,
                 dernierSortant = d.dernier.texte("de") == e.moi,
+                epinglee = d.epinglee,
+                archivee = d.archivee,
+                muette = d.muette,
             )
         }
         // Le nom d'une personne jamais vue est demandé au serveur ; l'écriture dans la base relance la lecture.
@@ -943,6 +951,68 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         e.messagerie.marquerLu(conversationDirecte(e.moi, utilisateurId))
     }
 
+    /**
+     * Qui est en train d'écrire dans la discussion (signal reçu en temps réel, qui s'éteint seul) :
+     * null si personne, le prénom de l'auteur dans un groupe, une chaîne vide dans une discussion à deux.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun ecriture(utilisateurId: String?, groupeId: String?): Flow<String?> =
+        espace.flatMapLatest { e ->
+            val conversation = e?.let { conversationDe(it, utilisateurId, groupeId) }
+            if (e == null || conversation == null) {
+                flowOf(null)
+            } else {
+                e.messagerie.ecrit.map { qui ->
+                    qui[conversation]?.takeIf { it != e.moi }?.let { auteur ->
+                        if (groupeId == null) "" else e.annuaire.nomPersonne(auteur)?.substringBefore(' ').orEmpty()
+                    }
+                }
+            }
+        }.distinctUntilChanged()
+
+    /**
+     * Réponse directe depuis une notification. Finday n'est pas forcément ouvert : le message
+     * est rangé « en attente », puis une connexion brève le fait partir et attend la confirmation
+     * du serveur (comme [synchroniser], sans WebSocket longue). Faux si rien n'a pu être mis en file.
+     */
+    suspend fun repondreEnArrierePlan(utilisateurId: String?, groupeId: String?, texte: String): Boolean = verrouSynchro.withLock {
+        val mis = if (groupeId != null) envoyerGroupe(groupeId, texte) else utilisateurId?.let { envoyer(it, texte) } ?: false
+        val e = espace.value
+        if (!mis || e == null) return@withLock mis
+        if (!premierPlan) {
+            // L'écriture du message dans la base est asynchrone : on la laisse se faire avant d'ouvrir la connexion.
+            delay(DELAI_RANGEMENT)
+            e.messagerie.demarrer()
+            try {
+                withTimeoutOrNull(DELAI_CONNEXION_BREVE) {
+                    e.messagerie.connexion.first { it == EtatConnexion.CONNECTE }
+                    while (e.base.enAttente(e.moi).isNotEmpty()) delay(200)
+                }
+            } finally {
+                e.messagerie.arreter()
+            }
+        }
+        true
+    }
+
+    /** « Marquer comme lu » depuis une notification : la lecture est rangée, puis l'auteur en est prévenu par une connexion brève. */
+    suspend fun lireEnArrierePlan(utilisateurId: String?, groupeId: String?) = verrouSynchro.withLock {
+        val e = ouvrirEspace() ?: return@withLock
+        val conversation = conversationDe(e, utilisateurId, groupeId) ?: return@withLock
+        if (premierPlan) {
+            e.messagerie.marquerLu(conversation)
+            return@withLock
+        }
+        e.messagerie.demarrer()
+        try {
+            withTimeoutOrNull(DELAI_CONNEXION_BREVE) { e.messagerie.connexion.first { it == EtatConnexion.CONNECTE } }
+            e.messagerie.marquerLu(conversation)
+            delay(DELAI_RANGEMENT)
+        } finally {
+            e.messagerie.arreter()
+        }
+    }
+
     // --- Données sur le téléphone : recherche, suppression, sourdine, sauvegarde -------------
 
     /** Identifiant de la discussion d'un correspondant (direct) ou d'un groupe, selon lequel des deux est donné. */
@@ -990,9 +1060,18 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      */
     fun supprimerConversation(utilisateurId: String?, groupeId: String?) {
         val e = espace.value ?: return
-        conversationDe(e, utilisateurId, groupeId)?.let { e.base.supprimerConversationLocale(it) }
-        val cle = groupeId?.let { AdresseInterne.groupe(it) } ?: utilisateurId?.let { AdresseInterne.compte(it) }
-        if (cle != null) changerEtatLocal { it.oublier(listOf(cle)) }
+        conversationDe(e, utilisateurId, groupeId)?.let {
+            oublierEpingleEtArchive(e, it)
+            e.base.supprimerConversationLocale(it)
+        }
+    }
+
+    /**
+     * Une conversation vidée ne garde ni épingle ni archive : elle repart de zéro si un message arrive.
+     * Appliqué ici seulement (pas transmis) : vider une discussion sur ce téléphone n'en vide pas les autres.
+     */
+    private fun oublierEpingleEtArchive(e: EspaceCompte, conversation: String) {
+        e.base.appliquerPreference(conversation, buildJsonObject { put("epingle", false); put("archive", false) })
     }
 
     /** Sourdine de la discussion, suivie dans la base (réglage partagé avec mes autres appareils, comme sur le web). */
@@ -1086,6 +1165,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 dernierTexte = apercu,
                 date = d.dernier.entier("le") ?: 0L,
                 nonLus = d.nonLus,
+                epinglee = d.epinglee,
+                archivee = d.archivee,
+                muette = d.muette,
             )
         }
         if (inconnus.isNotEmpty()) scope.launch { runCatching { e.annuaire.completer(inconnus) } }
@@ -1219,8 +1301,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             val e = ouvrirEspace() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
             session.connecte { reseau.api.retirerMembre(groupeId, moi) }.getOrThrow()
             e.annuaire.quitterGroupe(groupeId)
+            oublierEpingleEtArchive(e, "g:$groupeId")
             e.base.supprimerConversationLocale("g:$groupeId")
-            changerEtatLocal { it.oublier(listOf(AdresseInterne.groupe(groupeId))) }
             Journal.event("internet_groupe", "quitte")
             Resultat.Reussi
         } catch (e: CancellationException) {
@@ -1246,11 +1328,38 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    // --- Épingle et archive locales --------------------------------------------------------
+    // --- Épingle, archive et sourdine ------------------------------------------------------
 
-    fun epinglerLocalement(cles: Collection<String>, epingler: Boolean) = changerEtatLocal { it.epingler(cles, epingler) }
+    /**
+     * Applique une préférence à des conversations désignées par leur adresse interne
+     * (compte ou groupe). Elle passe par le mécanisme du web (preference, relayé à
+     * mes autres appareils) : épingle et archive suivent donc le compte, pas le téléphone.
+     */
+    private fun reglerCles(cles: Collection<String>, preference: JsonObject) {
+        val e = espace.value ?: return
+        for (cle in cles) ReglagesInternet.conversationDeCle(cle, e.moi)?.let { e.messagerie.regler(it, preference) }
+    }
 
-    fun archiverLocalement(cles: Collection<String>, archiver: Boolean) = changerEtatLocal { it.archiver(cles, archiver) }
+    fun epingler(cles: Collection<String>, epingler: Boolean) = reglerCles(cles, buildJsonObject { put("epingle", epingler) })
+
+    fun archiver(cles: Collection<String>, archiver: Boolean) = reglerCles(cles, buildJsonObject { put("archive", archiver) })
+
+    /** Sourdine jusqu'à [jusqua] (ms), 0 pour la lever ; Long.MAX_VALUE vaut « sans fin ». */
+    fun couper(cles: Collection<String>, jusqua: Long) =
+        reglerCles(cles, buildJsonObject { put("muetJusqua", ReglagesInternet.muetJusqua(jusqua)) })
+
+    /**
+     * Épingle et archive d'avant la synchronisation entre appareils (gardées dans les
+     * préférences de l'application) : reversées une fois dans la base du compte, puis effacées.
+     */
+    private fun migrerEtatLocal(e: EspaceCompte) {
+        val epinglees = prefs.getStringSet(CLE_EPINGLEES, null).orEmpty()
+        val archivees = prefs.getStringSet(CLE_ARCHIVEES, null).orEmpty()
+        if (!prefs.contains(CLE_EPINGLEES) && !prefs.contains(CLE_ARCHIVEES)) return
+        for (cle in epinglees) ReglagesInternet.conversationDeCle(cle, e.moi)?.let { e.messagerie.regler(it, buildJsonObject { put("epingle", true) }) }
+        for (cle in archivees) ReglagesInternet.conversationDeCle(cle, e.moi)?.let { e.messagerie.regler(it, buildJsonObject { put("archive", true) }) }
+        prefs.edit().remove(CLE_EPINGLEES).remove(CLE_ARCHIVEES).apply()
+    }
 
     // --- Temps réel ---------------------------------------------------------------------
 
@@ -1404,17 +1513,6 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun lireEtatLocal() = EtatLocalInternet(
-        epinglees = prefs.getStringSet(CLE_EPINGLEES, null).orEmpty().toSet(),
-        archivees = prefs.getStringSet(CLE_ARCHIVEES, null).orEmpty().toSet(),
-    )
-
-    private fun changerEtatLocal(f: (EtatLocalInternet) -> EtatLocalInternet) {
-        val nouveau = f(_etatLocal.value)
-        _etatLocal.value = nouveau
-        prefs.edit().putStringSet(CLE_EPINGLEES, nouveau.epinglees).putStringSet(CLE_ARCHIVEES, nouveau.archivees).apply()
-    }
-
     private fun telephonesEnregistres(): List<String> {
         val liste = prefs.getString(CLE_TELEPHONES, null)?.split(",")?.filter { it.isNotEmpty() }.orEmpty()
         return liste.ifEmpty { listOfNotNull(prefs.getString(CLE_NUMERO, null)?.takeIf { it.isNotEmpty() }) }
@@ -1448,6 +1546,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
         preparerEspace(e)
         espace.value = e
+        runCatching { migrerEtatLocal(e) }
         e
     }
 
@@ -1466,7 +1565,6 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         demande = null
         _numeroSecondaire.value = null
         _telephones.value = emptyList()
-        _etatLocal.value = EtatLocalInternet()
         prefs.edit().clear().apply()
         _etat.value = EtatCompte.Deconnecte
     }
@@ -1477,7 +1575,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_TELEPHONES = "compte_telephones"
 
         /** Plus grande date qu'un JavaScript sait lire : la sourdine du web la prend pour « sans fin ». */
-        const val SOURDINE_SANS_FIN = 8_640_000_000_000_000L
+        const val SOURDINE_SANS_FIN = ReglagesInternet.SANS_FIN
+        const val DELAI_RANGEMENT = 400L
+        const val DELAI_CONNEXION_BREVE = 12_000L
         const val CLE_NOM = "compte_nom"
         const val CLE_PSEUDO = "compte_pseudo"
         const val CLE_EPINGLEES = "conversations_epinglees"
