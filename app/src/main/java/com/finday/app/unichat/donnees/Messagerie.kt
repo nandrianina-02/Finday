@@ -112,6 +112,14 @@ class Messagerie(
         portee.launch { for (m in file) traiter(m) }
     }
 
+    /**
+     * Vrai pendant un appel Internet : la connexion doit rester ouverte même
+     * Finday en arrière-plan, sinon offre, réponse et candidats ne partent pas
+     * et l'appel échoue. Une synchronisation courte ne la referme pas alors.
+     */
+    @Volatile
+    var maintenue = false
+
     fun demarrer() {
         if (!arretee) return
         arretee = false
@@ -141,7 +149,7 @@ class Messagerie(
         val fini = withTimeoutOrNull(delaiMs) { connexion.first { it == EtatConnexion.CONNECTE } } != null
         // Le rattrapage terminé, la file de traitement peut encore appliquer le dernier lot : on lui laisse le temps.
         if (fini) delay(DELAI_APPLICATION)
-        if (!dejaOuvert) arreter()
+        if (!dejaOuvert && !maintenue) arreter()
         return fini
     }
 

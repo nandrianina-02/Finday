@@ -165,6 +165,8 @@ class GestionnaireAppels(
         ordre.launch {
             for ((utilisateur, message) in sortie) {
                 val parti = internet.envoyerAppel(utilisateur, message)
+                // Diagnostic sans donnée personnelle : seule la phase qui n'a pas pu partir.
+                if (!parti) Journal.event("appel_internet", "envoi_echec_" + message.phase.name.lowercase())
                 if (!parti && (message.phase == PhaseAppel.OFFRE || message.phase == PhaseAppel.REPONSE) && !message.relance) {
                     appliquerSi(message.appel, EvenementAppel.ECHEC)
                 }
@@ -186,6 +188,8 @@ class GestionnaireAppels(
         sortiesDispo = emptySet()
         sortieAppliquee = false
         _appel.value = a
+        // Libérée à la fin de l'appel (terminer) : sans elle, l'offre ou la réponse ne part pas.
+        internet.garderConnexionAppel()
         true
     }
 
@@ -229,6 +233,8 @@ class GestionnaireAppels(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Diagnostic sans donnée personnelle : la classe d'exception seulement.
+                Journal.event("appel_internet", "echec_depart_" + e.javaClass.simpleName)
                 appliquerSi(id, EvenementAppel.ECHEC)
             }
         }
@@ -259,6 +265,7 @@ class GestionnaireAppels(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Journal.event("appel_internet", "echec_reponse_" + e.javaClass.simpleName)
                 appliquerSi(a.id, EvenementAppel.ECHEC)
             }
         }
@@ -729,6 +736,11 @@ class GestionnaireAppels(
         audio.terminer()
         telecom.terminer()
         ServiceAppel.arreter(contexte)
+        // Le dernier message (fin, refus) doit partir avant que la connexion se ferme.
+        ordre.launch {
+            kotlinx.coroutines.delay(DELAI_LIBERATION_MS)
+            internet.libererConnexionAppel()
+        }
         // Appelant parti (annule) ou 45 s sans réponse : la sonnerie s'arrête, une notification reste.
         val manque = a.etat == EtatAppel.ENTRANT && !a.accepte &&
             (evenement == EvenementAppel.FIN_DISTANTE || evenement == EvenementAppel.DELAI_ABSENCE)

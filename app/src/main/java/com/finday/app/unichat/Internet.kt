@@ -939,6 +939,14 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         // Seule l'offre réveille les téléphones fermés (lot 2) : l'indice n'est jamais ajouté aux autres messages.
         // Une renégociation (redémarrage ICE) ne réveille personne : l'appel est déjà établi.
         val urgence = if (message.phase == com.finday.app.appels.PhaseAppel.OFFRE && !message.relance) com.finday.app.appels.URGENCE_APPEL else null
+        // Une action ne part que sur une connexion ouverte : si elle ne l'est pas encore (début
+        // d'appel, réveil par Firebase), on l'ouvre et on attend qu'elle soit prête.
+        if (e.messagerie.connexion.value != com.finday.app.unichat.donnees.EtatConnexion.CONNECTE) {
+            e.messagerie.demarrer()
+            kotlinx.coroutines.withTimeoutOrNull(DELAI_CONNEXION_APPEL) {
+                e.messagerie.connexion.first { it == com.finday.app.unichat.donnees.EtatConnexion.CONNECTE }
+            } ?: Journal.event("appel_internet", "connexion_absente")
+        }
         return e.messagerie.envoyerAppel(conversationDirecte(e.moi, utilisateurId), message.versJson(), urgence)
     }
 
@@ -1387,7 +1395,35 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     fun arreter() {
         premierPlan = false
+        // Un appel en cours garde la connexion : l'écran d'appel recouvre l'écran principal,
+        // qui passe en arrière-plan sans que l'appel doive s'interrompre.
+        if (maintiensAppel.get() > 0) return
         espace.value?.messagerie?.arreter()
+    }
+
+    /** Appels en cours (sortant ou entrant) qui exigent la connexion temps réel. */
+    private val maintiensAppel = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * Un appel commence : la connexion temps réel s'ouvre et reste ouverte,
+     * même si Finday passe en arrière-plan ou a été réveillée par Firebase.
+     */
+    fun garderConnexionAppel() {
+        maintiensAppel.incrementAndGet()
+        scope.launch {
+            val e = espace.value ?: runCatching { ouvrirEspace() }.getOrNull() ?: return@launch
+            e.messagerie.maintenue = true
+            if (_chiffrement.value == EtatChiffrement.PRET) e.messagerie.demarrer()
+        }
+    }
+
+    /** L'appel est fini : la connexion se ferme si Finday n'est plus au premier plan. */
+    fun libererConnexionAppel() {
+        if (maintiensAppel.decrementAndGet() > 0) return
+        maintiensAppel.set(0)
+        val e = espace.value ?: return
+        e.messagerie.maintenue = false
+        if (!premierPlan) e.messagerie.arreter()
     }
 
     /**

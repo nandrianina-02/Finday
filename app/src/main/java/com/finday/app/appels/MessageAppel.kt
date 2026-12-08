@@ -148,6 +148,9 @@ fun estMessageAppel(o: JsonObject): Boolean =
 /** Durée de vie d'une offre : au-delà, l'appel est manqué et l'offre ignorée (FINDAY.md, section 12). */
 const val DELAI_ABSENCE_MS = 45_000L
 
+/** Laisse partir le dernier message d'appel (fin, refus) avant de fermer la connexion temps réel. */
+const val DELAI_LIBERATION_MS = 5_000L
+
 /** Valeur du champ clair `urgence` de l'enveloppe d'une offre : le serveur réveille alors les appareils du destinataire. */
 const val URGENCE_APPEL = "appel"
 
