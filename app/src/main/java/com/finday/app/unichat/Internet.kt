@@ -1622,6 +1622,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_EPINGLEES = "conversations_epinglees"
         const val CLE_ARCHIVEES = "conversations_archivees"
         const val CLE_NOM_REQUIS = "compte_nom_requis"
+
+        /** Attente de la connexion temps réel avant d'envoyer un message d'appel. */
+        const val DELAI_CONNEXION_APPEL = 10_000L
         const val CLE_SANS_NUMERO = "compte_sans_numero"
         const val CLE_DECOUVERTE = "decouverte"
         const val CLE_NOTIFICATIONS = "notifications"
