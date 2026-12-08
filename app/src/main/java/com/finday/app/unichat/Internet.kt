@@ -158,6 +158,9 @@ data class ConversationGroupe(
     val dernierTexte: String,
     val date: Long,
     val nonLus: Int,
+    val epinglee: Boolean = false,
+    val archivee: Boolean = false,
+    val muette: Boolean = false,
 )
 
 /** Issue d'une création de groupe : l'identifiant du groupe, ou le message à montrer. */
@@ -174,6 +177,10 @@ data class ConversationInternet(
     val date: Long,
     val nonLus: Int,
     val dernierSortant: Boolean,
+    /** Réglages de la discussion, partagés avec mes autres appareils comme sur le web. */
+    val epinglee: Boolean = false,
+    val archivee: Boolean = false,
+    val muette: Boolean = false,
 )
 
 /** Un message arrivé pendant une synchronisation en arrière-plan : de quoi bâtir une notification. */
@@ -227,11 +234,6 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     val etat: StateFlow<EtatCompte> = _etat.asStateFlow()
 
     private val _telephones = MutableStateFlow(runCatching { telephonesEnregistres() }.getOrDefault(emptyList()))
-
-    private val _etatLocal = MutableStateFlow(runCatching { lireEtatLocal() }.getOrDefault(EtatLocalInternet()))
-
-    /** Épingle et archive des conversations Internet seules, gardées sur ce téléphone (voir [EtatLocalInternet]). */
-    val etatLocal: StateFlow<EtatLocalInternet> = _etatLocal.asStateFlow()
 
     /** Numéros vérifiés du compte (+261...), le principal d'abord : jusqu'à deux pour un téléphone à double SIM. */
     val telephones: StateFlow<List<String>> = _telephones.asStateFlow()
@@ -298,7 +300,6 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         if (um == null || um.isUserUnlocked) {
             // Préférences en stockage chiffré : lues seulement après le premier déverrouillage.
             _contacts.value = runCatching { lireCacheDecouverte().trouves }.getOrDefault(emptyMap())
-            _etatLocal.value = runCatching { lireEtatLocal() }.getOrDefault(_etatLocal.value)
             scope.launch { runCatching { restaurer() } }
         }
     }
@@ -874,6 +875,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 date = d.dernier.entier("le") ?: 0L,
                 nonLus = d.nonLus,
                 dernierSortant = d.dernier.texte("de") == e.moi,
+                epinglee = d.epinglee,
+                archivee = d.archivee,
+                muette = d.muette,
             )
         }
         // Le nom d'une personne jamais vue est demandé au serveur ; l'écriture dans la base relance la lecture.
@@ -1065,6 +1069,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 dernierTexte = apercu,
                 date = d.dernier.entier("le") ?: 0L,
                 nonLus = d.nonLus,
+                epinglee = d.epinglee,
+                archivee = d.archivee,
+                muette = d.muette,
             )
         }
         if (inconnus.isNotEmpty()) scope.launch { runCatching { e.annuaire.completer(inconnus) } }
