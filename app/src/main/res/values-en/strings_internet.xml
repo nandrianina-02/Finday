@@ -12,11 +12,11 @@
     <string name="internet_notifications_indisponibles">Notifications cannot be turned on right now.</string>
     <string name="internet_notif_nouveau_message">New message</string>
     <string name="internet_title">Internet messaging</string>
-    <string name="internet_intro">Write for free over the Internet, even with little data, to contacts who use Finday or UniChat. Others still get an SMS. Messages are end-to-end encrypted. When off, Finday stays entirely on your phone.</string>
+    <string name="internet_intro">Write for free over the Internet, even with little data, to contacts who use Finday. Others still get an SMS. Messages are end-to-end encrypted. When off, Finday stays entirely on your phone.</string>
     <string name="internet_settings_subtitle_off">Off</string>
     <string name="internet_settings_subtitle_on">Connected: %1$s</string>
     <string name="internet_phone">Your number</string>
-    <string name="internet_phone_hint">A Malagasy mobile number. A verification code will be sent by SMS.</string>
+    <string name="internet_phone_hint">Android does not know your SIM card number: enter it. The verification code will arrive by SMS on this phone, so the phone must carry this number.</string>
     <string name="internet_send_code">Get the code</string>
     <string name="internet_code_sent">Code sent by SMS to %1$s. Finday reads it as soon as it arrives.</string>
     <string name="internet_code">Code received</string>
@@ -29,9 +29,9 @@
     <string name="internet_username_hint">Letters, digits, dot or underscore, at least 3 characters.</string>
     <string name="internet_continue">Continue</string>
     <string name="internet_account">Account</string>
-    <string name="internet_connected_as">Signed in with %1$s, account also usable in UniChat</string>
+    <string name="internet_connected_as">Signed in with %1$s</string>
     <string name="internet_link_needed_title">Account already used on another device</string>
-    <string name="internet_link_needed_text">This account\'s messages are encrypted for your other devices. Link Finday to one of them to read and send Internet messages here.</string>
+    <string name="internet_link_needed_text">Messages for this account are encrypted for your other devices. Finday can create its own keys on this phone, or be linked to one of those devices.</string>
     <string name="internet_preparing">Setting up encryption</string>
     <string name="internet_reachable_title">Contacts reachable over the Internet</string>
     <string name="internet_notifications">Receive messages when Finday is closed</string>
@@ -48,17 +48,17 @@
     <string name="internet_google_aucun_compte">No Google account is available on this phone. Add one in Android settings.</string>
     <string name="internet_google_indisponible">Google could not open the sign-in. Try again.</string>
     <string name="internet_google_sans_identite">Google answered without an identity. Try again.</string>
-    <string name="internet_google_hint">Already have a UniChat account? Get it back with Google.</string>
+    <string name="internet_google_hint">Already have a Google account linked to Finday? Get it back with Google.</string>
     <string name="internet_google_continue">Continue with Google</string>
     <string name="internet_numero_requis">Link your number so your contacts can find you and write to you from Finday.</string>
-    <string name="internet_link_action">Link to my other device</string>
+    <string name="internet_link_action">Link to another device</string>
     <string name="internet_liaison_camera_title">Camera access</string>
     <string name="internet_liaison_camera_text">To read the linking code shown on your other device. Images are neither saved nor sent.</string>
-    <string name="internet_liaison_consigne">On UniChat (website or app), open Param&#232;tres, Compte, Appareils connect&#233;s, then \"Relier un appareil\" and \"Afficher un code\". Aim at that code.</string>
+    <string name="internet_liaison_consigne">On Finday on the web, or on your other Finday device, open Param&#232;tres, Compte, Appareils connect&#233;s, then \"Relier un appareil\" and \"Afficher un code\". Aim at that code.</string>
     <string name="internet_liaison_echec_title">Linking failed</string>
     <string name="internet_liaison_etape_lecture">Reading the code...</string>
     <string name="internet_liaison_expire">The code has expired. Show a new one on the other device.</string>
-    <string name="internet_liaison_code_invalide">This is not a UniChat linking code.</string>
+    <string name="internet_liaison_code_invalide">This is not a Finday linking code.</string>
     <string name="internet_liaison_role_invalide">This code comes from a device that does not have the keys either. Read the code of a device that is already linked.</string>
     <string name="internet_liaison_etape_code_lu">Code read. Waiting for the keys from the other device...</string>
     <string name="internet_liaison_etape_cles">Keys received. Registering this device...</string>
@@ -75,7 +75,7 @@
     <string name="internet_activate">Turn on</string>
     <string name="internet_activating">Turning on…</string>
     <string name="onb_internet_title">Internet messaging</string>
-    <string name="onb_internet_point1">Write over the Internet to contacts who use Finday or UniChat, with no SMS charges</string>
+    <string name="onb_internet_point1">Write over the Internet to contacts who use Finday, with no SMS charges</string>
     <string name="onb_internet_point2">End-to-end encrypted messages, in the same conversations as your SMS</string>
     <string name="onb_internet_point3">Your contacts are recognised without your address book leaving the phone</string>
     <string name="onb_internet_hint">Finday reads the SMS code by itself. You can turn it off at any time in Settings.</string>
@@ -92,21 +92,21 @@
     <string name="agent_action_changelog">See what is new</string>
     <string name="agent_action_link">Open</string>
 
-    <string name="internet_liaison_donner_role_invalide">The other device already has the account keys: there is nothing to send it. Show the code of a UniChat web browser that is not linked yet.</string>
+    <string name="internet_liaison_donner_role_invalide">The other device already has the account keys: there is nothing to send it. Show the code of a browser on Finday on the web that is not linked yet.</string>
     <string name="internet_liaison_donner_pas_pret">This phone does not have the account keys yet, so it cannot pass them on. Link it to your account first.</string>
     <string name="internet_liaison_donner_etape_cles">Sending the keys to the browser…</string>
     <string name="internet_liaison_donner_etape_fin">Keys sent. The browser is finishing the link…</string>
     <string name="internet_suspendue_title">Internet messaging suspended</string>
-    <string name="internet_suspendue_hint">UniChat administration has suspended it for now: your messages go by SMS.</string>
+    <string name="internet_suspendue_hint">Finday administration has suspended it for now: your messages go by SMS.</string>
     <string name="agent_update_required">A Finday update is required to keep using Internet messaging and web sync. Install the latest version.</string>
     <string name="web_title">Finday on the web</string>
-    <string name="web_sync_title">Sync with UniChat web</string>
+    <string name="web_sync_title">Sync with Finday on the web</string>
     <string name="web_sync_hint">SMS, calls and contact names, encrypted on the phone, unreadable by the server</string>
     <string name="web_consent_title">Turn on sync?</string>
-    <string name="web_consent_text">Finday will put a copy of your SMS, call log and contact names for the last twelve months on the UniChat server, so you can read them and send SMS from UniChat web. Everything is encrypted on this phone with a key the server does not know: it cannot read anything. You can turn it off at any time, which deletes the copies.</string>
+    <string name="web_consent_text">Finday will put a copy of your SMS, call log and contact names for the last twelve months on its server, so you can read them and send SMS from Finday on the web. Everything is encrypted on this phone with a key the server does not know: it cannot read anything. You can turn it off at any time, which deletes the copies.</string>
     <string name="web_consent_confirm">Turn on</string>
     <string name="web_link_title">Link a browser</string>
-    <string name="web_link_hint">Read the code shown by UniChat web</string>
+    <string name="web_link_hint">Read the code shown by Finday on the web</string>
     <string name="web_link_unavailable">Link this phone to your account first</string>
     <string name="web_link_done">Browser linked to your account</string>
     <string name="web_erase_title">Delete the server copies</string>
@@ -118,7 +118,7 @@
     <string name="web_state_never">Not synced yet</string>
     <string name="web_state_en_cours">Syncing</string>
     <string name="web_state_a_jour">Up to date</string>
-    <string name="web_state_suspendue">Suspended by UniChat administration</string>
+    <string name="web_state_suspendue">Suspended by Finday administration</string>
     <string name="web_state_quota">Server space reached: delete the copies to start over</string>
     <string name="web_state_attente_cles">Waiting: link this phone to your account first</string>
     <string name="web_state_erreur">Last attempt failed, a new try is planned</string>
@@ -134,7 +134,7 @@
     <string name="devices_disconnect_text">%1$s will no longer be able to read your messages or send SMS from this phone.</string>
     <string name="devices_error">Device list unavailable. Check your connection.</string>
     <string name="web_sent_channel">SMS sent from the web</string>
-    <string name="web_sent_notif_title">SMS sent from UniChat web</string>
+    <string name="web_sent_notif_title">SMS sent from Finday on the web</string>
     <string name="web_sent_notif_text">To %1$s. If this was not you, disconnect the browser.</string>
     <string name="web_login_title">Connect this browser?</string>
     <string name="web_login_text">%1$s will be signed in to your account. It will be able to read your Internet messages and synced SMS, and send SMS from this phone. Only accept if it is your own computer.</string>
@@ -143,7 +143,7 @@
     <string name="internet_sent_by_internet">The SMS was not sent: message sent over the Internet.</string>
 
     <!-- Unknown accounts, invitation and Internet groups -->
-    <string name="internet_compte_sans_nom">UniChat account</string>
+    <string name="internet_compte_sans_nom">Internet account</string>
     <string name="internet_compte_sous_titre">Internet account, unknown number</string>
     <string name="internet_inviter">Invite to Finday</string>
     <string name="internet_invite_texte">I use Finday for my messages and calls. Install it here: %1$s</string>
@@ -164,4 +164,19 @@
     <string name="internet_connected_without_number">Signed in with your Google account, without a number</string>
     <string name="internet_add_number">Add a number</string>
     <string name="internet_add_number_hint">So your contacts can find you by your number</string>
+    <string name="internet_use_phone_action">Use Finday on this phone</string>
+    <string name="internet_use_phone_title">Use Finday on this phone?</string>
+    <string name="internet_use_phone_text">Finday will create new keys. Messages encrypted for your other devices will not be readable here, and those devices will need to be linked again.</string>
+    <string name="internet_use_phone_confirm">Create keys</string>
+    <string name="internet_use_phone_relogin">To create new keys, your sign-in must be recent. Sign in again, then retry.</string>
+    <string name="internet_use_phone_relogin_action">Sign in again</string>
+    <string name="internet_sim_number">SIM card number of this phone</string>
+    <string name="internet_sim_choose">Choose the SIM card number to use</string>
+    <string name="internet_sim_hint">A verification code will be sent by SMS to this phone.</string>
+    <string name="internet_waiting_sms">Waiting for the verification SMS on this phone…</string>
+    <string name="internet_sms_permission">Finday must be able to read the verification SMS to make sure the number is the one of this phone.</string>
+    <string name="internet_sms_permission_action">Allow reading SMS</string>
+    <string name="internet_code_not_arrived">The code did not arrive on this phone. The number must be the one of this phone\'s SIM card.</string>
+    <string name="internet_resend_code">Resend the code</string>
+    <string name="internet_change_number">Change number</string>
 </resources>

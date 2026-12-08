@@ -12,11 +12,11 @@
     <string name="internet_notifications_indisponibles">Tsy afaka mampihatra ny fampandrenesana ankehitriny.</string>
     <string name="internet_notif_nouveau_message">Hafatra vaovao</string>
     <string name="internet_title">Hafatra amin\'ny Internet</string>
-    <string name="internet_intro">Manorata maimaim-poana amin\'ny Internet, na dia kely aza ny data, ho an\'ireo mpifandray mampiasa Finday na UniChat. Mbola mahazo SMS ireo hafa. Voaaro hatramin\'ny farany ny hafatra. Raha tsy alefa, mijanona ao amin\'ny findainao manontolo i Finday.</string>
+    <string name="internet_intro">Manorata maimaim-poana amin\'ny Internet, na dia kely aza ny data, ho an\'ireo mpifandray mampiasa Finday. Mbola mahazo SMS ireo hafa. Voaaro hatramin\'ny farany ny hafatra. Raha tsy alefa, mijanona ao amin\'ny findainao manontolo i Finday.</string>
     <string name="internet_settings_subtitle_off">Tsy mandeha</string>
     <string name="internet_settings_subtitle_on">Mifandray : %1$s</string>
     <string name="internet_phone">Ny laharanao</string>
-    <string name="internet_phone_hint">Laharana finday malagasy. Hisy kaody fanamarinana alefa amin\'ny SMS.</string>
+    <string name="internet_phone_hint">Tsy fantatry ny Android ny laharan\'ny karatra SIM-nao : soraty izy. Ho avy amin\'ny SMS eto amin\'ity findaina ity ny kaody fanamarinana, noho izany dia tsy maintsy manana io laharana io ity findaina ity.</string>
     <string name="internet_send_code">Handray ny kaody</string>
     <string name="internet_code_sent">Nalefa amin\'ny SMS any amin\'ny %1$s ny kaody. Vakian\'i Finday avy hatrany rehefa tonga.</string>
     <string name="internet_code">Kaody voaray</string>
@@ -29,9 +29,9 @@
     <string name="internet_username_hint">Litera, isa, teboka na tsipika ambany, 3 farafahakeliny.</string>
     <string name="internet_continue">Tohizo</string>
     <string name="internet_account">Kaonty</string>
-    <string name="internet_connected_as">Tafiditra amin\'ny %1$s, azo ampiasaina ao amin\'ny UniChat koa ny kaonty</string>
+    <string name="internet_connected_as">Tafiditra amin\'ny %1$s</string>
     <string name="internet_link_needed_title">Efa ampiasaina amin\'ny fitaovana hafa ny kaonty</string>
-    <string name="internet_link_needed_text">Voaaro ho an\'ireo fitaovanao hafa ny hafatry ny kaonty. Ampifandraiso amin\'ny iray amin\'izy ireo i Finday mba hamaky sy handefa hafatra amin\'ny Internet eto.</string>
+    <string name="internet_link_needed_text">Voaaro ho an\'ny fitaovanao hafa ny hafatry ity kaonty ity. Afaka mamorona ny fanalahidiny manokana eto amin\'ity findaina ity i Finday, na mifandray amin\'ny iray amin\'ireo fitaovana ireo.</string>
     <string name="internet_preparing">Manomana ny fiarovana</string>
     <string name="internet_reachable_title">Mpifandray azo ifandraisana amin\'ny Internet</string>
     <string name="internet_notifications">Handray hafatra rehefa mikatona i Finday</string>
@@ -48,17 +48,17 @@
     <string name="internet_google_aucun_compte">Tsy misy kaontin\'i Google amin\'ity findainao ity. Ampio iray ao amin\'ny fanamboarana Android.</string>
     <string name="internet_google_indisponible">Tsy afaka nanokatra ny fidirana i Google. Andramo indray.</string>
     <string name="internet_google_sans_identite">Namaly tsy nisy mombamomba i Google. Andramo indray.</string>
-    <string name="internet_google_hint">Manana kaonty UniChat ve ianao? Averina amin\'ny Google izy.</string>
+    <string name="internet_google_hint">Manana kaonty Google mifandray amin\'i Finday ve ianao? Averina amin\'ny Google izy.</string>
     <string name="internet_google_continue">Hitohy amin\'ny Google</string>
     <string name="internet_numero_requis">Ampifandraiso ny laharanao mba hahitan\'ny mpifandray anao anao sy hanoratan\'izy ireo anao avy ao amin\'i Finday.</string>
-    <string name="internet_link_action">Ampifandraiso amin\'ny fitaovako hafa</string>
+    <string name="internet_link_action">Ampifandraiso amin\'ny fitaovana hafa</string>
     <string name="internet_liaison_camera_title">Fidirana amin\'ny fakantsary</string>
     <string name="internet_liaison_camera_text">Hamaky ny kaody fampifandraisana aseho amin\'ny fitaovanao hafa. Tsy voatahiry na alefa ny sary.</string>
-    <string name="internet_liaison_consigne">Ao amin\'ny UniChat (tranonkala na rindranasa), sokafy ny Param&#232;tres, Compte, Appareils connect&#233;s, dia \"Relier un appareil\" ary \"Afficher un code\". Atreho io kaody io.</string>
+    <string name="internet_liaison_consigne">Ao amin\'ny Finday web na ny fitaovanao Finday hafa, sokafy ny Param&#232;tres, Compte, Appareils connect&#233;s, dia \"Relier un appareil\" ary \"Afficher un code\". Atreho io kaody io.</string>
     <string name="internet_liaison_echec_title">Tsy nahomby ny fampifandraisana</string>
     <string name="internet_liaison_etape_lecture">Famakiana ny kaody...</string>
     <string name="internet_liaison_expire">Lany daty ny kaody. Asehoy kaody vaovao amin\'ny fitaovana iray hafa.</string>
-    <string name="internet_liaison_code_invalide">Tsy kaody fampifandraisana UniChat ity.</string>
+    <string name="internet_liaison_code_invalide">Tsy kaody fampifandraisana Finday ity.</string>
     <string name="internet_liaison_role_invalide">Avy amin\'ny fitaovana tsy manana ny fanalahidy koa ity kaody ity. Vakio ny kaodin\'ny fitaovana efa mifandray.</string>
     <string name="internet_liaison_etape_code_lu">Voavaky ny kaody. Miandry ny fanalahidin\'ny fitaovana iray hafa...</string>
     <string name="internet_liaison_etape_cles">Voaray ny fanalahidy. Fampidirana ity fitaovana ity...</string>
@@ -75,7 +75,7 @@
     <string name="internet_activate">Alefaso</string>
     <string name="internet_activating">Eo am-pandefasana…</string>
     <string name="onb_internet_title">Hafatra amin\'ny Internet</string>
-    <string name="onb_internet_point1">Manorata amin\'ny Internet ho an\'ireo mpifandray mampiasa Finday na UniChat, tsy misy saran\'ny SMS</string>
+    <string name="onb_internet_point1">Manorata amin\'ny Internet ho an\'ireo mpifandray mampiasa Finday, tsy misy saran\'ny SMS</string>
     <string name="onb_internet_point2">Hafatra voaaro hatramin\'ny farany, ao anatin\'ireo resaka mitovy amin\'ny SMS-nao</string>
     <string name="onb_internet_point3">Fantatra ireo mpifandray aminao nefa tsy miala amin\'ny telefaonina ny lisitrao</string>
     <string name="onb_internet_hint">Finday ihany no mamaky ny kaody tonga amin\'ny SMS. Azo atsahatra amin\'ny fotoana rehetra ao amin\'ny Fandrindrana.</string>
@@ -92,21 +92,21 @@
     <string name="agent_action_changelog">Jereo ny vaovao</string>
     <string name="agent_action_link">Sokafy</string>
 
-    <string name="internet_liaison_donner_role_invalide">Efa manana ny fanalahidin\'ny kaonty ilay fitaovana hafa : tsy misy afindra aminy. Asehoy ny kaodin\'ny navigateur UniChat web tsy mbola mifandray.</string>
+    <string name="internet_liaison_donner_role_invalide">Efa manana ny fanalahidin\'ny kaonty ilay fitaovana hafa : tsy misy afindra aminy. Asehoy ny kaodin\'ny navigateur Finday web tsy mbola mifandray.</string>
     <string name="internet_liaison_donner_pas_pret">Mbola tsy manana ny fanalahidin\'ny kaonty ity findaina ity, ka tsy afaka mamindra azy. Ampifandraiso amin\'ny kaontinao aloha.</string>
     <string name="internet_liaison_donner_etape_cles">Famindrana ny fanalahidy any amin\'ny navigateur…</string>
     <string name="internet_liaison_donner_etape_fin">Voafindra ny fanalahidy. Mamarana ny fifandraisana ny navigateur…</string>
     <string name="internet_suspendue_title">Najanona ny hafatra amin\'ny Internet</string>
-    <string name="internet_suspendue_hint">Najanon\'ny fitantanan\'ny UniChat vonjimaika izany : alefa amin\'ny SMS ny hafatrao.</string>
+    <string name="internet_suspendue_hint">Najanon\'ny fitantanan\'i Finday vonjimaika izany : alefa amin\'ny SMS ny hafatrao.</string>
     <string name="agent_update_required">Takiana ny fanavaozana an\'i Finday mba hitohizana mampiasa ny hafatra amin\'ny Internet sy ny synchronisation web. Apetraho ny dikan-teny farany.</string>
     <string name="web_title">Finday amin\'ny tranonkala</string>
-    <string name="web_sync_title">Synchronisation amin\'ny UniChat web</string>
+    <string name="web_sync_title">Synchronisation amin\'ny Finday web</string>
     <string name="web_sync_hint">SMS, antso ary anaran\'ny mpifandray, voasoratra anaty kaody ao amin\'ny findaina, tsy vakian\'ny mpizara</string>
     <string name="web_consent_title">Alefa ny synchronisation ?</string>
-    <string name="web_consent_text">Hametraka kopia an\'ny SMS, ny tantaran\'ny antso ary ny anaran\'ny mpifandray anao ao anatin\'ny roa ambin\'ny folo volana eo ho eo ao amin\'ny mpizara UniChat i Finday, mba hamaky azy ireo sy handefa SMS avy amin\'ny UniChat web. Voasoratra anaty kaody ao amin\'ity findaina ity daholo izany amin\'ny fanalahidy tsy fantatry ny mpizara : tsy afaka mamaky na inona na inona izy. Azonao atsahatra amin\'ny fotoana rehetra izany, ka fafana ny kopia.</string>
+    <string name="web_consent_text">Hametraka kopia an\'ny SMS, ny tantaran\'ny antso ary ny anaran\'ny mpifandray anao ao anatin\'ny roa ambin\'ny folo volana eo ho eo ao amin\'ny mpizarany i Finday, mba hamaky azy ireo sy handefa SMS avy amin\'ny Finday web. Voasoratra anaty kaody ao amin\'ity findaina ity daholo izany amin\'ny fanalahidy tsy fantatry ny mpizara : tsy afaka mamaky na inona na inona izy. Azonao atsahatra amin\'ny fotoana rehetra izany, ka fafana ny kopia.</string>
     <string name="web_consent_confirm">Alefa</string>
     <string name="web_link_title">Ampifandraiso navigateur</string>
-    <string name="web_link_hint">Vakio ny kaody aseho amin\'ny UniChat web</string>
+    <string name="web_link_hint">Vakio ny kaody aseho amin\'ny Finday web</string>
     <string name="web_link_unavailable">Ampifandraiso amin\'ny kaontinao aloha ity findaina ity</string>
     <string name="web_link_done">Mifandray amin\'ny kaontinao ny navigateur</string>
     <string name="web_erase_title">Fafao ny kopia ao amin\'ny mpizara</string>
@@ -118,7 +118,7 @@
     <string name="web_state_never">Mbola tsy voasynchroniser</string>
     <string name="web_state_en_cours">Mandeha ny synchronisation</string>
     <string name="web_state_a_jour">Efa vaovao</string>
-    <string name="web_state_suspendue">Nijanonin\'ny fitantanan\'ny UniChat</string>
+    <string name="web_state_suspendue">Nijanonin\'ny fitantanan\'i Finday</string>
     <string name="web_state_quota">Feno ny toerana ao amin\'ny mpizara : fafao ny kopia hanombohana indray</string>
     <string name="web_state_attente_cles">Miandry : ampifandraiso amin\'ny kaontinao aloha ity findaina ity</string>
     <string name="web_state_erreur">Tsy lasa ny fiezahana farany, hiezaka indray</string>
@@ -134,7 +134,7 @@
     <string name="devices_disconnect_text">Tsy ho afaka hamaky ny hafatrao na handefa SMS avy amin\'ity telefaonina ity intsony %1$s.</string>
     <string name="devices_error">Tsy azo ny lisitry ny fitaovana. Hamarino ny fifandraisana.</string>
     <string name="web_sent_channel">SMS nalefa avy amin\'ny web</string>
-    <string name="web_sent_notif_title">SMS nalefa avy amin\'i UniChat web</string>
+    <string name="web_sent_notif_title">SMS nalefa avy amin\'i Finday web</string>
     <string name="web_sent_notif_text">Ho an\'i %1$s. Raha tsy ianao izany dia esory ilay navigateur.</string>
     <string name="web_login_title">Hampifandraisina ve ity navigateur ity?</string>
     <string name="web_login_text">Hiditra amin\'ny kaontinao %1$s. Afaka hamaky ny hafatrao amin\'ny Internet sy ny SMS voatahiry izy, ary handefa SMS avy amin\'ity telefaonina ity. Ekeo raha ny solosainao ihany.</string>
@@ -143,7 +143,7 @@
     <string name="internet_sent_by_internet">Tsy lasa ny SMS : nalefa tamin\'ny Internet ny hafatra.</string>
 
     <!-- Kaonty tsy fantatra, fanasana ary vondrona Internet -->
-    <string name="internet_compte_sans_nom">Kaonty UniChat</string>
+    <string name="internet_compte_sans_nom">Kaonty Internet</string>
     <string name="internet_compte_sous_titre">Kaonty Internet, tsy fantatra ny laharana</string>
     <string name="internet_inviter">Asaivo hampiasa Finday</string>
     <string name="internet_invite_texte">Mampiasa Finday aho ho an\'ny hafatra sy ny antso. Apetraho eto izy: %1$s</string>
@@ -164,4 +164,19 @@
     <string name="internet_connected_without_number">Tafiditra amin\'ny kaonty Google-nao, tsy misy laharana</string>
     <string name="internet_add_number">Hanampy laharana</string>
     <string name="internet_add_number_hint">Mba hahitan\'ny mpifandray aminao anao amin\'ny laharanao</string>
+    <string name="internet_use_phone_action">Ampiasao Finday eto amin\'ity findaina ity</string>
+    <string name="internet_use_phone_title">Hampiasa Finday eto amin\'ity findaina ity ?</string>
+    <string name="internet_use_phone_text">Hamorona fanalahidy vaovao i Finday. Tsy ho voavaky eto ny hafatra voaaro ho an\'ny fitaovanao hafa, ary tsy maintsy ampifandraisina indray ireo fitaovana ireo.</string>
+    <string name="internet_use_phone_confirm">Hamorona fanalahidy</string>
+    <string name="internet_use_phone_relogin">Mba hamoronana fanalahidy vaovao, tsy maintsy vao haingana ny fidiranao. Midira indray, dia andramo indray.</string>
+    <string name="internet_use_phone_relogin_action">Hiditra indray</string>
+    <string name="internet_sim_number">Laharan\'ny karatra SIM an\'ity findaina ity</string>
+    <string name="internet_sim_choose">Safidio ny laharan\'ny karatra SIM ampiasaina</string>
+    <string name="internet_sim_hint">Halefa SMS eto amin\'ity findaina ity ny kaody fanamarinana.</string>
+    <string name="internet_waiting_sms">Miandry ny SMS fanamarinana eto amin\'ity findaina ity…</string>
+    <string name="internet_sms_permission">Tsy maintsy afaka mamaky ny SMS fanamarinana i Finday mba hahazoana antoka fa ny laharan\'ity findaina ity ilay laharana.</string>
+    <string name="internet_sms_permission_action">Avela hovakina ny SMS</string>
+    <string name="internet_code_not_arrived">Tsy tonga eto amin\'ity findaina ity ny kaody. Tsy maintsy ny laharan\'ny karatra SIM an\'ity findaina ity ilay laharana.</string>
+    <string name="internet_resend_code">Alefaso indray ny kaody</string>
+    <string name="internet_change_number">Hanova laharana</string>
 </resources>

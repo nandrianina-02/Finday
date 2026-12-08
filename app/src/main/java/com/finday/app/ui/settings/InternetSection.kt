@@ -5,7 +5,16 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.provider.Telephony
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import com.finday.app.core.system.Perms
+import com.finday.app.unichat.numerosSim
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,6 +119,9 @@ internal fun InternetSection() {
                 .onFailure { erreurAppareils = true }
         }
     }
+    var confirmeCles by remember { mutableStateOf(false) }
+    // Le serveur n'accepte de nouvelles clés qu'après une connexion récente (403 reconnexion_requise).
+    var reconnexionRequise by remember { mutableStateOf(false) }
     val activationEnCours by c.activation.enCours.collectAsStateWithLifecycle()
     val erreurActivation by c.activation.erreur.collectAsStateWithLifecycle()
 
@@ -116,12 +129,16 @@ internal fun InternetSection() {
         if (enCours) return
         enCours = true
         erreur = null
+        reconnexionRequise = false
         scope.launch {
             when (val r = action()) {
                 Resultat.Reussi -> haptics.confirm()
                 is Resultat.Echec -> {
                     // Message vide : la personne a fermé elle-même la feuille Google, rien à lui dire.
-                    if (r.message.isNotBlank()) {
+                    if (r.code == "reconnexion_requise") {
+                        haptics.reject()
+                        reconnexionRequise = true
+                    } else if (r.message.isNotBlank()) {
                         haptics.reject()
                         erreur = r.message
                     }
@@ -212,6 +229,16 @@ internal fun InternetSection() {
         )
     }
 
+
+    if (confirmeCles) {
+        ConfirmDialog(
+            title = stringResource(R.string.internet_use_phone_title),
+            text = stringResource(R.string.internet_use_phone_text),
+            confirmLabel = stringResource(R.string.internet_use_phone_confirm),
+            onConfirm = { lancer { internet.utiliserCeTelephone() } },
+            onDismiss = { confirmeCles = false },
+        )
+    }
 
     if (confirmeDeconnexion) {
         ConfirmDialog(
@@ -351,11 +378,12 @@ internal fun InternetSection() {
                 }
             }
             is EtatCompte.NumeroEnVerification -> item {
-                SaisieCode(
+                AttenteSms(
                     numero = e.numero,
                     enCours = enCours,
                     erreur = erreur,
-                    onValider = { code -> lancer { internet.verifierNumero(code) } },
+                    onCode = { code -> lancer { internet.verifierNumero(code) } },
+                    onRenvoyer = { lancer { internet.ajouterNumero(e.numero) } },
                     onAutreNumero = {
                         erreur = null
                         internet.annulerNumero()
@@ -363,13 +391,18 @@ internal fun InternetSection() {
                 )
             }
             is EtatCompte.CodeEnvoye -> item {
-                SaisieCode(
+                AttenteSms(
                     numero = e.numero,
                     enCours = enCours || activationEnCours,
                     erreur = erreur ?: erreurActivation,
                     // L'activation en un geste lit déjà le code : pas de seconde vérification.
                     lectureAuto = !activationEnCours,
-                    onValider = { code -> lancer { internet.verifierCode(code) } },
+                    onCode = { code -> lancer { internet.verifierCode(code) } },
+                    // Même chemin que l'activation : nouveau code demandé, puis lu dans le SMS.
+                    onRenvoyer = {
+                        erreur = null
+                        c.activation.lancer(e.numero)
+                    },
                     onAutreNumero = {
                         erreur = null
                         internet.annulerCode()
@@ -421,7 +454,38 @@ internal fun InternetSection() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(12.dp))
-                            Button(onClick = {
+                            if (reconnexionRequise) {
+                                Text(
+                                    stringResource(R.string.internet_use_phone_relogin),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                // Déconnecter ramène à l'écran de connexion : la personne se reconnecte aussitôt.
+                                Button(onClick = { scope.launch { internet.deconnecter() } }) {
+                                    Icon(Icons.Outlined.Logout, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.internet_use_phone_relogin_action))
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Button(onClick = { confirmeCles = true }, enabled = !enCours) {
+                                        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.internet_use_phone_action))
+                                    }
+                                    if (enCours) {
+                                        Spacer(Modifier.width(12.dp))
+                                        FindayLoader(size = 22.dp)
+                                    }
+                                }
+                            }
+                            erreur?.let {
+                                Spacer(Modifier.height(8.dp))
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            TextButton(onClick = {
                                 erreurLiaison = null
                                 modeDonneur = false
                                 lecteurOuvert = true
@@ -598,23 +662,56 @@ private fun Context.activite(): Activity? {
 @Composable
 private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvoyer: (String) -> Unit) {
     val context = LocalContext.current
-    var numero by remember { mutableStateOf(numeroSim(context)?.let { PhoneNumbers.pretty(it) }.orEmpty()) }
-    // Sans numéro sur la SIM, la fiche « Moi » du téléphone peut le donner.
+    // Le numéro est celui de la carte SIM de ce téléphone (le code de vérification y arrive, CDC 17) :
+    // la saisie libre n'existe que si Android ne connaît pas le numéro de la SIM.
+    val numerosDeLaSim = remember { numerosSim(context) }
+    var numero by remember { mutableStateOf(numerosDeLaSim.firstOrNull()?.let { PhoneNumbers.pretty(it) }.orEmpty()) }
+    // Sans numéro sur la SIM, la fiche « Moi » du téléphone peut le suggérer.
     LaunchedEffect(Unit) {
-        if (numero.isEmpty()) context.app.activation.numeroDetecte()?.let { if (numero.isEmpty()) numero = PhoneNumbers.pretty(it) }
+        if (numerosDeLaSim.isEmpty() && numero.isEmpty()) {
+            context.app.activation.numeroDetecte()?.let { if (numero.isEmpty()) numero = PhoneNumbers.pretty(it) }
+        }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        OutlinedTextField(
-            value = numero,
-            onValueChange = { numero = it },
-            label = { Text(stringResource(R.string.internet_phone)) },
-            singleLine = true,
-            leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.PhoneAndroid, null) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            isError = erreur != null,
-            supportingText = { Text(erreur ?: stringResource(R.string.internet_phone_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (numerosDeLaSim.isEmpty()) {
+            OutlinedTextField(
+                value = numero,
+                onValueChange = { numero = it },
+                label = { Text(stringResource(R.string.internet_phone)) },
+                singleLine = true,
+                leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.PhoneAndroid, null) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                isError = erreur != null,
+                supportingText = { Text(erreur ?: stringResource(R.string.internet_phone_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Text(
+                stringResource(if (numerosDeLaSim.size > 1) R.string.internet_sim_choose else R.string.internet_sim_number),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            numerosDeLaSim.forEach { n ->
+                val joli = PhoneNumbers.pretty(n)
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = numero == joli, role = Role.RadioButton, onClick = { numero = joli }).padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (numerosDeLaSim.size > 1) {
+                        RadioButton(selected = numero == joli, onClick = null)
+                    } else {
+                        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(joli, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Text(
+                erreur ?: stringResource(R.string.internet_sim_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (erreur != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Button(onClick = { onEnvoyer(numero) }, enabled = !enCours && numero.count(Char::isDigit) >= 9) {
@@ -633,47 +730,82 @@ private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvo
  * elle-même dans le message qui arrive : l'utilisateur n'a rien à taper.
  */
 @Composable
-private fun SaisieCode(
+private fun AttenteSms(
     numero: String,
     enCours: Boolean,
     erreur: String?,
-    onValider: (String) -> Unit,
+    onCode: (String) -> Unit,
+    onRenvoyer: () -> Unit,
     onAutreNumero: () -> Unit,
     lectureAuto: Boolean = true,
 ) {
     val context = LocalContext.current
-    var code by remember { mutableStateOf("") }
-    val depuis = remember { mutableLongStateOf(System.currentTimeMillis() - 60_000L) }
-    LaunchedEffect(numero, lectureAuto) {
-        if (!lectureAuto) return@LaunchedEffect
+    var autorise by remember { mutableStateOf(Perms.granted(context, Perms.SMS_READ)) }
+    val demandeSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        autorise = Perms.granted(context, Perms.SMS_READ)
+    }
+    // Un nouvel envoi repart d'une page blanche : minuteur, SMS attendus et essai de lecture.
+    var envoi by remember { mutableIntStateOf(0) }
+    var expire by remember { mutableStateOf(false) }
+    var lu by remember { mutableStateOf(false) }
+    var depuis by remember { mutableLongStateOf(System.currentTimeMillis() - 60_000L) }
+    LaunchedEffect(numero, envoi) {
+        expire = false
+        lu = false
+        delay(DELAI_SMS)
+        expire = true
+    }
+    LaunchedEffect(numero, lectureAuto, autorise, envoi) {
+        if (!lectureAuto || !autorise) return@LaunchedEffect
         context.contentResolver.changes(Telephony.Sms.Inbox.CONTENT_URI).collectLatest {
-            val lu = withContext(Dispatchers.IO) { codeRecu(context, depuis.longValue) }
-            if (lu != null && code.isEmpty()) {
-                code = lu
-                onValider(lu)
+            val code = withContext(Dispatchers.IO) { codeRecu(context, depuis) }
+            // Jamais affiché ni journalisé : il part directement à la vérification (CDC 17).
+            if (code != null && !lu) {
+                lu = true
+                onCode(code)
             }
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         Text(stringResource(R.string.internet_code_sent, PhoneNumbers.pretty(numero)), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it.filter(Char::isDigit).take(8) },
-            label = { Text(stringResource(R.string.internet_code)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            isError = erreur != null,
-            supportingText = { Text(erreur ?: stringResource(R.string.internet_code_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Spacer(Modifier.height(12.dp))
+        val bloque = erreur != null || (expire && !enCours)
+        if (!autorise) {
+            Text(stringResource(R.string.internet_sms_permission), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { demandeSms.launch(Perms.SMS_READ) }) { Text(stringResource(R.string.internet_sms_permission_action)) }
+        } else if (bloque) {
+            Text(
+                erreur ?: stringResource(R.string.internet_code_not_arrived),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FindayLoader(size = 22.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.internet_waiting_sms), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onValider(code) }, enabled = !enCours && code.length >= 4) { Text(stringResource(R.string.internet_verify)) }
-            TextButton(onClick = onAutreNumero, enabled = !enCours) { Text(stringResource(R.string.internet_other_number)) }
+            if (bloque) {
+                Button(
+                    onClick = {
+                        depuis = System.currentTimeMillis() - 5_000L
+                        envoi++
+                        onRenvoyer()
+                    },
+                    enabled = !enCours,
+                ) { Text(stringResource(R.string.internet_resend_code)) }
+            }
+            TextButton(onClick = onAutreNumero, enabled = !enCours) { Text(stringResource(R.string.internet_change_number)) }
         }
     }
 }
+
+/** Délai laissé au SMS de vérification (le même que celui de l'activation en un geste). */
+private const val DELAI_SMS = 3 * 60_000L
 
 @Composable
 private fun ChoixNom(enCours: Boolean, erreur: String?, onValider: (String, String) -> Unit) {
