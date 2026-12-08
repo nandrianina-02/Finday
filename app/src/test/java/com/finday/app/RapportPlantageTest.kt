@@ -43,8 +43,10 @@ class RapportPlantageTest {
 
     @Test
     fun uneCauseCirculaireNeBoucleSurRien() {
-        val a = ErreurMetier("a")
-        val b = ErreurMetier("b", a)
+        // Exception sans cause transmise : sa cause reste libre et initCause peut fermer le cycle
+        // (un constructeur qui passe une cause nulle la fige, et initCause lèverait une erreur).
+        val a = Exception("a")
+        val b = Exception("b", a)
         a.initCause(b)
         val trace = RapportPlantage.trace(a)
         assertTrue(trace.isNotEmpty())
