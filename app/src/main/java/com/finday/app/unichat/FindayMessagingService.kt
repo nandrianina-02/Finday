@@ -63,7 +63,7 @@ class FindayMessagingService : FirebaseMessagingService() {
             NotificationManagerCompat.from(this).areNotificationsEnabled()
 
     /**
-     * Une notification par expéditeur, sur le canal des messages. Le nom et le
+     * Une notification par expéditeur ou par groupe, sur le canal des messages. Le nom et le
      * texte n'y figurent que si les réglages de Finday l'autorisent (CDC 17) ;
      * sur l'écran verrouillé, la version publique reste sans contenu.
      */
@@ -85,11 +85,39 @@ class FindayMessagingService : FirebaseMessagingService() {
             .setContentText(generique)
             .build()
 
-        for ((expediteur, messages) in recus.groupBy { it.utilisateurId }) {
+        // Une notification par discussion : par expéditeur pour un message direct, par groupe pour un message de groupe.
+        // Dans un groupe, le titre est le nom du groupe et chaque ligne du texte est précédée du nom de son auteur.
+        val parDiscussion = recus.groupBy { it.groupeId?.let { g -> "g:$g" } ?: "d:${it.utilisateurId}" }
+        for ((cle, messages) in parDiscussion) {
             val dernier = messages.maxByOrNull { it.date } ?: continue
+            val groupe = dernier.groupeId
             val avecApercu = reglages.notificationPreview
-            val titre = if (avecApercu && dernier.nom.isNotEmpty()) dernier.nom else getString(R.string.app_name)
-            val texte = if (avecApercu) dernier.texte else generique
+            val sansNom = getString(R.string.app_name)
+            val titre = when {
+                !avecApercu -> sansNom
+                groupe != null -> dernier.nomGroupe.ifBlank { getString(R.string.internet_groupe_sans_nom) }
+                dernier.nom.isNotEmpty() -> dernier.nom
+                else -> sansNom
+            }
+            val recents = messages.sortedBy { it.date }.takeLast(6)
+            val ligne = { m: MessageRecu ->
+                if (groupe != null) {
+                    getString(R.string.internet_notif_groupe_ligne, m.nom.ifBlank { getString(R.string.internet_auteur_inconnu) }, m.texte)
+                } else {
+                    m.texte
+                }
+            }
+            val texte = if (avecApercu) ligne(dernier) else generique
+            val ouvrirIci = if (groupe != null) {
+                PendingIntent.getActivity(
+                    this,
+                    identifiant(cle),
+                    MainActivity.groupIntent(this, AdresseInterne.groupe(groupe)),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            } else {
+                ouvrir
+            }
             val notification = NotificationCompat.Builder(this, Channels.MESSAGES)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
@@ -97,22 +125,22 @@ class FindayMessagingService : FirebaseMessagingService() {
                 .setContentText(texte)
                 .setStyle(
                     NotificationCompat.BigTextStyle().bigText(
-                        if (avecApercu) messages.sortedBy { it.date }.takeLast(6).joinToString("\n") { it.texte } else generique,
+                        if (avecApercu) recents.joinToString("\n", transform = ligne) else generique,
                     ),
                 )
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setVisibility(if (reglages.showOnLockScreen) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(publique)
-                .setContentIntent(ouvrir)
+                .setContentIntent(ouvrirIci)
                 .setAutoCancel(true)
                 .build()
-            NotificationManagerCompat.from(this).notify(identifiant(expediteur), notification)
+            NotificationManagerCompat.from(this).notify(identifiant(cle), notification)
         }
     }
 
-    /** Stable par expéditeur (les suivants remplacent la précédente), hors des plages d'identifiants de NotificationIds. */
-    private fun identifiant(utilisateurId: String): Int = 2_000_000 + abs(utilisateurId.hashCode() % 1_000_000)
+    /** Stable par discussion (les suivants remplacent la précédente), hors des plages d'identifiants de NotificationIds. */
+    private fun identifiant(discussion: String): Int = 2_000_000 + abs(discussion.hashCode() % 1_000_000)
 
     private companion object {
         const val DELAI_SYNCHRO = 15_000L

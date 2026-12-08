@@ -40,7 +40,6 @@
     <string name="call_dial_mobile_money_note">Manokatra ny menon\'ny opérateur ireo kaody ireo. Tsy voatahiry mihitsy ny kaody miafinao.</string>
     <string name="call_voicemail">Hafatra an-peo</string>
     <string name="call_voicemail_none">Tsy misy laharana hafatra an-peo voarindra ho an\'ity SIM ity.</string>
-    <string name="call_no_telephony">Tsy afaka miantso ity fitaovana ity.</string>
 
     <string name="call_ussd_running">Eo am-pandefasana ny fangatahana</string>
     <string name="call_ussd_title">Valin\'ny opérateur</string>

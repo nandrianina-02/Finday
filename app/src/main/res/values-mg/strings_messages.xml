@@ -113,10 +113,6 @@
     <string name="msg_mms_needs_data">Mampiasa ny data finday ny MMS.</string>
     <string name="msg_attach">Hampiditra sary</string>
     <string name="msg_attach_remove">Esory ny rakitra</string>
-    <string name="msg_mms_too_big">Lehibe loatra ho an\'ny MMS ny sary, na dia nahenina aza.</string>
-    <string name="msg_mms_send_failed">Tsy lasa ny MMS.</string>
-    <string name="msg_open_attachment">Sokafy</string>
-    <string name="msg_mms_label">MMS</string>
     <string name="msg_pane_empty_title">Tsy misy resaka misokatra</string>
     <string name="msg_pane_empty_text">Misafidiana resaka ao amin\'ny lisitra.</string>
     <!-- Pièces jointes et partage (CDC 7, 8) -->

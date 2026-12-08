@@ -146,6 +146,8 @@ class MainActivity : FragmentActivity() {
             ACTION_DIALPAD -> DeepLink.Dial(null)
             ACTION_NEW_CONTACT -> DeepLink.NewContact
             ACTION_OPEN_THREAD -> intent.getLongExtra(EXTRA_THREAD_ID, 0L).takeIf { it > 0 }?.let { DeepLink.Conversation(it) }
+            // Notification d'un groupe Internet : la conversation s'ouvre par son adresse interne.
+            ACTION_OPEN_GROUP -> intent.getStringExtra(EXTRA_ADDRESS)?.takeIf { it.isNotBlank() }?.let { DeepLink.ComposeTo(it, null) }
             ACTION_OPEN_CALLS -> DeepLink.Tab(Routes.CALLS)
             ACTION_OPEN_MESSAGES -> DeepLink.Tab(Routes.MESSAGES)
             ACTION_OPEN_CONTACTS -> DeepLink.Tab(Routes.CONTACTS)
@@ -214,7 +216,15 @@ class MainActivity : FragmentActivity() {
         const val ACTION_OPEN_CONTACTS = "com.finday.app.action.OPEN_CONTACTS"
         const val ACTION_OPEN_AGENT = "com.finday.app.action.OPEN_AGENT"
         const val ACTION_OPEN_INTERNET = "com.finday.app.action.OPEN_INTERNET"
+        const val ACTION_OPEN_GROUP = "com.finday.app.action.OPEN_GROUP"
         const val EXTRA_THREAD_ID = "thread_id"
+        const val EXTRA_ADDRESS = "address"
+
+        fun groupIntent(context: android.content.Context, adresse: String): Intent =
+            Intent(context, MainActivity::class.java)
+                .setAction(ACTION_OPEN_GROUP)
+                .putExtra(EXTRA_ADDRESS, adresse)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         fun threadIntent(context: android.content.Context, threadId: Long): Intent =
             Intent(context, MainActivity::class.java)

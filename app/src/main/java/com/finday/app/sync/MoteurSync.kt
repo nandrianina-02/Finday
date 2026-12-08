@@ -176,8 +176,18 @@ class MoteurSync(
                         .collect {
                             val r = passer()
                             if (r.reste > 0 && r.envoyes > 0) demander(DELAI_SUITE)
+                            // Les changements arrivés pendant cette pause se regroupent en une seule passe : sans elle,
+                            // un fil d'appels ou de contacts synchronisés par Google rallumerait la radio à chaque rafale.
+                            delay(PAUSE_ENTRE_PASSES)
                         }
                 }
+        }
+        // Le travail périodique n'existe que si la synchronisation est possible : sinon il réveillerait
+        // le téléphone toutes les six heures pour ne rien faire. Un effacement resté en attente a aussi besoin de lui.
+        scope.launch {
+            combine(service.syncActive, internet.etat.map { it is EtatCompte.Connecte }) { actif, connecte -> actif && connecte }
+                .distinctUntilChanged()
+                .collect { actif -> if (actif || service.effacementEnAttente) planifier(context) else annuler(context) }
         }
     }
 
@@ -234,9 +244,13 @@ class MoteurSync(
             service.effacementEnAttente = false
             service.noterQuota(0L)
             reinitialiserIndex()
+            // Plus rien à reprendre : le travail périodique n'a plus de raison de réveiller le téléphone.
+            if (!service.syncActive.value) annuler(context)
             true
         } else {
             service.effacementEnAttente = true
+            // Hors connexion : c'est le travail périodique qui reprendra l'effacement.
+            planifier(context)
             Journal.event("sync_web", "effacement : ${r.exceptionOrNull()?.javaClass?.simpleName}")
             false
         }
@@ -466,6 +480,7 @@ class MoteurSync(
         private const val TAILLE_CHIFFREE_MAX = 512 * 1024
         private const val REGROUPEMENT = 30_000L
         private const val DELAI_SUITE = 60_000L
+        private const val PAUSE_ENTRE_PASSES = 120_000L
         private const val DELAI_LECTURE = 20_000L
         private const val MESSAGES_MAX = 50_000
         private const val APPELS_MAX = 20_000
@@ -475,16 +490,28 @@ class MoteurSync(
         /** Passe toutes les six heures, seulement avec réseau ; sans effet tant que la synchronisation n'est pas possible. */
         fun planifier(context: Context) {
             val requete = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(contraintes())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(TRAVAIL, ExistingPeriodicWorkPolicy.KEEP, requete)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(TRAVAIL, ExistingPeriodicWorkPolicy.UPDATE, requete)
         }
+
+        fun annuler(context: Context) {
+            val wm = WorkManager.getInstance(context)
+            wm.cancelUniqueWork(TRAVAIL)
+            wm.cancelUniqueWork(TRAVAIL_SUITE)
+        }
+
+        /** Réseau requis, et pas de passe quand la batterie est faible : la synchronisation peut attendre. */
+        private fun contraintes() = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
+            .build()
 
         /** Suite d'un envoi initial trop gros pour une passe : une autre dans un quart d'heure. */
         fun planifierSuite(context: Context) {
             val requete = OneTimeWorkRequestBuilder<SyncWorker>()
                 .setInitialDelay(15, TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(contraintes())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(TRAVAIL_SUITE, ExistingWorkPolicy.KEEP, requete)
         }

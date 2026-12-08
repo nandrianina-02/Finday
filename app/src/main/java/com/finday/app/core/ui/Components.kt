@@ -124,11 +124,14 @@ fun SettingRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    /** Action irréversible : titre et icône prennent la couleur d'erreur du thème. */
+    danger: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     SettingRowLayout(
         title, subtitle, icon, enabled,
         interaction = if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier,
+        danger = danger,
         trailing = trailing,
     )
 }
@@ -144,6 +147,7 @@ private fun SettingRowLayout(
     icon: ImageVector?,
     enabled: Boolean,
     interaction: Modifier,
+    danger: Boolean = false,
     trailing: (@Composable () -> Unit)?,
 ) {
     Row(
@@ -158,7 +162,11 @@ private fun SettingRowLayout(
         if (icon != null) {
             Icon(
                 icon, null,
-                tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                tint = when {
+                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    danger -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(20.dp))
@@ -167,7 +175,11 @@ private fun SettingRowLayout(
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                color = when {
+                    !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    danger -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
             )
             if (subtitle != null) {
                 Text(

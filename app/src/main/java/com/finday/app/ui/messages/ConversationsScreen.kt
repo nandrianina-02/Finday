@@ -361,7 +361,8 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                             selection = emptySet()
                         },
                         onDelete = {
-                            if (!Roles.isDefaultSms(context)) {
+                            // Le rôle SMS ne sert qu'aux fils SMS : une conversation Internet seule se vide sans lui.
+                            if (selection.any { it > 0 } && !Roles.isDefaultSms(context)) {
                                 scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
                             } else if (settings.confirmDelete) {
                                 confirmerSuppression = selection
@@ -550,7 +551,8 @@ fun ArchivedScreen() {
     val c = context.app
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    val all by c.sms.conversations.collectAsStateWithLifecycle()
+    // Les archives comprennent aussi les conversations Internet seules archivées sur ce téléphone.
+    val all by remember { conversationsAvecInternet(c) }.collectAsStateWithLifecycle(null)
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     var selection by remember { mutableStateOf(emptySet<Long>()) }
     var confirmerSuppression by remember { mutableStateOf<Set<Long>?>(null) }
@@ -605,7 +607,8 @@ fun ArchivedScreen() {
                             selection = emptySet()
                         },
                         onDelete = {
-                            if (!Roles.isDefaultSms(context)) {
+                            // Le rôle SMS ne sert qu'aux fils SMS : une conversation Internet seule se vide sans lui.
+                            if (selection.any { it > 0 } && !Roles.isDefaultSms(context)) {
                                 scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
                             } else if (settings.confirmDelete) {
                                 confirmerSuppression = selection
@@ -847,28 +850,30 @@ internal class SelectionActions(
     fun pin(list: List<Conversation>) {
         haptics.confirm()
         val epingler = !list.all { it.pinned }
-        scope.launch { c.sms.setPinned(list.map { it.threadId }, epingler) }
+        scope.launch { epinglerTout(c, list.map { it.threadId }, epingler) }
     }
 
     /** Archivage annulable depuis la barre d'information. */
     fun archive(ids: Set<Long>, archive: Boolean) {
         haptics.confirm()
         scope.launch {
-            c.sms.setArchived(ids, archive)
+            archiverTout(c, ids, archive)
             val texte = res.getQuantityString(
                 if (archive) R.plurals.msg_archived_count else R.plurals.msg_unarchived_count,
                 ids.size,
                 ids.size,
             )
             val r = snackbar.showSnackbar(texte, actionLabel = res.getString(R.string.msg_undo))
-            if (r == SnackbarResult.ActionPerformed) c.sms.setArchived(ids, !archive)
+            if (r == SnackbarResult.ActionPerformed) archiverTout(c, ids, !archive)
         }
     }
 
     fun markRead(ids: Set<Long>) {
         haptics.confirm()
         scope.launch {
-            ids.forEach {
+            // La part Internet d'abord : elle ne dépend pas du rôle SMS.
+            lireInternet(c, ids)
+            ids.filter { it > 0 }.forEach {
                 c.sms.markRead(it)
                 c.messageNotifier.cancel(it)
             }
@@ -878,7 +883,7 @@ internal class SelectionActions(
     fun delete(ids: Set<Long>) {
         haptics.reject()
         scope.launch {
-            c.sms.deleteThreads(ids)
+            supprimerFils(c, ids)
             ids.forEach { c.messageNotifier.cancel(it) }
             snackbar.showSnackbar(res.getQuantityString(R.plurals.msg_deleted_count, ids.size, ids.size))
         }

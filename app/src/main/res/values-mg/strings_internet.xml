@@ -19,10 +19,6 @@
     <string name="internet_phone_hint">Tsy fantatry ny Android ny laharan\'ny karatra SIM-nao : soraty izy. Ho avy amin\'ny SMS eto amin\'ity findaina ity ny kaody fanamarinana, noho izany dia tsy maintsy manana io laharana io ity findaina ity.</string>
     <string name="internet_send_code">Handray ny kaody</string>
     <string name="internet_code_sent">Nalefa amin\'ny SMS any amin\'ny %1$s ny kaody. Vakian\'i Finday avy hatrany rehefa tonga.</string>
-    <string name="internet_code">Kaody voaray</string>
-    <string name="internet_code_hint">Feno ho azy raha i Finday no fampiharana SMS-nao.</string>
-    <string name="internet_verify">Hamafiso</string>
-    <string name="internet_other_number">Laharana hafa</string>
     <string name="internet_name_intro">Dingana farany : ny anarana ho hitan\'ireo ifandraisanao, sy anarana mpampiasa.</string>
     <string name="internet_name">Anarana aseho</string>
     <string name="internet_username">Anarana mpampiasa</string>
@@ -44,7 +40,6 @@
     <string name="internet_channel_sms">SMS</string>
     <string name="internet_channel_toggle">Hanova ny lalana fandefasana</string>
     <string name="internet_sent_by_sms">Tsy misy Internet : nalefa tamin\'ny SMS ny hafatra.</string>
-    <string name="internet_badge">Azo ifandraisana amin\'ny Internet</string>
     <string name="internet_google_aucun_compte">Tsy misy kaontin\'i Google amin\'ity findainao ity. Ampio iray ao amin\'ny fanamboarana Android.</string>
     <string name="internet_google_indisponible">Tsy afaka nanokatra ny fidirana i Google. Andramo indray.</string>
     <string name="internet_google_sans_identite">Namaly tsy nisy mombamomba i Google. Andramo indray.</string>
@@ -191,4 +186,32 @@
     <string name="internet_sim2_remove">Esory</string>
     <string name="internet_sim2_remove_title">Esorina ve io laharana io ?</string>
     <string name="internet_sim2_remove_text">Tsy hifandray amin\'ny kaontinao intsony i %1$s. Tsy hahita anao amin\'io laharana io intsony ny mpifandray aminao.</string>
+    <string name="internet_delete_title">Hamafa ny kaontiko Internet</string>
+    <string name="internet_delete_hint">Mamafa ny kaonty, ny mpifandray, ny vondrona ary ny kopia web</string>
+    <string name="internet_delete_text">Voafafa ao amin\'ny mpizara ny kaonty miaraka amin\'ny mpifandray, ny vondrona ary ny kopia web. Voafafa koa ny resaka Internet sy ny fanalahidy ato amin\'ity findaina ity. Tsy azo averina ity hetsika ity. Tsy misy fiantraikany ny SMS-nao.</string>
+    <string name="internet_delete_recopier">Adikao soratana ny %1$s hanamafisana.</string>
+    <string name="internet_delete_confirm">Hamafa ny kaonty</string>
+    <string name="internet_delete_relogin">Mba hamafana ny kaonty, tsy maintsy vao haingana ny fidiranao. Midira indray, avy eo avereno.</string>
+    <string name="internet_groupe_infos">Mombamomba ny vondrona</string>
+    <string name="internet_groupe_renommer">Hanova ny anaran\'ny vondrona</string>
+    <string name="internet_groupe_admin_requis">Ny mpitantana ihany no afaka manova ny anaran\'ny vondrona sy mitantana ny mpikambana.</string>
+    <string name="internet_groupe_recharger">Andramo indray</string>
+    <string name="internet_groupe_ajouter">Hanampy mpikambana</string>
+    <string name="internet_groupe_ajouter_aucun">Tsy misy mpifandray hafa tratra amin\'ny Internet.</string>
+    <string name="internet_groupe_ajouter_action">Hanampy</string>
+    <string name="internet_groupe_membres_titre">Mpikambana</string>
+    <string name="internet_groupe_admin">Mpitantana</string>
+    <string name="internet_groupe_vous">%1$s (ianao)</string>
+    <string name="internet_groupe_nommer_admin">Atao mpitantana</string>
+    <string name="internet_groupe_retirer">Esorina ao amin\'ny vondrona</string>
+    <string name="internet_groupe_retirer_titre">Esorina ity mpikambana ity?</string>
+    <string name="internet_groupe_retirer_texte">Tsy handray ny hafatry ny vondrona intsony i %1$s.</string>
+    <string name="internet_groupe_quitter">Hiala amin\'ny vondrona</string>
+    <string name="internet_groupe_quitter_titre">Hiala amin\'ny %1$s?</string>
+    <string name="internet_groupe_quitter_texte">Tsy handray ny hafatry ny vondrona intsony ianao ary ho voafafa ao amin\'ity findaina ity ny resaka.</string>
+    <string name="internet_notif_groupe_ligne">%1$s: %2$s</string>
+    <plurals name="internet_groupe_membres_compte">
+        <item quantity="one">Mpikambana %1$d</item>
+        <item quantity="other">Mpikambana %1$d</item>
+    </plurals>
 </resources>

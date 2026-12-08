@@ -212,6 +212,25 @@ interface UniChatApi {
     @POST("api/groupes")
     suspend fun creerGroupe(@Body creation: CreationGroupe): JsonObject
 
+    /** Renomme le groupe (administrateur seulement) ; la réponse est le groupe à jour. */
+    @PATCH("api/groupes/{id}")
+    suspend fun majGroupe(@Path("id") id: String, @Body maj: MajGroupe): JsonObject
+
+    /** Ajoute des membres (administrateur seulement, parmi mes contacts) ; la réponse est le groupe à jour. */
+    @POST("api/groupes/{id}/membres")
+    suspend fun ajouterMembres(@Path("id") id: String, @Body ajout: AjoutMembres): JsonObject
+
+    /** Retire un membre (administrateur) ou me retire moi-même (départ, sans condition) ; réponse 204. */
+    @DELETE("api/groupes/{id}/membres/{membre}")
+    suspend fun retirerMembre(@Path("id") id: String, @Path("membre") membre: String)
+
+    @POST("api/groupes/{id}/admins/{membre}")
+    suspend fun nommerAdmin(@Path("id") id: String, @Path("membre") membre: String): JsonObject
+
+    /** Supprime le compte et tout ce qu'il possède sur le serveur ; le nom d'utilisateur recopié fait office de confirmation (204). */
+    @HTTP(method = "DELETE", path = "api/moi", hasBody = true)
+    suspend fun supprimerCompte(@Body suppression: SuppressionCompte)
+
     /** Idempotent côté serveur ; la réponse est la carte de la personne. */
     @POST("api/contacts")
     suspend fun ajouterContact(@Body ajout: AjoutContact): JsonObject

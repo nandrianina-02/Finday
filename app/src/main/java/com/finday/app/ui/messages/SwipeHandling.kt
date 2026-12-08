@@ -47,15 +47,21 @@ internal class SwipeHandler(
                 haptics.confirm()
                 val archiver = !archivedList
                 scope.launch {
-                    c.sms.setArchived(ids, archiver)
+                    archiverTout(c, ids, archiver)
                     val texte = context.resources.getQuantityString(
                         if (archiver) R.plurals.msg_archived_count else R.plurals.msg_unarchived_count, 1, 1,
                     )
                     val r = snackbar.showSnackbar(texte, actionLabel = context.getString(R.string.msg_undo))
-                    if (r == SnackbarResult.ActionPerformed) c.sms.setArchived(ids, !archiver)
+                    if (r == SnackbarResult.ActionPerformed) archiverTout(c, ids, !archiver)
                 }
             }
             SwipeAction.READ -> {
+                // Une conversation Internet seule se marque lue sans le rôle SMS ; elle n'a pas de « non lu » manuel.
+                if (v.threadId < 0) {
+                    haptics.confirm()
+                    scope.launch { if (v.unread > 0) lireInternet(c, ids) }
+                    return
+                }
                 if (!Roles.isDefaultSms(context)) {
                     scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_read_needs_role)) }
                     return
@@ -63,6 +69,7 @@ internal class SwipeHandler(
                 haptics.confirm()
                 scope.launch {
                     if (v.unread > 0) {
+                        lireInternet(c, ids)
                         c.sms.markRead(v.threadId)
                         c.messageNotifier.cancel(v.threadId)
                     } else {
@@ -71,7 +78,7 @@ internal class SwipeHandler(
                 }
             }
             SwipeAction.DELETE -> when {
-                !Roles.isDefaultSms(context) ->
+                v.threadId > 0 && !Roles.isDefaultSms(context) ->
                     scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_delete_needs_role)) }
                 settings().confirmDelete -> aConfirmer = v
                 else -> supprimerAvecAnnulation(ids)
@@ -90,7 +97,7 @@ internal class SwipeHandler(
                 duration = SnackbarDuration.Short,
             )
             if (r != SnackbarResult.ActionPerformed) {
-                c.sms.deleteThreads(ids)
+                supprimerFils(c, ids)
                 ids.forEach { c.messageNotifier.cancel(it) }
             }
             onShow(ids)
@@ -109,7 +116,7 @@ internal class SwipeHandler(
                 haptics.reject()
                 val ids = setOf(v.threadId)
                 scope.launch {
-                    c.sms.deleteThreads(ids)
+                    supprimerFils(c, ids)
                     ids.forEach { c.messageNotifier.cancel(it) }
                 }
             },

@@ -115,8 +115,7 @@ class FindayApp : Application() {
             runCatching { com.finday.app.data.backup.AutoBackupWorker.scheduleFromSettings(this@FindayApp) }
             runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
             runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }
-            runCatching { com.finday.app.core.agent.AgentFinday.planifier(this@FindayApp) }
-            runCatching { com.finday.app.sync.MoteurSync.planifier(this@FindayApp) }
+            // L'agent et la synchronisation web se planifient eux-mêmes, seulement une fois le compte connecté (batterie).
         }
         // Agent Finday : son premier message (bienvenue) arrive dès la connexion au compte.
         container.scope.launch {
@@ -124,6 +123,12 @@ class FindayApp : Application() {
                 .map { it is com.finday.app.unichat.EtatCompte.Connecte }
                 .distinctUntilChanged()
                 .collect { connecte ->
+                    // Relève de secours de l'agent : sans compte connecté, elle n'a rien à lire et ne doit pas réveiller le téléphone.
+                    if (connecte) {
+                        runCatching { com.finday.app.core.agent.AgentFinday.planifier(this@FindayApp) }
+                    } else {
+                        runCatching { com.finday.app.core.agent.AgentFinday.annuler(this@FindayApp) }
+                    }
                     if (connecte) {
                         // Rapport d'appareil et configuration d'abord : l'agent y lit la version minimale requise.
                         runCatching { container.findayWeb.actualiser() }

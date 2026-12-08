@@ -18,7 +18,6 @@
     <string name="contact_export_done">Vita ny famoahana</string>
     <string name="contact_export_failed">Tsy nahomby ny famoahana.</string>
     <string name="contact_deleted">Mpifandray %1$d voafafa</string>
-    <string name="contact_index">Filaharan\'ny litera voalohany</string>
     <string name="contact_export_file">contacts.vcf</string>
 
     <string name="contact_not_found">Tsy misy intsony io mpifandray io</string>

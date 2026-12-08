@@ -216,14 +216,20 @@ internal fun codeRecu(context: Context, depuis: Long): String? =
         var trouve: String? = null
         while (trouve == null && cur.moveToNext()) {
             if (cur.long(Telephony.Sms.DATE) <= depuis) break
-            val corps = cur.str(Telephony.Sms.BODY).orEmpty()
-            // Seul le SMS du service (« … est votre code UniChat ») : un code de banque ou de
-            // Mobile Money arrivé au même moment ne doit jamais partir vers le serveur.
-            if (!corps.contains("UniChat", ignoreCase = true) && !corps.contains("Finday", ignoreCase = true)) continue
-            trouve = Otp.extract(corps)
+            trouve = codeDuService(cur.str(Telephony.Sms.BODY).orEmpty())
         }
         trouve
     }
+
+/**
+ * Code d'un SMS, seulement s'il vient du service (le texte nomme le service) : un code de
+ * banque ou de Mobile Money arrivé au même moment ne doit jamais partir vers le serveur.
+ * Fonction pure, pour être testée sans téléphone.
+ */
+internal fun codeDuService(corps: String): String? {
+    if (!corps.contains("UniChat", ignoreCase = true) && !corps.contains("Finday", ignoreCase = true)) return null
+    return Otp.extract(corps)
+}
 
 /** Nombre de cartes SIM actives : deux signalent un téléphone à double SIM, même si Android ne donne pas leurs numéros. */
 @SuppressLint("MissingPermission")

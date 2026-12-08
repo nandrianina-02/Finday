@@ -120,6 +120,7 @@ object Routes {
     const val PRIVATE = "private"
     const val QR = "qr?scan={scan}"
     const val AGENT = "agent"
+    const val GROUP_INFO = "group_info/{id}"
 
     val tabs = listOf(MESSAGES, CALLS, CONTACTS, SETTINGS)
 }
@@ -177,6 +178,7 @@ class Navigator(val controller: NavHostController) {
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
     fun agent() = controller.navigate(Routes.AGENT) { launchSingleTop = true }
+    fun groupInfo(id: String) = controller.navigate("group_info/${enc(id)}") { launchSingleTop = true }
     fun privateConversations() = controller.navigate(Routes.PRIVATE) { launchSingleTop = true }
     fun qr(scan: Boolean) = controller.navigate("qr?scan=$scan")
     fun settings(section: String) = controller.navigate("settings/$section")
@@ -502,6 +504,10 @@ fun FindayNavHost(
                 composable(Routes.STARRED) { StarredScreen() }
                 composable(Routes.AGENT) { com.finday.app.ui.messages.AgentScreen() }
                 composable(Routes.PRIVATE) { PrivateScreen() }
+                composable(
+                    Routes.GROUP_INFO,
+                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                ) { e -> com.finday.app.ui.messages.GroupeInfosScreen(groupeId = e.arguments?.getString("id").orEmpty()) }
                 composable(
                     Routes.QR,
                     arguments = listOf(navArgument("scan") { type = NavType.BoolType; defaultValue = false }),
