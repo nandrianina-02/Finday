@@ -313,10 +313,10 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
     fun rechercher(requete: String, limite: Int): List<JsonObject> {
         val q = requete.trim()
         if (q.isEmpty()) return emptyList()
-        val filtrable = q.all { it.code in 32..126 && it != '"' && it != '\' }
+        val filtrable = q.all { it.code in 32..126 && it != '"' && it != '\\' }
         val curseur = if (filtrable) {
-            val motif = "%" + q.replace("%", "\%").replace("_", "\_") + "%"
-            readableDatabase.rawQuery("SELECT contenu FROM messages WHERE contenu LIKE ? ESCAPE '\' ORDER BY le DESC", arrayOf(motif))
+            val motif = "%" + q.replace("%", "\\%").replace("_", "\\_") + "%"
+            readableDatabase.rawQuery("SELECT contenu FROM messages WHERE contenu LIKE ? ESCAPE '\\' ORDER BY le DESC", arrayOf(motif))
         } else {
             readableDatabase.rawQuery("SELECT contenu FROM messages ORDER BY le DESC", null)
         }
