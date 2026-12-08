@@ -67,8 +67,18 @@ class FindayInCallService : InCallService() {
         super.onDestroy()
     }
 
+    /**
+     * Un appel Internet de Finday est déclaré à Android comme appel autogéré
+     * (Core-Telecom) : Android ne le montre normalement pas à ce service, mais si
+     * un appareil le fait, il reste hors de l'écran d'appel téléphonique, qui est
+     * celui des appels GSM. L'écran d'un appel Internet est `AppelActivity`.
+     */
+    private fun autogere(call: Call): Boolean =
+        Build.VERSION.SDK_INT >= 29 && call.details?.hasProperty(Call.Details.PROPERTY_SELF_MANAGED) == true
+
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
+        if (autogere(call)) return
         motifDeRefus(call)?.let { motif ->
             refuses += System.identityHashCode(call)
             runCatching { call.reject(false, null) }
@@ -92,6 +102,7 @@ class FindayInCallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        if (autogere(call)) return
         if (refuses.remove(System.identityHashCode(call))) return
         CallManager.remove(call)
         Journal.event("appel", "fin")

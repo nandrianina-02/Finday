@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
  * de l'appel. L'état vient de [GestionnaireAppels].
  */
 @Composable
-fun EcranAppel(onFinish: () -> Unit) {
+fun EcranAppel(onFinish: () -> Unit, repondreAuto: Boolean = false) {
     val appel by LocalContext.current.app.appels.appel.collectAsStateWithLifecycle()
 
     // L'écran se ferme quand l'appel disparaît ; s'il n'y a jamais eu d'appel (écran rouvert trop tard), tout de suite.
@@ -88,7 +88,7 @@ fun EcranAppel(onFinish: () -> Unit) {
             ) { (etat, _) ->
                 Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     when {
-                        etat == EtatAppel.ENTRANT && !a.accepte -> Entrant(a)
+                        etat == EtatAppel.ENTRANT && !a.accepte -> Entrant(a, repondreAuto)
                         else -> EnCours(a.copy(etat = etat))
                     }
                 }
@@ -130,10 +130,16 @@ private fun Action(icone: ImageVector, libelle: String, fond: Color, contenu: Co
 }
 
 @Composable
-private fun Entrant(a: AppelInternet) {
+private fun Entrant(a: AppelInternet, repondreAuto: Boolean) {
     val context = LocalContext.current
     val gestionnaire = context.app.appels
     var explication by remember { mutableStateOf(false) }
+    // « Répondre » touché dans la notification : même chemin que le bouton, micro compris.
+    LaunchedEffect(repondreAuto) {
+        if (repondreAuto) {
+            if (microAccorde(context)) gestionnaire.accepter() else explication = true
+        }
+    }
     val demande = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { accorde ->
         if (accorde) {
             gestionnaire.accepter()

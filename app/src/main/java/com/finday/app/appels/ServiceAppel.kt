@@ -1,11 +1,14 @@
 package com.finday.app.appels
 
+import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -23,10 +26,16 @@ import kotlinx.coroutines.launch
 
 /**
  * Service de premier plan pendant un appel Internet : sans lui, Android peut
- * couper le micro et le réseau dès que l'écran s'éteint. Type « microphone »
- * (et non « phoneCall », réservé aux applications qui déclarent MANAGE_OWN_CALLS
- * via Telecom, prévu au lot 2). Il ne démarre qu'une fois le micro autorisé,
- * application visible : c'est la condition d'Android pour ce type.
+ * couper le micro et le réseau dès que l'écran s'éteint.
+ *
+ * Type « phoneCall » (lot 2) : il est le seul à pouvoir démarrer application
+ * fermée, quand un appel entrant sonne, car il ne demande pas le micro. Le
+ * type « microphone » s'y ajoute dès que l'appel est accepté ou émis : Android
+ * l'exige alors, et le micro est déjà autorisé à ce moment (l'écran d'appel est
+ * visible). Si Android refuse le micro, le service reste en « phoneCall » seul.
+ *
+ * Pendant la sonnerie, sa notification est celle de l'appel entrant (plein
+ * écran, Répondre, Refuser) ; ensuite, celle de l'appel en cours.
  */
 class ServiceAppel : Service() {
 
@@ -40,21 +49,11 @@ class ServiceAppel : Service() {
             app.appels.raccrocher()
             return START_NOT_STICKY
         }
-        val appel = app.appels.appel.value
-        ServiceCompat.startForeground(
-            this,
-            NotificationIds.INTERNET_CALL,
-            notification(appel),
-            if (android.os.Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST,
-        )
+        afficher(app.appels.appel.value)
         if (suivi == null) {
             suivi = portee.launch {
                 app.appels.appel.collect { a ->
-                    if (a == null) {
-                        stopSelf()
-                    } else {
-                        getSystemService(android.app.NotificationManager::class.java)?.notify(NotificationIds.INTERNET_CALL, notification(a))
-                    }
+                    if (a == null) stopSelf() else afficher(a)
                 }
             }
         }
@@ -66,7 +65,33 @@ class ServiceAppel : Service() {
         super.onDestroy()
     }
 
-    private fun notification(a: AppelInternet?): Notification {
+    /** Publie la notification de l'état courant en la gardant comme notification du service de premier plan. */
+    private fun afficher(a: AppelInternet?) {
+        val sonne = a != null && a.etat == EtatAppel.ENTRANT && !a.accepte
+        val notification = if (sonne) NotificationsAppel.entrant(this, a!!) else enCours(a)
+        val complet = typeService(avecMicro = !sonne)
+        try {
+            ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, complet)
+        } catch (e: SecurityException) {
+            // Le micro n'est pas permis depuis cet état : l'appel reste tenu par le type « phoneCall ».
+            ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, typeService(avecMicro = false))
+        } catch (e: IllegalStateException) {
+            ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, typeService(avecMicro = false))
+        }
+    }
+
+    private fun typeService(avecMicro: Boolean): Int {
+        if (Build.VERSION.SDK_INT < 30) return ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST
+        val micro = avecMicro &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        return if (micro) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+        }
+    }
+
+    private fun enCours(a: AppelInternet?): Notification {
         val ouvrir = PendingIntent.getActivity(
             this,
             0,

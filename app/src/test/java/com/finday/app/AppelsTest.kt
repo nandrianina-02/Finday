@@ -98,7 +98,7 @@ class AppelsTest {
     fun candidatFaitLeVoyageAllerRetour() {
         val m = MessageAppel("a1", PhaseAppel.ICE, 5L, candidat = CandidatIce("0", 0, "candidate:1 1 udp 1 10.0.0.1 9 typ host"))
         assertEquals(m, MessageAppel.depuisJson(m.versJson()))
-        val sansMid = m.copy(candidat = CandidatIce(null, 1, "candidate:2"))
+        val sansMid = m.copy(candidats = listOf(CandidatIce(null, 1, "candidate:2")))
         assertEquals(sansMid, MessageAppel.depuisJson(sansMid.versJson()))
     }
 

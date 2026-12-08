@@ -1,12 +1,12 @@
 package com.finday.app.appels
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import com.finday.app.R
+import com.finday.app.app
 import com.finday.app.core.log.Journal
 import com.finday.app.telecom.CallManager
 import com.finday.app.unichat.Internet
@@ -46,6 +46,7 @@ private const val DELAI_CONNEXION_MS = 30_000L
 /** L'écran d'un appel terminé reste le temps de lire son issue. */
 private const val DUREE_FIN_MS = 2_500L
 private const val CANDIDATS_MAX = 64
+private const val VUS_MAX = 32
 
 /**
  * Orchestre un appel voix à la fois : signalisation chiffrée (via
@@ -53,8 +54,9 @@ private const val CANDIDATS_MAX = 64
  * modifié sur un seul fil logique : les messages du réseau, les boutons et les
  * rappels de libwebrtc arrivent dans le désordre et se bousculeraient sinon.
  *
- * Lot 1 : application ouverte des deux côtés. Une offre reçue hors du premier
- * plan est ignorée ; la sonnerie application fermée est le lot 2.
+ * Lot 2 : une offre de moins de 45 s sonne application ouverte ou fermée (le
+ * réveil Firebase la fait lire, la notification plein écran l'annonce), et
+ * l'appel est déclaré à Android par Core-Telecom ([TelecomAppel]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GestionnaireAppels(
@@ -75,7 +77,20 @@ class GestionnaireAppels(
     private var signalisationPrete = false
     private var delai: Job? = null
     private var nettoyage: Job? = null
-    private var sonnerie: Ringtone? = null
+    private val sonnerie = SonnerieAppel(contexte)
+
+    /** Envoi groupé des candidats ICE : au plus un message toutes les 300 ms. */
+    private var envoiIce: Job? = null
+    private var dernierEnvoiIce: Long? = null
+
+    /** Appels déjà présentés : une resynchronisation qui rejoue une offre ne doit pas faire sonner deux fois. */
+    private val vus = LinkedHashSet<String>()
+
+    private val telecom = TelecomAppel(
+        contexte,
+        surReponse = { accepterDepuisSysteme() },
+        surFin = { raccrocher() },
+    )
 
     private val sortie = Channel<Pair<String, MessageAppel>>(Channel.UNLIMITED)
 
@@ -109,6 +124,7 @@ class GestionnaireAppels(
     fun appeler(utilisateurId: String, nom: String): Boolean {
         val id = UUID.randomUUID().toString()
         if (!reserver(AppelInternet(id, utilisateurId, nom, sortant = true, etat = EtatAppel.SORTANT))) return false
+        telecom.declarer(id, nom, entrant = false)
         ordre.launch {
             try {
                 reinitialiserSignalisation()
@@ -135,6 +151,7 @@ class GestionnaireAppels(
             if (a.etat != EtatAppel.ENTRANT || a.accepte || offre == null) return@launch
             _appel.value = a.copy(accepte = true)
             arreterSonnerie()
+            telecom.repondu()
             armerDelai(a.id, DELAI_CONNEXION_MS)
             try {
                 reinitialiserSignalisation()
@@ -151,6 +168,15 @@ class GestionnaireAppels(
                 appliquerSi(a.id, EvenementAppel.ECHEC)
             }
         }
+    }
+
+    /**
+     * Réponse venue d'Android (casque Bluetooth, voiture) : sans micro autorisé
+     * le moteur ne peut pas démarrer, l'écran s'ouvre alors pour le demander.
+     */
+    private fun accepterDepuisSysteme() {
+        val micro = ContextCompat.checkSelfPermission(contexte, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (micro) accepter() else ouvrirEcran(repondre = true)
     }
 
     fun refuser() {
@@ -184,8 +210,10 @@ class GestionnaireAppels(
     private suspend fun recu(de: String, le: Long, m: MessageAppel) {
         val actuel = _appel.value
         if (m.phase == PhaseAppel.OFFRE) {
-            // Offre trop ancienne (appel manqué), doublon, ou application pas au premier plan (lot 2).
-            if (offreExpiree(le, maintenant()) || actuel?.id == m.appel || !internet.auPremierPlan) return
+            // Offre trop ancienne (appel manqué) ou déjà présentée : rien à faire. Application fermée,
+            // l'offre arrive ici par le réveil Firebase, qui synchronise la messagerie.
+            if (!doitSonner(le, maintenant(), actuel?.id == m.appel || m.appel in vus)) return
+            memoriserVu(m.appel)
             val nom = nomDe(de)
             val a = AppelInternet(m.appel, de, nom, sortant = false, etat = EtatAppel.ENTRANT)
             if (!reserver(a)) {
@@ -194,10 +222,13 @@ class GestionnaireAppels(
             }
             offreRecue = m.sdp
             candidatsEntrants.clear()
-            armerDelai(m.appel, (DELAI_ABSENCE_MS - (maintenant() - le)).coerceAtLeast(1_000L))
+            armerDelai(m.appel, sonnerieRestanteMs(le, maintenant()))
             envoyer(de, MessageAppel(m.appel, PhaseAppel.SONNE, maintenant()))
-            jouerSonnerie()
-            ouvrirEcran()
+            telecom.declarer(m.appel, nom, entrant = true)
+            // La notification plein écran (service de premier plan) annonce l'appel quand Finday n'est pas visible.
+            ServiceAppel.demarrer(contexte)
+            sonnerie.demarrer()
+            if (internet.auPremierPlan) ouvrirEcran()
             return
         }
         // Tout le reste ne vaut que pour l'appel en cours, et de la part de son correspondant.
@@ -213,7 +244,7 @@ class GestionnaireAppels(
                     appliquer(actuel, EvenementAppel.ECHEC)
                 }
             }
-            PhaseAppel.ICE -> m.candidat?.let { c ->
+            PhaseAppel.ICE -> for (c in m.candidats) {
                 val m2 = moteur
                 if (m2 != null) m2.ajouterCandidat(c) else if (candidatsEntrants.size < CANDIDATS_MAX) candidatsEntrants += c
             }
@@ -248,22 +279,46 @@ class GestionnaireAppels(
     private fun reinitialiserSignalisation() {
         signalisationPrete = false
         candidatsSortants.clear()
+        envoiIce?.cancel()
+        envoiIce = null
+        dernierEnvoiIce = null
     }
 
     /** L'offre ou la réponse est partie : les candidats gardés en attente peuvent suivre, dans l'ordre. */
     private fun signalisationOuverte(utilisateurId: String, id: String) {
         signalisationPrete = true
-        candidatsSortants.forEach { envoyer(utilisateurId, MessageAppel(id, PhaseAppel.ICE, maintenant(), candidat = it)) }
-        candidatsSortants.clear()
+        planifierEnvoiIce(utilisateurId, id)
     }
 
     private fun candidatPret(utilisateurId: String, c: CandidatIce) {
         val a = _appel.value ?: return
-        if (signalisationPrete) {
-            envoyer(utilisateurId, MessageAppel(a.id, PhaseAppel.ICE, maintenant(), candidat = c))
-        } else if (candidatsSortants.size < CANDIDATS_MAX) {
-            candidatsSortants += c
+        if (candidatsSortants.size < CANDIDATS_MAX) candidatsSortants += c
+        if (signalisationPrete) planifierEnvoiIce(utilisateurId, a.id)
+    }
+
+    /**
+     * Envoie les candidats en attente, regroupés : un message `ice` au plus toutes
+     * les 300 ms, pour rester sous les limites d'envoi du serveur (libwebrtc en
+     * produit une dizaine en quelques dizaines de millisecondes). Le premier part
+     * sans attendre ; ceux qui arrivent pendant l'intervalle partent ensemble.
+     */
+    private fun planifierEnvoiIce(utilisateurId: String, id: String) {
+        if (envoiIce?.isActive == true) return
+        envoiIce = ordre.launch {
+            while (candidatsSortants.isNotEmpty()) {
+                delay(delaiAvantEnvoiIce(dernierEnvoiIce, maintenant()))
+                if (_appel.value?.id != id) return@launch
+                val lot = regrouperCandidats(candidatsSortants).firstOrNull() ?: return@launch
+                repeat(lot.size) { candidatsSortants.removeAt(0) }
+                dernierEnvoiIce = maintenant()
+                envoyer(utilisateurId, MessageAppel(id, PhaseAppel.ICE, dernierEnvoiIce!!, candidats = lot))
+            }
         }
+    }
+
+    private fun memoriserVu(id: String) {
+        vus += id
+        if (vus.size > VUS_MAX) vus.remove(vus.first())
     }
 
     // --- Transitions ----------------------------------------------------------------------
@@ -279,6 +334,7 @@ class GestionnaireAppels(
         } else if (apres == EtatAppel.EN_COURS) {
             if (a.connecteLe != null) return
             delai?.cancel()
+            telecom.actif()
             _appel.value = a.copy(etat = apres, connecteLe = maintenant())
         } else if (apres != a.etat) {
             _appel.value = a.copy(etat = apres)
@@ -302,11 +358,15 @@ class GestionnaireAppels(
         moteur = null
         offreRecue = null
         candidatsEntrants.clear()
-        candidatsSortants.clear()
-        signalisationPrete = false
+        reinitialiserSignalisation()
         arreterSonnerie()
         audio.terminer()
+        telecom.terminer()
         ServiceAppel.arreter(contexte)
+        // Appelant parti (annule) ou 45 s sans réponse : la sonnerie s'arrête, une notification reste.
+        val manque = a.etat == EtatAppel.ENTRANT && !a.accepte &&
+            (evenement == EvenementAppel.FIN_DISTANTE || evenement == EvenementAppel.DELAI_ABSENCE)
+        if (manque) signalerManque(a)
         _appel.value = a.copy(etat = apres)
         // Les journaux ne gardent que l'issue : ni le nom, ni l'identifiant du correspondant.
         Journal.event("appel_internet", apres.name)
@@ -343,27 +403,24 @@ class GestionnaireAppels(
         return serveur?.takeIf { it.isNotBlank() } ?: contexte.getString(R.string.appel_correspondant)
     }
 
-    private fun ouvrirEcran() {
+    private fun ouvrirEcran(repondre: Boolean = false) {
         runCatching {
-            contexte.startActivity(Intent(contexte, AppelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            contexte.startActivity(
+                Intent(contexte, AppelActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(NotificationsAppel.EXTRA_REPONDRE, repondre),
+            )
         }
     }
 
-    private fun jouerSonnerie() {
-        runCatching {
-            val son = RingtoneManager.getRingtone(contexte, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)) ?: return
-            son.audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            if (Build.VERSION.SDK_INT >= 28) son.isLooping = true
-            son.play()
-            sonnerie = son
-        }
-    }
+    private fun arreterSonnerie() = sonnerie.arreter()
 
-    private fun arreterSonnerie() {
-        runCatching { sonnerie?.stop() }
-        sonnerie = null
+    /** « Appel Internet manqué » : le nom suit le réglage d'aperçu des notifications (CDC 17). */
+    private fun signalerManque(a: AppelInternet) {
+        Journal.event("appel_internet", "manque")
+        ordre.launch {
+            val avecNom = runCatching { contexte.app.prefs.current().notificationPreview }.getOrDefault(true)
+            NotificationsAppel.manque(contexte, a.utilisateurId, a.nom, avecNom)
+        }
     }
 }

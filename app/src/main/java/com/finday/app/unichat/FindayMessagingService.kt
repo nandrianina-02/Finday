@@ -40,6 +40,8 @@ class FindayMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         when (message.data["type"]) {
             "message" -> messageRecu()
+            // Offre d'appel Internet : la synchronisation la livre au gestionnaire d'appels, qui sonne.
+            "appel" -> appelRecu()
             // Annonce de l'équipe : l'agent la lit sur le serveur (le message poussé ne contient aucun texte).
             "finday_annonce" -> runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { applicationContext.app.agent.actualiser() } } }
             // Commande du web (SMS à envoyer) : lue, déchiffrée et exécutée ici, sur l'appareil.
@@ -55,6 +57,20 @@ class FindayMessagingService : FirebaseMessagingService() {
         // onMessageReceived dispose d'une vingtaine de secondes : la synchronisation s'arrête avant.
         val recus = runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { internet.synchroniser() } }.orEmpty()
         if (recus.isNotEmpty()) notifier(recus)
+    }
+
+    /**
+     * Réveil pour un appel : synchronisation immédiate, comme pour un message. L'offre est lue
+     * par le gestionnaire d'appels, qui l'ignore si elle a plus de 45 s et sonne sinon ;
+     * la notification plein écran vient de son service de premier plan, pas d'ici.
+     */
+    private fun appelRecu() {
+        val c = applicationContext.app
+        // Au premier plan, le temps réel livre déjà l'offre.
+        if (c.internet.auPremierPlan) return
+        Journal.event("internet_reveil", "appel")
+        // Le gestionnaire d'appels est créé avec le conteneur : il est déjà branché quand l'offre arrive.
+        runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { c.internet.synchroniser() } } }
     }
 
     private fun peutNotifier(): Boolean =
@@ -134,12 +150,8 @@ class FindayMessagingService : FirebaseMessagingService() {
     }
 
     /** Numéro qui porte la conversation du correspondant, sinon son adresse interne. */
-    private fun adresseDirecte(utilisateurId: String): String {
-        val c = applicationContext.app
-        val dates = c.sms.conversations.value.orEmpty().filter { !it.isGroup }
-            .groupBy { NotificationsInternet.cleNumero(it.address) }.mapValues { (_, l) -> l.maxOf { it.date } }
-        return NotificationsInternet.adresseOuverture(utilisateurId, c.internet.numerosDe(utilisateurId), dates)
-    }
+    private fun adresseDirecte(utilisateurId: String): String =
+        com.finday.app.appels.NotificationsAppel.adresseConversation(this, utilisateurId)
 
     private fun actionIntent(action: String, cle: String, utilisateurId: String, groupe: String?, code: Int, mutable: Boolean): PendingIntent {
         val intent = Intent(this, InternetActionReceiver::class.java)

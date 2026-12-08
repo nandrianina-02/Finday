@@ -26,4 +26,5 @@
     <string name="appel_ligne_occupee">Un appel est déjà en cours.</string>
     <string name="appel_notif_en_cours">Appel Internet en cours</string>
     <string name="appel_notif_connexion">Connexion à l\'appel Internet…</string>
+    <string name="appel_manque">Appel Internet manqué</string>
 </resources>

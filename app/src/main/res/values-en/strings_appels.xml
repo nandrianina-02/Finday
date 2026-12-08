@@ -26,4 +26,5 @@
     <string name="appel_ligne_occupee">A call is already in progress.</string>
     <string name="appel_notif_en_cours">Internet call in progress</string>
     <string name="appel_notif_connexion">Connecting the Internet call…</string>
+    <string name="appel_manque">Missed Internet call</string>
 </resources>

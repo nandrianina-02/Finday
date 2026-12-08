@@ -167,6 +167,8 @@ dependencies {
     implementation(libs.bouncycastle)
     // Appels voix par Internet : libwebrtc précompilée (Apache-2.0), voix Opus en pair à pair.
     implementation(libs.stream.webrtc)
+    // Sonnerie application fermée : appel autogéré déclaré à Android (Core-Telecom 1.0.1, stable ; la 1.1.0 dépend de Kotlin 2.2, ce projet est en 2.1).
+    implementation(libs.androidx.core.telecom)
 
     testImplementation(libs.junit)
 

@@ -26,4 +26,5 @@
     <string name="appel_ligne_occupee">Efa misy antso mandeha.</string>
     <string name="appel_notif_en_cours">Antso Internet mandeha</string>
     <string name="appel_notif_connexion">Mifandray ny antso Internet…</string>
+    <string name="appel_manque">Antso Internet tsy voaray</string>
 </resources>

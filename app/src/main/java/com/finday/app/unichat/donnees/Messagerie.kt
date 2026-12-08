@@ -419,12 +419,14 @@ class Messagerie(
      * message, vers les mêmes appareils. Faux si elle n'a pas pu partir :
      * l'appelant défait alors ce qu'il avait affiché.
      */
-    private suspend fun agir(conversation: String, contenu: JsonObject): Boolean {
+    private suspend fun agir(conversation: String, contenu: JsonObject, urgence: String? = null): Boolean {
         if (_connexion.value != EtatConnexion.CONNECTE) return false
         val id = UUID.randomUUID().toString()
         suspend fun partir(imposes: List<String>?): Boolean {
             val destination = destination(conversation, imposes)
-            val enveloppe = cles.verrou.withLock { chiffreur.chiffrer(destination, id, "action", contenu) }
+            val chiffree = cles.verrou.withLock { chiffreur.chiffrer(destination, id, "action", contenu) }
+            // Indice de réveil en clair : le serveur sonne les téléphones fermés. Le contenu reste chiffré.
+            val enveloppe = if (urgence == null) chiffree else JsonObject(chiffree + ("urgence" to JsonPrimitive(urgence)))
             envois.putIfAbsent(id, Envoi(0) { partir(it) })
             return brut(m = enveloppe)
         }
@@ -611,7 +613,8 @@ class Messagerie(
     var surAppel: ((String, Long, JsonObject) -> Unit)? = null
 
     /** Envoie un message de signalisation d'appel, chiffré pour chaque appareil du correspondant. Faux s'il n'a pas pu partir. */
-    suspend fun envoyerAppel(conversation: String, contenu: JsonObject): Boolean = agir(conversation, contenu)
+    suspend fun envoyerAppel(conversation: String, contenu: JsonObject, urgence: String? = null): Boolean =
+        agir(conversation, contenu, urgence)
 
     /** Rafraîchit les noms des groupes (événement de groupe reçu) ; branché par le conteneur. */
     var rafraichirGroupes: (suspend () -> Unit)? = null

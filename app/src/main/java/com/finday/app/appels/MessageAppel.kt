@@ -4,6 +4,7 @@ import com.finday.app.unichat.donnees.entier
 import com.finday.app.unichat.donnees.objet
 import com.finday.app.unichat.donnees.texte
 import com.finday.app.unichat.donnees.texteOuNul
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -38,8 +39,15 @@ data class MessageAppel(
     val phase: PhaseAppel,
     val date: Long,
     val sdp: String? = null,
-    val candidat: CandidatIce? = null,
+    /** Un message `ice` porte une liste : les candidats sont regroupés avant l'envoi (lot 2). */
+    val candidats: List<CandidatIce> = emptyList(),
 ) {
+    /** Compatibilité du lot 1, où un message `ice` ne portait qu'un seul candidat. */
+    constructor(appel: String, phase: PhaseAppel, date: Long, sdp: String? = null, candidat: CandidatIce?) :
+        this(appel, phase, date, sdp, listOfNotNull(candidat))
+
+    val candidat: CandidatIce? get() = candidats.firstOrNull()
+
     /**
      * `action` est ce que le déchiffreur de la messagerie exige d'un contenu
      * qui n'est pas un message ; `t` est le nom du contrat serveur.
@@ -52,12 +60,10 @@ data class MessageAppel(
         put("phase", phase.code)
         put("date", date)
         sdp?.let { put("sdp", it) }
-        candidat?.let {
-            put("candidat", buildJsonObject {
-                if (it.sdpMid != null) put("sdpMid", it.sdpMid) else put("sdpMid", JsonPrimitive(null as String?))
-                put("sdpMLineIndex", it.sdpMLineIndex)
-                put("candidate", it.candidate)
-            })
+        if (candidats.isNotEmpty()) {
+            put("candidats", JsonArray(candidats.map { it.versJson() }))
+            // Un lecteur du lot 1 ne connaît que « candidat » : un seul candidat reste lisible par lui.
+            if (candidats.size == 1) put("candidat", candidats.first().versJson())
         }
     }
 
@@ -70,17 +76,56 @@ data class MessageAppel(
             val id = o.texte("appel").takeIf { it.isNotBlank() } ?: return null
             val phase = PhaseAppel.depuis(o.texte("phase")) ?: return null
             val sdp = o.texteOuNul("sdp")
-            val candidat = o.objet("candidat")?.let { c ->
-                val ligne = c.texte("candidate").takeIf { it.isNotBlank() } ?: return null
-                CandidatIce(c.texteOuNul("sdpMid"), (c.entier("sdpMLineIndex") ?: 0L).toInt(), ligne)
-            }
-            // Une offre ou une réponse sans SDP, ou un candidat sans candidat, ne mène à rien.
+            val candidats = lireCandidats(o)
+            // Une offre ou une réponse sans SDP, ou un message ice sans candidat, ne mène à rien.
             if ((phase == PhaseAppel.OFFRE || phase == PhaseAppel.REPONSE) && sdp.isNullOrBlank()) return null
-            if (phase == PhaseAppel.ICE && candidat == null) return null
-            return MessageAppel(id, phase, o.entier("date") ?: 0L, sdp, candidat)
+            if (phase == PhaseAppel.ICE && candidats.isEmpty()) return null
+            return MessageAppel(id, phase, o.entier("date") ?: 0L, sdp, candidats)
+        }
+
+        /**
+         * Les candidats d'un message `ice` : la liste `candidats`, ou l'ancien
+         * champ `candidat` à un seul élément. Une entrée invalide est écartée
+         * sans invalider les autres.
+         */
+        fun lireCandidats(o: JsonObject): List<CandidatIce> {
+            val liste = (o["candidats"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::lireCandidat) }.orEmpty()
+            if (liste.isNotEmpty()) return liste
+            return listOfNotNull(o.objet("candidat")?.let(::lireCandidat))
+        }
+
+        private fun lireCandidat(c: JsonObject): CandidatIce? {
+            val ligne = c.texte("candidate").takeIf { it.isNotBlank() } ?: return null
+            return CandidatIce(c.texteOuNul("sdpMid"), (c.entier("sdpMLineIndex") ?: 0L).toInt(), ligne)
         }
     }
 }
+
+private fun CandidatIce.versJson(): JsonObject = buildJsonObject {
+    if (sdpMid != null) put("sdpMid", sdpMid) else put("sdpMid", JsonPrimitive(null as String?))
+    put("sdpMLineIndex", sdpMLineIndex)
+    put("candidate", candidate)
+}
+
+/** Nombre maximal de candidats par message `ice` : un message reste petit, donc chiffrable et envoyable sans rafale. */
+const val CANDIDATS_PAR_MESSAGE = 12
+
+/** Intervalle minimal entre deux messages `ice` : le serveur limite le débit d'envoi (FINDAY.md, section 12, lot 2). */
+const val INTERVALLE_ICE_MS = 300L
+
+/**
+ * Délai à attendre avant d'envoyer le prochain lot de candidats : au plus un
+ * message toutes les [intervalle] ms. Zéro si le dernier envoi est assez ancien
+ * (ou s'il n'y en a pas eu), pour ne pas retarder le premier candidat.
+ */
+fun delaiAvantEnvoiIce(dernierEnvoiLe: Long?, maintenant: Long, intervalle: Long = INTERVALLE_ICE_MS): Long {
+    if (dernierEnvoiLe == null) return 0L
+    return (dernierEnvoiLe + intervalle - maintenant).coerceIn(0L, intervalle)
+}
+
+/** Découpe les candidats en messages d'au plus [max] éléments, dans l'ordre. */
+fun regrouperCandidats(candidats: List<CandidatIce>, max: Int = CANDIDATS_PAR_MESSAGE): List<List<CandidatIce>> =
+    candidats.chunked(max.coerceAtLeast(1))
 
 /** Vrai pour une charge de signalisation d'appel : elle ne doit jamais être rangée comme un message. */
 fun estMessageAppel(o: JsonObject): Boolean =
@@ -89,5 +134,23 @@ fun estMessageAppel(o: JsonObject): Boolean =
 /** Durée de vie d'une offre : au-delà, l'appel est manqué et l'offre ignorée (FINDAY.md, section 12). */
 const val DELAI_ABSENCE_MS = 45_000L
 
+/** Valeur du champ clair `urgence` de l'enveloppe d'une offre : le serveur réveille alors les appareils du destinataire. */
+const val URGENCE_APPEL = "appel"
+
 /** Une offre plus vieille que le délai d'absence n'est pas présentée (appel manqué). */
 fun offreExpiree(envoyeeLe: Long, maintenant: Long): Boolean = maintenant - envoyeeLe > DELAI_ABSENCE_MS
+
+/** Sonnerie minimale accordée à une offre qui arrive tout juste dans le délai : en dessous, la notification clignoterait. */
+private const val SONNERIE_MIN_MS = 1_000L
+
+/**
+ * Faut-il sonner pour cette offre ? Oui tant qu'elle a moins de 45 s, que ce
+ * soit Finday ouvert ou fermé (réveil par Firebase) ; une offre déjà traitée
+ * (rejouée par une resynchronisation) ne sonne jamais deux fois.
+ */
+fun doitSonner(envoyeeLe: Long, maintenant: Long, dejaTraitee: Boolean): Boolean =
+    !dejaTraitee && !offreExpiree(envoyeeLe, maintenant)
+
+/** Durée de sonnerie restante pour une offre envoyée à [envoyeeLe] : le délai de 45 s court depuis l'envoi, pas depuis la réception. */
+fun sonnerieRestanteMs(envoyeeLe: Long, maintenant: Long): Long =
+    (DELAI_ABSENCE_MS - (maintenant - envoyeeLe)).coerceAtLeast(SONNERIE_MIN_MS)

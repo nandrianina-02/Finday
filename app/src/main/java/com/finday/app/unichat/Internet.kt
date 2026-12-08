@@ -936,7 +936,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         if (!connecte() || !_messagerieAutorisee.value) return false
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
-        return e.messagerie.envoyerAppel(conversationDirecte(e.moi, utilisateurId), message.versJson())
+        // Seule l'offre réveille les téléphones fermés (lot 2) : l'indice n'est jamais ajouté aux autres messages.
+        val urgence = if (message.phase == com.finday.app.appels.PhaseAppel.OFFRE) com.finday.app.appels.URGENCE_APPEL else null
+        return e.messagerie.envoyerAppel(conversationDirecte(e.moi, utilisateurId), message.versJson(), urgence)
     }
 
     /** Serveurs ICE du serveur UniChat ; null si la route échoue (l'appelant choisit alors son repli). */
