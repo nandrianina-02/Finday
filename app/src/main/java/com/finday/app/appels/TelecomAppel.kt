@@ -73,8 +73,8 @@ class TelecomAppel(
                     { },
                 ) {
                     controle = this
-                    // L'appel vit jusqu'à ce que Finday le termine ou que le système le coupe.
-                    termine.await()
+                    // Le bloc n'est pas suspendu : un enfant garde l'appel ouvert jusqu'à ce que Finday le termine ou que le système le coupe.
+                    launch { termine.await() }
                 }
             } catch (e: CancellationException) {
                 throw e
