@@ -19,7 +19,6 @@
     <string name="contact_export_done">Export terminé</string>
     <string name="contact_export_failed">L\'export a échoué.</string>
     <string name="contact_deleted">%1$d contact(s) supprimé(s)</string>
-    <string name="contact_index">Index des initiales</string>
     <string name="contact_export_file">contacts.vcf</string>
 
     <!-- Fiche contact (CDC 11) -->

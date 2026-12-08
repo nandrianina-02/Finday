@@ -105,6 +105,18 @@ data class ListeGroupes(val groupes: List<GroupeCourt>)
 @Serializable
 data class CreationGroupe(val nom: String, val membres: List<String>)
 
+/** Renommage d'un groupe (schemaMajGroupe, strict : seul le nom est envoyé). */
+@Serializable
+data class MajGroupe(val nom: String)
+
+/** Membres à ajouter à un groupe (schemaAjoutMembres). */
+@Serializable
+data class AjoutMembres(val membres: List<String>)
+
+/** Suppression de compte (schemaSuppressionCompte) : le nom d'utilisateur, recopié, en minuscules. */
+@Serializable
+data class SuppressionCompte(val confirmation: String)
+
 /** Ajout d'une personne à mes contacts du serveur (schemaAjoutContact) : le serveur n'admet dans un groupe que mes contacts. */
 @Serializable
 data class AjoutContact(val id: String)

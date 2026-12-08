@@ -39,7 +39,9 @@ object MessageCleanup {
             wm.cancelUniqueWork(NOM)
             return
         }
-        val demande = PeriodicWorkRequestBuilder<MessageCleanupWorker>(1, TimeUnit.DAYS).build()
+        val demande = PeriodicWorkRequestBuilder<MessageCleanupWorker>(1, TimeUnit.DAYS)
+            .setConstraints(androidx.work.Constraints.Builder().setRequiresBatteryNotLow(true).build())
+            .build()
         wm.enqueueUniquePeriodicWork(NOM, ExistingPeriodicWorkPolicy.UPDATE, demande)
     }
 

@@ -40,7 +40,6 @@
     <string name="call_dial_mobile_money_note">These codes open your carrier\'s menu. Your secret codes are never saved.</string>
     <string name="call_voicemail">Voicemail</string>
     <string name="call_voicemail_none">No voicemail number is set up for this SIM.</string>
-    <string name="call_no_telephony">This device can\'t make calls.</string>
 
     <string name="call_ussd_running">Sending request</string>
     <string name="call_ussd_title">Carrier response</string>

@@ -117,10 +117,6 @@
     <string name="msg_mms_needs_data">Les MMS utilisent les données mobiles.</string>
     <string name="msg_attach">Joindre une photo</string>
     <string name="msg_attach_remove">Retirer la pièce jointe</string>
-    <string name="msg_mms_too_big">Image trop lourde pour un MMS, même réduite.</string>
-    <string name="msg_mms_send_failed">Le MMS n\'a pas pu être envoyé.</string>
-    <string name="msg_open_attachment">Ouvrir</string>
-    <string name="msg_mms_label">MMS</string>
     <string name="msg_pane_empty_title">Aucune conversation ouverte</string>
     <string name="msg_pane_empty_text">Choisissez une conversation dans la liste.</string>
     <!-- Pièces jointes et partage (CDC 7, 8) -->

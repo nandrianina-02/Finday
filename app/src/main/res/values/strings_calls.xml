@@ -42,7 +42,6 @@
     <string name="call_dial_mobile_money_note">Ces codes ouvrent le menu de l\'opérateur. Vos codes secrets ne sont jamais enregistrés.</string>
     <string name="call_voicemail">Messagerie vocale</string>
     <string name="call_voicemail_none">Aucun numéro de messagerie vocale n\'est configuré pour cette SIM.</string>
-    <string name="call_no_telephony">Cet appareil ne permet pas de passer des appels.</string>
 
     <!-- USSD (CDC 4) -->
     <string name="call_ussd_running">Requête en cours</string>

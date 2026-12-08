@@ -115,7 +115,9 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 wm.cancelUniqueWork(NOM)
                 return
             }
-            val requete = PeriodicWorkRequestBuilder<AutoBackupWorker>(days.toLong(), TimeUnit.DAYS).build()
+            val requete = PeriodicWorkRequestBuilder<AutoBackupWorker>(days.toLong(), TimeUnit.DAYS)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                .build()
             wm.enqueueUniquePeriodicWork(NOM, ExistingPeriodicWorkPolicy.UPDATE, requete)
         }
 

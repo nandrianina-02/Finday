@@ -10,6 +10,9 @@ import com.finday.app.unichat.chiffrement.empreinteSha256
 import com.finday.app.unichat.chiffrement.texteVersOctets
 import com.finday.app.unichat.chiffrement.versHex
 import com.finday.app.unichat.donnees.AjoutContact
+import com.finday.app.unichat.donnees.AjoutMembres
+import com.finday.app.unichat.donnees.MajGroupe
+import com.finday.app.unichat.donnees.SuppressionCompte
 import com.finday.app.unichat.donnees.Base
 import com.finday.app.unichat.donnees.CarteProfil
 import com.finday.app.unichat.donnees.CodeTelephone
@@ -40,6 +43,7 @@ import com.finday.app.unichat.donnees.texte
 import com.finday.app.unichat.donnees.texteOuNul
 import com.finday.app.unichat.donnees.vrai
 import com.google.android.gms.tasks.Task
+import java.io.File
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -173,7 +177,16 @@ data class ConversationInternet(
 )
 
 /** Un message arrivé pendant une synchronisation en arrière-plan : de quoi bâtir une notification. */
-data class MessageRecu(val id: String, val utilisateurId: String, val nom: String, val texte: String, val date: Long)
+data class MessageRecu(
+    val id: String,
+    val utilisateurId: String,
+    val nom: String,
+    val texte: String,
+    val date: Long,
+    /** Renseignés pour un message de groupe : la notification porte le nom du groupe et s'ouvre sur lui. */
+    val groupeId: String? = null,
+    val nomGroupe: String = "",
+)
 
 /**
  * Un message Internet trouvé par la recherche globale. Une discussion à deux porte
@@ -214,6 +227,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     val etat: StateFlow<EtatCompte> = _etat.asStateFlow()
 
     private val _telephones = MutableStateFlow(runCatching { telephonesEnregistres() }.getOrDefault(emptyList()))
+
+    private val _etatLocal = MutableStateFlow(runCatching { lireEtatLocal() }.getOrDefault(EtatLocalInternet()))
+
+    /** Épingle et archive des conversations Internet seules, gardées sur ce téléphone (voir [EtatLocalInternet]). */
+    val etatLocal: StateFlow<EtatLocalInternet> = _etatLocal.asStateFlow()
 
     /** Numéros vérifiés du compte (+261...), le principal d'abord : jusqu'à deux pour un téléphone à double SIM. */
     val telephones: StateFlow<List<String>> = _telephones.asStateFlow()
@@ -280,6 +298,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         if (um == null || um.isUserUnlocked) {
             // Préférences en stockage chiffré : lues seulement après le premier déverrouillage.
             _contacts.value = runCatching { lireCacheDecouverte().trouves }.getOrDefault(emptyMap())
+            _etatLocal.value = runCatching { lireEtatLocal() }.getOrDefault(_etatLocal.value)
             scope.launch { runCatching { restaurer() } }
         }
     }
@@ -686,6 +705,48 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         Journal.event("internet_deconnexion", "")
     }
 
+    /** Nom d'utilisateur du compte, retenu à la dernière lecture du profil (vide s'il n'est pas encore choisi). */
+    fun pseudo(): String = runCatching { prefs.getString(CLE_PSEUDO, "").orEmpty() }.getOrDefault("")
+
+    /**
+     * Supprime le compte sur le serveur (messages relayés, contacts, groupes, copies web, appareils),
+     * puis tout ce qu'il laisse sur ce téléphone : session, base des discussions, clés, préférences.
+     * Le serveur exige la recopie du nom d'utilisateur (route DELETE /api/moi) ; il refuse tant que
+     * le nom ne correspond pas, et rien n'est alors effacé ici. Irréversible.
+     */
+    suspend fun supprimerCompte(confirmation: String): Resultat {
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        val id = moiId()
+        try {
+            session.connecte { reseau.api.supprimerCompte(SuppressionCompte(confirmation.trim().lowercase())) }.getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_compte", "suppression refusee : " + e.javaClass.simpleName)
+            return echec(e)
+        }
+        // Le compte n'existe plus : seul Firebase, local, reste à couper (le serveur a déjà oublié le jeton).
+        prefs.edit().putBoolean(CLE_NOTIFICATIONS, false).apply()
+        runCatching {
+            val messagerie = FirebaseMessaging.getInstance()
+            runCatching { messagerie.unsubscribeFromTopic(SUJET_ANNONCES).attendre() }
+            runCatching { messagerie.deleteToken().attendre() }
+            messagerie.isAutoInitEnabled = false
+        }
+        val ouvert = espace.value
+        // Fermeture de la session d'abord : le temps réel s'arrête et plus rien n'écrit dans la base.
+        session.oublier()
+        ouvert?.base?.close()
+        if (id != null) {
+            withContext(Dispatchers.IO) {
+                contexte.deleteDatabase("unichat-$id.db")
+                File(contexte.filesDir, "trousseau/$id").deleteRecursively()
+            }
+        }
+        Journal.event("internet_compte", "supprime")
+        return Resultat.Reussi
+    }
+
     // --- Découverte des contacts ---------------------------------------------------------
 
     /**
@@ -909,6 +970,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     fun supprimerConversation(utilisateurId: String?, groupeId: String?) {
         val e = espace.value ?: return
         conversationDe(e, utilisateurId, groupeId)?.let { e.base.supprimerConversationLocale(it) }
+        val cle = groupeId?.let { AdresseInterne.groupe(it) } ?: utilisateurId?.let { AdresseInterne.compte(it) }
+        if (cle != null) changerEtatLocal { it.oublier(listOf(cle)) }
     }
 
     /** Sourdine de la discussion, suivie dans la base (réglage partagé avec mes autres appareils, comme sur le web). */
@@ -1092,6 +1155,82 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    // --- Gestion d'un groupe --------------------------------------------------------------
+
+    /** Le groupe tel que le serveur le décrit (membres, rôles), rangé aussi dans la base. */
+    suspend fun infosGroupe(groupeId: String): ResultatInfosGroupe = gererGroupe { e ->
+        session.connecte { reseau.api.groupe(groupeId) }.getOrThrow().also { e.annuaire.rangerGroupe(it) }
+    }
+
+    /** Renomme le groupe : réservé aux administrateurs, le serveur tranche et son message est rendu tel quel. */
+    suspend fun renommerGroupe(groupeId: String, nom: String): ResultatInfosGroupe = gererGroupe { e ->
+        val propre = nom.trim()
+        if (propre.isEmpty()) throw ErreurSaisie(contexte.getString(R.string.internet_groupe_nom_requis))
+        session.connecte { reseau.api.majGroupe(groupeId, MajGroupe(propre.take(NOM_GROUPE_MAX))) }.getOrThrow().also { e.annuaire.rangerGroupe(it) }
+    }
+
+    /** Ajoute des comptes : le serveur n'admet que mes contacts, chacun est donc d'abord ajouté à ma liste (sans effet s'il y est déjà). */
+    suspend fun ajouterMembres(groupeId: String, comptes: Collection<String>): ResultatInfosGroupe = gererGroupe { e ->
+        val ids = comptes.distinct().filter { it != moiId() }
+        if (ids.isEmpty()) throw ErreurSaisie(contexte.getString(R.string.internet_groupe_membres_requis))
+        for (id in ids) session.connecte { reseau.api.ajouterContact(AjoutContact(id)) }.getOrThrow()
+        session.connecte { reseau.api.ajouterMembres(groupeId, AjoutMembres(ids)) }.getOrThrow().also { e.annuaire.rangerGroupe(it) }
+    }
+
+    /** Retire un membre (administrateur) ; le groupe est relu ensuite, la route ne renvoie rien. */
+    suspend fun retirerMembre(groupeId: String, membreId: String): ResultatInfosGroupe = gererGroupe { e ->
+        session.connecte { reseau.api.retirerMembre(groupeId, membreId) }.getOrThrow()
+        session.connecte { reseau.api.groupe(groupeId) }.getOrThrow().also { e.annuaire.rangerGroupe(it) }
+    }
+
+    suspend fun nommerAdmin(groupeId: String, membreId: String): ResultatInfosGroupe = gererGroupe { e ->
+        session.connecte { reseau.api.nommerAdmin(groupeId, membreId) }.getOrThrow().also { e.annuaire.rangerGroupe(it) }
+    }
+
+    /**
+     * Quitte le groupe. Les messages ne seraient plus renvoyés ici : la discussion est aussi
+     * retirée de ce téléphone, sans quoi elle resterait en liste sans pouvoir recevoir ni envoyer.
+     */
+    suspend fun quitterGroupe(groupeId: String): Resultat {
+        val moi = moiId() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        return try {
+            val e = ouvrirEspace() ?: return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+            session.connecte { reseau.api.retirerMembre(groupeId, moi) }.getOrThrow()
+            e.annuaire.quitterGroupe(groupeId)
+            e.base.supprimerConversationLocale("g:$groupeId")
+            changerEtatLocal { it.oublier(listOf(AdresseInterne.groupe(groupeId))) }
+            Journal.event("internet_groupe", "quitte")
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_groupe", e.javaClass.simpleName)
+            echec(e)
+        }
+    }
+
+    private suspend fun gererGroupe(bloc: suspend (EspaceCompte) -> JsonObject): ResultatInfosGroupe {
+        if (!connecte() || !_messagerieAutorisee.value) return ResultatInfosGroupe.Echec(contexte.getString(R.string.internet_non_connecte))
+        return try {
+            val e = ouvrirEspace() ?: return ResultatInfosGroupe.Echec(contexte.getString(R.string.internet_non_connecte))
+            ResultatInfosGroupe.Ok(lireInfosGroupe(bloc(e)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ErreurSaisie) {
+            ResultatInfosGroupe.Echec(e.message.orEmpty())
+        } catch (e: Exception) {
+            Journal.event("internet_groupe", e.javaClass.simpleName)
+            ResultatInfosGroupe.Echec(messageErreur(contexte, e))
+        }
+    }
+
+    // --- Épingle et archive locales --------------------------------------------------------
+
+    fun epinglerLocalement(cles: Collection<String>, epingler: Boolean) = changerEtatLocal { it.epingler(cles, epingler) }
+
+    fun archiverLocalement(cles: Collection<String>, archiver: Boolean) = changerEtatLocal { it.archiver(cles, archiver) }
+
     // --- Temps réel ---------------------------------------------------------------------
 
     /**
@@ -1137,7 +1276,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             .filterNot { e.base.muette(it.texte("conversation")) }
             .map { m ->
                 val auteur = m.texte("de")
-                MessageRecu(m.texte("id"), auteur, e.annuaire.nomPersonne(auteur) ?: "", m.texte("texte"), m.entier("le") ?: 0L)
+                val groupe = m.texte("conversation").takeIf { it.startsWith("g:") }?.removePrefix("g:")
+                MessageRecu(
+                    m.texte("id"), auteur, e.annuaire.nomPersonne(auteur) ?: "", m.texte("texte"), m.entier("le") ?: 0L,
+                    groupeId = groupe, nomGroupe = groupe?.let { e.annuaire.nomGroupe(it) }.orEmpty(),
+                )
             }
     }
 
@@ -1228,6 +1371,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             .putString(CLE_NUMERO, numero)
             .putString(CLE_TELEPHONES, telephones.joinToString(","))
             .putString(CLE_NOM, moi.nom)
+            .putString(CLE_PSEUDO, moi.pseudo.orEmpty())
             .putBoolean(CLE_NOM_REQUIS, nomRequis)
             .apply()
         // Le numéro d'abord : un compte Google qui arrive sans numéro est invité à l'associer
@@ -1237,6 +1381,17 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             nomRequis -> EtatCompte.NomRequis(moi.id, numero)
             else -> EtatCompte.Connecte(moi.id, numero, moi.nom)
         }
+    }
+
+    private fun lireEtatLocal() = EtatLocalInternet(
+        epinglees = prefs.getStringSet(CLE_EPINGLEES, null).orEmpty().toSet(),
+        archivees = prefs.getStringSet(CLE_ARCHIVEES, null).orEmpty().toSet(),
+    )
+
+    private fun changerEtatLocal(f: (EtatLocalInternet) -> EtatLocalInternet) {
+        val nouveau = f(_etatLocal.value)
+        _etatLocal.value = nouveau
+        prefs.edit().putStringSet(CLE_EPINGLEES, nouveau.epinglees).putStringSet(CLE_ARCHIVEES, nouveau.archivees).apply()
     }
 
     private fun telephonesEnregistres(): List<String> {
@@ -1286,6 +1441,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         demande = null
         _numeroSecondaire.value = null
         _telephones.value = emptyList()
+        _etatLocal.value = EtatLocalInternet()
         prefs.edit().clear().apply()
         _etat.value = EtatCompte.Deconnecte
     }
@@ -1298,6 +1454,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         /** Plus grande date qu'un JavaScript sait lire : la sourdine du web la prend pour « sans fin ». */
         const val SOURDINE_SANS_FIN = 8_640_000_000_000_000L
         const val CLE_NOM = "compte_nom"
+        const val CLE_PSEUDO = "compte_pseudo"
+        const val CLE_EPINGLEES = "conversations_epinglees"
+        const val CLE_ARCHIVEES = "conversations_archivees"
         const val CLE_NOM_REQUIS = "compte_nom_requis"
         const val CLE_SANS_NUMERO = "compte_sans_numero"
         const val CLE_DECOUVERTE = "decouverte"
@@ -1307,6 +1466,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val NOM_GROUPE_MAX = 100
     }
 }
+
+/** Une saisie refusée avant tout appel au serveur : son message est déjà en langue de l'interface. */
+private class ErreurSaisie(message: String) : Exception(message)
 
 /** Une Task de Google Play Services attendue comme une fonction suspendue, sans bibliothèque de plus. */
 private suspend fun <T> Task<T>.attendre(): T = suspendCancellableCoroutine { suite ->

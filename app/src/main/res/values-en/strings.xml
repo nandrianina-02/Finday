@@ -15,7 +15,6 @@
     <string name="common_close">Close</string>
     <string name="common_retry">Retry</string>
     <string name="common_more">More options</string>
-    <string name="common_search">Search</string>
     <string name="common_search_hint">Search contacts, messages, numbers</string>
     <string name="common_clear">Clear</string>
     <string name="common_copy">Copy</string>
@@ -26,14 +25,12 @@
     <string name="common_add_contact">Add to contacts</string>
     <string name="common_block">Block</string>
     <string name="common_unblock">Unblock</string>
-    <string name="common_unknown">Unknown number</string>
     <string name="common_private_number">Private number</string>
     <string name="common_loading">Loading</string>
     <string name="common_error">Something went wrong.</string>
     <string name="common_unavailable">Not available on this device</string>
     <string name="common_today">Today</string>
     <string name="common_yesterday">Yesterday</string>
-    <string name="common_now">Just now</string>
     <string name="common_selected">%1$d selected</string>
     <string name="common_select_all">Select all</string>
     <string name="common_confirm_delete_title">Delete permanently?</string>

@@ -17,7 +17,6 @@
     <string name="common_close">Fermer</string>
     <string name="common_retry">Réessayer</string>
     <string name="common_more">Plus d\'options</string>
-    <string name="common_search">Rechercher</string>
     <string name="common_search_hint">Rechercher contacts, messages, numéros</string>
     <string name="common_clear">Effacer</string>
     <string name="common_copy">Copier</string>
@@ -28,14 +27,12 @@
     <string name="common_add_contact">Ajouter aux contacts</string>
     <string name="common_block">Bloquer</string>
     <string name="common_unblock">Débloquer</string>
-    <string name="common_unknown">Numéro inconnu</string>
     <string name="common_private_number">Numéro masqué</string>
     <string name="common_loading">Chargement</string>
     <string name="common_error">Une erreur est survenue.</string>
     <string name="common_unavailable">Indisponible sur cet appareil</string>
     <string name="common_today">Aujourd\'hui</string>
     <string name="common_yesterday">Hier</string>
-    <string name="common_now">À l\'instant</string>
     <string name="common_selected">%1$d sélectionné(s)</string>
     <string name="common_select_all">Tout sélectionner</string>
     <string name="common_confirm_delete_title">Supprimer définitivement ?</string>

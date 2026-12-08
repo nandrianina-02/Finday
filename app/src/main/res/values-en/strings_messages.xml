@@ -113,10 +113,6 @@
     <string name="msg_mms_needs_data">MMS use mobile data.</string>
     <string name="msg_attach">Attach a photo</string>
     <string name="msg_attach_remove">Remove attachment</string>
-    <string name="msg_mms_too_big">Image too large for an MMS, even when reduced.</string>
-    <string name="msg_mms_send_failed">The MMS could not be sent.</string>
-    <string name="msg_open_attachment">Open</string>
-    <string name="msg_mms_label">MMS</string>
     <string name="msg_pane_empty_title">No conversation open</string>
     <string name="msg_pane_empty_text">Pick a conversation from the list.</string>
     <!-- Pièces jointes et partage (CDC 7, 8) -->

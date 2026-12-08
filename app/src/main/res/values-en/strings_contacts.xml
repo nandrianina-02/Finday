@@ -18,7 +18,6 @@
     <string name="contact_export_done">Export complete</string>
     <string name="contact_export_failed">Export failed.</string>
     <string name="contact_deleted">%1$d contact(s) deleted</string>
-    <string name="contact_index">Alphabetical index</string>
     <string name="contact_export_file">contacts.vcf</string>
 
     <string name="contact_not_found">This contact no longer exists</string>

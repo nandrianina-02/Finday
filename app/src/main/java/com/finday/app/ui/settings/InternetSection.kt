@@ -29,13 +29,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -99,6 +104,8 @@ internal fun InternetSection() {
     var enCours by remember { mutableStateOf(false) }
     var erreur by remember { mutableStateOf<String?>(null) }
     var confirmeDeconnexion by remember { mutableStateOf(false) }
+    // Suppression du compte : le serveur exige la recopie du nom d'utilisateur.
+    var suppressionOuverte by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf(internet.notificationsActivees()) }
     val syncActive by c.findayWeb.syncActive.collectAsStateWithLifecycle()
     val configFinday by c.findayWeb.config.collectAsStateWithLifecycle()
@@ -250,6 +257,85 @@ internal fun InternetSection() {
             confirmLabel = stringResource(R.string.internet_logout),
             onConfirm = { scope.launch { internet.deconnecter() } },
             onDismiss = { confirmeDeconnexion = false },
+        )
+    }
+
+    if (suppressionOuverte) {
+        var saisie by remember { mutableStateOf("") }
+        var suppressionEnCours by remember { mutableStateOf(false) }
+        var erreurSuppression by remember { mutableStateOf<String?>(null) }
+        var reconnexionSuppression by remember { mutableStateOf(false) }
+        val pseudo = remember { internet.pseudo() }
+        val correspond = if (pseudo.isNotEmpty()) saisie.trim().equals(pseudo, ignoreCase = true) else saisie.isNotBlank()
+        AlertDialog(
+            onDismissRequest = { if (!suppressionEnCours) suppressionOuverte = false },
+            title = { Text(stringResource(R.string.internet_delete_title), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column(Modifier.animateContentSize(tween(200))) {
+                    Text(stringResource(R.string.internet_delete_text), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = saisie,
+                        onValueChange = { saisie = it.take(60); erreurSuppression = null; reconnexionSuppression = false },
+                        label = { Text(stringResource(R.string.internet_username)) },
+                        supportingText = if (pseudo.isNotEmpty()) {
+                            { Text(stringResource(R.string.internet_delete_recopier, pseudo)) }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        enabled = !suppressionEnCours,
+                        isError = erreurSuppression != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (reconnexionSuppression) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.internet_delete_relogin), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                        // Déconnecter ramène à l'écran de connexion : la personne se reconnecte aussitôt.
+                        TextButton(onClick = { scope.launch { internet.deconnecter() } }) {
+                            Icon(Icons.Outlined.Logout, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.internet_use_phone_relogin_action))
+                        }
+                    } else {
+                        erreurSuppression?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    if (suppressionEnCours) {
+                        Spacer(Modifier.height(12.dp))
+                        FindayLoader(size = 24.dp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = correspond && !suppressionEnCours,
+                    onClick = {
+                        suppressionEnCours = true
+                        erreurSuppression = null
+                        scope.launch {
+                            when (val r = internet.supprimerCompte(saisie)) {
+                                Resultat.Reussi -> {
+                                    haptics.confirm()
+                                    // La session est fermée : l'écran repasse à l'état déconnecté.
+                                    suppressionOuverte = false
+                                }
+                                is Resultat.Echec -> {
+                                    haptics.reject()
+                                    if (r.code == "reconnexion_requise") reconnexionSuppression = true else erreurSuppression = r.message
+                                    suppressionEnCours = false
+                                }
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.internet_delete_confirm), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !suppressionEnCours, onClick = { suppressionOuverte = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
         )
     }
 
@@ -646,6 +732,15 @@ internal fun InternetSection() {
                         subtitle = stringResource(R.string.internet_logout_hint),
                         icon = Icons.Outlined.Logout,
                         onClick = { confirmeDeconnexion = true },
+                    )
+                }
+                item {
+                    SettingRow(
+                        title = stringResource(R.string.internet_delete_title),
+                        subtitle = stringResource(R.string.internet_delete_hint),
+                        icon = Icons.Outlined.DeleteForever,
+                        danger = true,
+                        onClick = { suppressionOuverte = true },
                     )
                 }
             }

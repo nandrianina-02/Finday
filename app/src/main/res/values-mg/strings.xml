@@ -15,7 +15,6 @@
     <string name="common_close">Hanidy</string>
     <string name="common_retry">Andramo indray</string>
     <string name="common_more">Safidy hafa</string>
-    <string name="common_search">Hikaroka</string>
     <string name="common_search_hint">Hikaroka mpifandray, hafatra, laharana</string>
     <string name="common_clear">Hamafa</string>
     <string name="common_copy">Handika</string>
@@ -26,14 +25,12 @@
     <string name="common_add_contact">Ampidiro ao amin\'ny mpifandray</string>
     <string name="common_block">Hanakana</string>
     <string name="common_unblock">Hanaisotra ny fanakanana</string>
-    <string name="common_unknown">Laharana tsy fantatra</string>
     <string name="common_private_number">Laharana miafina</string>
     <string name="common_loading">Eo am-pakana</string>
     <string name="common_error">Nisy olana nitranga.</string>
     <string name="common_unavailable">Tsy misy amin\'ity finday ity</string>
     <string name="common_today">Androany</string>
     <string name="common_yesterday">Omaly</string>
-    <string name="common_now">Vao izao</string>
     <string name="common_selected">%1$d voafantina</string>
     <string name="common_select_all">Safidio daholo</string>
     <string name="common_confirm_delete_title">Hofafana tanteraka ve?</string>

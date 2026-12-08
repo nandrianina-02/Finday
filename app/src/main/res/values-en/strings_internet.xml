@@ -19,10 +19,6 @@
     <string name="internet_phone_hint">Android does not know your SIM card number: enter it. The verification code will arrive by SMS on this phone, so the phone must carry this number.</string>
     <string name="internet_send_code">Get the code</string>
     <string name="internet_code_sent">Code sent by SMS to %1$s. Finday reads it as soon as it arrives.</string>
-    <string name="internet_code">Code received</string>
-    <string name="internet_code_hint">Filled in automatically if Finday is your SMS app.</string>
-    <string name="internet_verify">Verify</string>
-    <string name="internet_other_number">Other number</string>
     <string name="internet_name_intro">Last step: the name your contacts will see, and a username.</string>
     <string name="internet_name">Display name</string>
     <string name="internet_username">Username</string>
@@ -44,7 +40,6 @@
     <string name="internet_channel_sms">SMS</string>
     <string name="internet_channel_toggle">Change sending channel</string>
     <string name="internet_sent_by_sms">No Internet: message sent by SMS.</string>
-    <string name="internet_badge">Reachable over the Internet</string>
     <string name="internet_google_aucun_compte">No Google account is available on this phone. Add one in Android settings.</string>
     <string name="internet_google_indisponible">Google could not open the sign-in. Try again.</string>
     <string name="internet_google_sans_identite">Google answered without an identity. Try again.</string>
@@ -191,4 +186,32 @@
     <string name="internet_sim2_remove">Remove</string>
     <string name="internet_sim2_remove_title">Remove this number?</string>
     <string name="internet_sim2_remove_text">%1$s will no longer be attached to your account. Your contacts will no longer find you by this number.</string>
+    <string name="internet_delete_title">Delete my Internet account</string>
+    <string name="internet_delete_hint">Erases the account, its contacts, its groups and the web copies</string>
+    <string name="internet_delete_text">The account is deleted from the server with its contacts, its groups and the web sync copies. The Internet conversations and the keys on this phone are erased too. This cannot be undone. Your SMS are not affected.</string>
+    <string name="internet_delete_recopier">Type %1$s to confirm.</string>
+    <string name="internet_delete_confirm">Delete account</string>
+    <string name="internet_delete_relogin">To delete the account, your sign-in must be recent. Sign in again, then retry.</string>
+    <string name="internet_groupe_infos">Group info</string>
+    <string name="internet_groupe_renommer">Rename group</string>
+    <string name="internet_groupe_admin_requis">Only administrators can rename the group and manage its members.</string>
+    <string name="internet_groupe_recharger">Try again</string>
+    <string name="internet_groupe_ajouter">Add members</string>
+    <string name="internet_groupe_ajouter_aucun">No other contact can be reached over the Internet.</string>
+    <string name="internet_groupe_ajouter_action">Add</string>
+    <string name="internet_groupe_membres_titre">Members</string>
+    <string name="internet_groupe_admin">Administrator</string>
+    <string name="internet_groupe_vous">%1$s (you)</string>
+    <string name="internet_groupe_nommer_admin">Make administrator</string>
+    <string name="internet_groupe_retirer">Remove from group</string>
+    <string name="internet_groupe_retirer_titre">Remove this member?</string>
+    <string name="internet_groupe_retirer_texte">%1$s will no longer receive the group\'s messages.</string>
+    <string name="internet_groupe_quitter">Leave group</string>
+    <string name="internet_groupe_quitter_titre">Leave %1$s?</string>
+    <string name="internet_groupe_quitter_texte">You will no longer receive the group\'s messages and the conversation will be deleted from this phone.</string>
+    <string name="internet_notif_groupe_ligne">%1$s: %2$s</string>
+    <plurals name="internet_groupe_membres_compte">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
 </resources>

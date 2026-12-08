@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Category
@@ -562,6 +563,16 @@ fun ConversationScreen(
                             }
                             }
                             if (seulInternet) {
+                                vm.groupeId?.let { gid ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.internet_groupe_infos)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                        onClick = {
+                                            menu = false
+                                            nav.groupInfo(gid)
+                                        },
+                                    )
+                                }
                                 // Données Internet sur le téléphone : sourdine et suppression locales, sans rôle SMS.
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (coupees) R.string.msg_unmute else R.string.msg_mute)) },

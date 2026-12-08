@@ -62,6 +62,9 @@ internal class ConversationViewModel(
     val internetSeul: Boolean = idCompteInterne != null || idGroupe != null
     val estGroupe: Boolean = idGroupe != null
 
+    /** Identifiant du groupe Internet, pour ouvrir ses infos. */
+    val groupeId: String? = idGroupe
+
     /** Nom UniChat du compte ou nom du groupe, quand la conversation est interne. */
     val nomInterne: StateFlow<String?> = when {
         idGroupe != null -> c.internet.nomGroupe(idGroupe)

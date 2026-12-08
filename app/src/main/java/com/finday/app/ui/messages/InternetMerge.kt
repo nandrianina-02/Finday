@@ -11,6 +11,7 @@ import com.finday.app.R
 import com.finday.app.unichat.AdresseInterne
 import com.finday.app.unichat.ConversationInternet
 import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.EtatLocalInternet
 import com.finday.app.unichat.EtatMessageInternet
 import com.finday.app.unichat.MessageInternet
 import com.finday.app.unichat.ResultatRecherche
@@ -53,8 +54,10 @@ internal fun MessageInternet.versMessage(threadId: Long, numero: String, auteurS
  * comme une conversation de plus (identifiant négatif, sans fil SMS). Un compte
  * sans numéro connu et un groupe Internet y figurent aussi, à une adresse interne.
  */
-internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>?> =
-    combine(c.sms.conversations, c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.contactsInternet, c.internet.etat) { sms, internet, groupes, contacts, etat ->
+internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>?> {
+    // L'état du compte et l'épingle/archive locale voyagent ensemble : combine n'accepte que cinq flux typés.
+    val compte = combine(c.internet.etat, c.internet.etatLocal) { etat, local -> etat to local }
+    return combine(c.sms.conversations, c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.contactsInternet, compte) { sms, internet, groupes, contacts, (etat, local) ->
         if (sms == null) return@combine null
         if (etat !is EtatCompte.Connecte || (internet.isEmpty() && groupes.isEmpty())) return@combine sms
         // Un compte peut avoir deux numéros dans le répertoire (double SIM) : aucun n'est perdu.
@@ -93,6 +96,7 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
                 contactId = contact?.id,
                 photoUri = contact?.photoUri,
                 inconnu = contact == null,
+                local = local,
             )
         }
         // Un compte qui a écrit sans être rattaché à un numéro (ni répertoire, ni conversation SMS) :
@@ -105,11 +109,12 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
                 contactId = null,
                 photoUri = null,
                 inconnu = false,
+                local = local,
             )
         }
         val enGroupe = groupes.map { g ->
             Conversation(
-                threadId = -(abs(("g:" + g.id).hashCode().toLong()) + 1),
+                threadId = threadIdGroupe(g.id),
                 addresses = listOf(AdresseInterne.groupe(g.id)),
                 title = g.nom.ifBlank { c.context.getString(R.string.internet_groupe_sans_nom) },
                 contactId = null,
@@ -118,8 +123,8 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
                 date = g.date,
                 unread = g.nonLus,
                 messageCount = 1,
-                pinned = false,
-                archived = false,
+                pinned = local.epingle(AdresseInterne.groupe(g.id)),
+                archived = local.archivee(AdresseInterne.groupe(g.id)),
                 spam = false,
                 category = Category.PERSONAL,
                 isUnknown = false,
@@ -132,6 +137,12 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
             compareByDescending<Conversation> { it.pinned }.thenByDescending { it.date },
         )
     }
+}
+
+/** Identifiants négatifs : une conversation sans fil SMS n'a pas de thread Android, on en dérive un du compte ou du groupe. */
+internal fun threadIdCompte(utilisateurId: String): Long = -(abs(utilisateurId.hashCode().toLong()) + 1)
+
+internal fun threadIdGroupe(groupeId: String): Long = -(abs(("g:" + groupeId).hashCode().toLong()) + 1)
 
 /** Conversation sans fil SMS : identifiant négatif dérivé du compte, ouverte par son adresse. */
 private fun conversationInternet(
@@ -141,8 +152,9 @@ private fun conversationInternet(
     contactId: Long?,
     photoUri: String?,
     inconnu: Boolean,
+    local: EtatLocalInternet,
 ): Conversation = Conversation(
-    threadId = -(abs(ic.utilisateurId.hashCode().toLong()) + 1),
+    threadId = threadIdCompte(ic.utilisateurId),
     addresses = listOf(adresse),
     title = titre,
     contactId = contactId,
@@ -151,8 +163,8 @@ private fun conversationInternet(
     date = ic.date,
     unread = ic.nonLus,
     messageCount = 1,
-    pinned = false,
-    archived = false,
+    pinned = local.epingle(AdresseInterne.compte(ic.utilisateurId)),
+    archived = local.archivee(AdresseInterne.compte(ic.utilisateurId)),
     spam = false,
     category = Category.PERSONAL,
     isUnknown = inconnu,
