@@ -124,9 +124,9 @@ fun SettingRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
     /** Action irréversible : titre et icône prennent la couleur d'erreur du thème. */
     danger: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     SettingRowLayout(
         title, subtitle, icon, enabled,
