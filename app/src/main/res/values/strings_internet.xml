@@ -144,6 +144,9 @@
     <string name="internet_invite_texte">J\'utilise Finday pour mes messages et mes appels. Installe-le ici : %1$s</string>
     <string name="internet_groupe_sans_nom">Groupe Internet</string>
     <string name="internet_groupe_sous_titre">Groupe Internet</string>
+    <string name="msg_status_seen">Vu</string>
+    <string name="internet_ecrit">écrit…</string>
+    <string name="internet_ecrit_groupe">%1$s écrit…</string>
     <string name="internet_groupe_evenement">Activité du groupe</string>
     <string name="internet_auteur_inconnu">Membre du groupe</string>
     <string name="internet_groupe_creer">Créer un groupe Internet</string>

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.finday.app.Channels
 import com.finday.app.MainActivity
@@ -18,7 +19,6 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
 
 /**
  * Réveil par Firebase. Le serveur n'envoie jamais le texte d'un message : le
@@ -72,12 +72,6 @@ class FindayMessagingService : FirebaseMessagingService() {
         if (!peutNotifier()) return
         val reglages = runBlocking { applicationContext.app.prefs.current() }
         val generique = getString(R.string.internet_notif_nouveau_message)
-        val ouvrir = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         val publique = NotificationCompat.Builder(this, Channels.MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
@@ -108,16 +102,14 @@ class FindayMessagingService : FirebaseMessagingService() {
                 }
             }
             val texte = if (avecApercu) ligne(dernier) else generique
-            val ouvrirIci = if (groupe != null) {
-                PendingIntent.getActivity(
-                    this,
-                    identifiant(cle),
-                    MainActivity.groupIntent(this, AdresseInterne.groupe(groupe)),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-            } else {
-                ouvrir
-            }
+            // La notification ouvre la conversation : le groupe, ou le fil du correspondant (SMS fusionné s'il a un numéro).
+            val adresse = if (groupe != null) AdresseInterne.groupe(groupe) else adresseDirecte(dernier.utilisateurId)
+            val ouvrirIci = PendingIntent.getActivity(
+                this,
+                identifiant(cle),
+                MainActivity.groupIntent(this, adresse),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
             val notification = NotificationCompat.Builder(this, Channels.MESSAGES)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
@@ -134,13 +126,58 @@ class FindayMessagingService : FirebaseMessagingService() {
                 .setPublicVersion(publique)
                 .setContentIntent(ouvrirIci)
                 .setAutoCancel(true)
+                .addAction(actionRepondre(cle, dernier.utilisateurId, groupe))
+                .addAction(actionLu(cle, dernier.utilisateurId, groupe))
                 .build()
             NotificationManagerCompat.from(this).notify(identifiant(cle), notification)
         }
     }
 
-    /** Stable par discussion (les suivants remplacent la précédente), hors des plages d'identifiants de NotificationIds. */
-    private fun identifiant(discussion: String): Int = 2_000_000 + abs(discussion.hashCode() % 1_000_000)
+    /** Numéro qui porte la conversation du correspondant, sinon son adresse interne. */
+    private fun adresseDirecte(utilisateurId: String): String {
+        val c = applicationContext.app
+        val dates = c.sms.conversations.value.orEmpty().filter { !it.isGroup }
+            .groupBy { NotificationsInternet.cleNumero(it.address) }.mapValues { (_, l) -> l.maxOf { it.date } }
+        return NotificationsInternet.adresseOuverture(utilisateurId, c.internet.numerosDe(utilisateurId), dates)
+    }
+
+    private fun actionIntent(action: String, cle: String, utilisateurId: String, groupe: String?, code: Int, mutable: Boolean): PendingIntent {
+        val intent = Intent(this, InternetActionReceiver::class.java)
+            .setAction(action)
+            .putExtra(NotificationsInternet.EXTRA_UTILISATEUR, utilisateurId)
+            .putExtra(NotificationsInternet.EXTRA_GROUPE, groupe.orEmpty())
+        val drapeau = if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(this, NotificationsInternet.codeRequete(cle, code), intent, PendingIntent.FLAG_UPDATE_CURRENT or drapeau)
+    }
+
+    /** Réponse directe : le texte part par Internet, dans la même discussion (groupe compris). */
+    private fun actionRepondre(cle: String, utilisateurId: String, groupe: String?): NotificationCompat.Action {
+        val saisie = RemoteInput.Builder(NotificationsInternet.KEY_REPONSE)
+            .setLabel(getString(R.string.msg_notif_reply_hint))
+            .build()
+        return NotificationCompat.Action.Builder(
+            0,
+            getString(R.string.msg_notif_reply),
+            actionIntent(NotificationsInternet.ACTION_REPONDRE, cle, utilisateurId, groupe, 1, mutable = true),
+        )
+            .addRemoteInput(saisie)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .setAllowGeneratedReplies(true)
+            .build()
+    }
+
+    private fun actionLu(cle: String, utilisateurId: String, groupe: String?): NotificationCompat.Action =
+        NotificationCompat.Action.Builder(
+            0,
+            getString(R.string.msg_mark_read),
+            actionIntent(NotificationsInternet.ACTION_LU, cle, utilisateurId, groupe, 2, mutable = false),
+        )
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+            .setShowsUserInterface(false)
+            .build()
+
+    private fun identifiant(discussion: String): Int = NotificationsInternet.identifiant(discussion)
 
     private companion object {
         const val DELAI_SYNCHRO = 15_000L

@@ -220,6 +220,7 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_THREAD_ID = "thread_id"
         const val EXTRA_ADDRESS = "address"
 
+        /** Ouvre une conversation Internet par son adresse : numéro (fil SMS fusionné) ou adresse interne (compte sans numéro, groupe). */
         fun groupIntent(context: android.content.Context, adresse: String): Intent =
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_GROUP)

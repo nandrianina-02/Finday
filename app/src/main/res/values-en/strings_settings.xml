@@ -120,6 +120,9 @@
     <string name="set_search_history_clear">Clear search history</string>
     <string name="set_search_history_cleared">History cleared</string>
     <string name="set_your_data">Your data</string>
+    <string name="set_crash_section">Crash reports</string>
+    <string name="set_crash_reports">Send crash reports</string>
+    <string name="set_crash_reports_text">If Finday stops unexpectedly, an anonymous report is sent at the next launch: phone model, Android and Finday versions, names of the functions involved. No message, number, contact or account is included. Off by default.</string>
     <string name="set_your_data_text">Your SMS, calls and contacts stay in Android: Finday reads and changes them with your consent, without copying them. Finday only keeps its own data (settings, encrypted drafts, quick replies, categories), on this phone only.</string>
     <string name="set_finday_data_delete">Delete Finday data</string>
     <string name="set_finday_data_delete_hint">Settings, drafts, quick replies, categories, cache</string>

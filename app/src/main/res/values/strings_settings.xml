@@ -132,6 +132,9 @@
     <string name="set_search_history_clear">Effacer l\'historique de recherche</string>
     <string name="set_search_history_cleared">Historique effacé</string>
     <string name="set_your_data">Vos données</string>
+    <string name="set_crash_section">Rapports de plantage</string>
+    <string name="set_crash_reports">Envoyer les rapports de plantage</string>
+    <string name="set_crash_reports_text">Si Finday s\'arrête, un rapport anonyme est envoyé au lancement suivant : modèle du téléphone, versions d\'Android et de Finday, noms des fonctions en cause. Aucun message, numéro, contact ni compte n\'y figure. Désactivé par défaut.</string>
     <string name="set_your_data_text">Vos SMS, appels et contacts restent dans Android : Finday les lit et les modifie avec votre accord, sans les copier. Finday ne garde que ses propres données (réglages, brouillons chiffrés, réponses rapides, catégories), sur ce téléphone uniquement.</string>
     <string name="set_finday_data_delete">Supprimer les données de Finday</string>
     <string name="set_finday_data_delete_hint">Réglages, brouillons, réponses rapides, catégories, cache</string>

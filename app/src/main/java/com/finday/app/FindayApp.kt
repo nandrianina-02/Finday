@@ -95,6 +95,8 @@ class FindayApp : Application() {
         // Journal.init lit et écrit dans filesDir, indisponible avant le premier
         // déverrouillage ; ses écritures sont protégées par runCatching.
         Journal.init(this)
+        // Rapports de plantage facultatifs (FINDAY.md 11) : le fichier est écrit ici, l'envoi dépend du réglage.
+        runCatching { com.finday.app.core.crash.Plantages.installer(this) }
         container = AppContainer(this)
         createChannels()
         publishShortcuts()
@@ -112,6 +114,7 @@ class FindayApp : Application() {
         container.scope.launch {
             runCatching { com.finday.app.core.update.Updates.scheduleFromSettings(this@FindayApp) }
             runCatching { com.finday.app.core.update.Updates.nettoyer(this@FindayApp) }
+            runCatching { com.finday.app.core.crash.Plantages.traiterAuLancement(this@FindayApp, container.prefs) }
             runCatching { com.finday.app.data.backup.AutoBackupWorker.scheduleFromSettings(this@FindayApp) }
             runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
             runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }

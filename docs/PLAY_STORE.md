@@ -194,6 +194,15 @@ Google exige de les déclarer).
   | Journal d'appels (Contacts / Journal d'appels) | Oui, chiffré de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
   | Contacts (noms) | Oui, chiffrés de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
   | Identifiants de l'appareil (jeton Firebase) | Oui | Oui (notifications Internet) | Fonctionnement de l'app |
+  | Journaux de plantage (Infos et performances de l'appli) | Oui, anonymes | Oui (désactivés par défaut, réglage « Envoyer les rapports de plantage ») | Analyses (correction des plantages) |
+  | Infos sur l'appareil (Infos et performances de l'appli, Diagnostics) | Oui, avec le rapport de plantage seulement | Oui (même réglage) | Analyses |
+  Rapports de plantage : l'envoi est facultatif, désactivé par défaut, et le
+  rapport ne contient que le modèle du téléphone, les versions de Finday et
+  d'Android, un identifiant aléatoire et des noms de classes et lignes de pile
+  (jamais le message d'une exception, ni contenu, numéro ou compte). Il part
+  sans session, au lancement suivant, et le fichier est effacé une fois accepté
+  ou si le réglage est désactivé. Conservation côté serveur : 30 jours. Ces
+  données ne sont pas liées à l'identité de l'utilisateur.
   Les fragments d'empreinte envoyés pour la découverte des contacts ne
   permettent pas d'identifier un numéro : ils ne constituent pas une collecte
   du répertoire, mais le mentionner dans la description reste prudent.

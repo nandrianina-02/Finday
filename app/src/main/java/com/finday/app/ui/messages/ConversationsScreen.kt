@@ -345,6 +345,8 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                         allPinned = choisies.isNotEmpty() && choisies.all { it.pinned },
                         allSpam = choisies.isNotEmpty() && choisies.all { it.spam },
                         archived = false,
+                        // Spam et conversation privée sont des notions SMS (liste de blocage, base des fils) : sans sens pour une conversation Internet seule.
+                        canSpam = selection.all { it > 0 },
                         canCategorize = choisies.size == 1 && !choisies.first().isGroup && !PhoneNumbers.isInternal(choisies.first().address),
                         canBlock = choisies.any { !it.isGroup && it.address.isNotBlank() && !PhoneNumbers.isInternal(it.address) },
                         onClose = { selection = emptySet() },
@@ -390,9 +392,13 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                                 sourdinePour = selection
                             }
                         },
-                        onPrivate = {
-                            actions.hide(selection, true)
-                            selection = emptySet()
+                        onPrivate = if (selection.all { it > 0 }) {
+                            {
+                                actions.hide(selection, true)
+                                selection = emptySet()
+                            }
+                        } else {
+                            null
                         },
                     )
                 }
@@ -738,6 +744,7 @@ private fun SelectionBar(
     allPinned: Boolean,
     allSpam: Boolean,
     archived: Boolean,
+    canSpam: Boolean = true,
     canCategorize: Boolean,
     canBlock: Boolean,
     onClose: () -> Unit,
@@ -790,7 +797,7 @@ private fun SelectionBar(
                             },
                         )
                     }
-                    if (!archived) {
+                    if (!archived && canSpam) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (allSpam) R.string.msg_not_spam else R.string.msg_report_spam)) },
                             onClick = {
@@ -902,7 +909,8 @@ internal class SelectionActions(
     fun mute(ids: Set<Long>, until: Long) {
         haptics.confirm()
         scope.launch {
-            c.sms.setMuted(ids, until)
+            c.sms.setMuted(ids.filter { it > 0 }, until)
+            couperTout(c, ids, until)
             snackbar.showSnackbar(res.getString(if (until == 0L) R.string.msg_unmuted_done else R.string.msg_muted_done))
         }
     }
@@ -910,7 +918,7 @@ internal class SelectionActions(
     fun hide(ids: Set<Long>, hidden: Boolean) {
         haptics.confirm()
         scope.launch {
-            c.sms.setHidden(ids, hidden)
+            c.sms.setHidden(ids.filter { it > 0 }, hidden)
             ids.forEach { c.messageNotifier.cancel(it) }
             snackbar.showSnackbar(res.getString(if (hidden) R.string.msg_made_private else R.string.msg_made_public))
         }
@@ -919,7 +927,7 @@ internal class SelectionActions(
     fun spam(ids: Set<Long>, spam: Boolean) {
         if (spam) haptics.reject() else haptics.confirm()
         scope.launch {
-            c.sms.setSpam(ids, spam)
+            c.sms.setSpam(ids.filter { it > 0 }, spam)
             snackbar.showSnackbar(res.getString(if (spam) R.string.msg_spam_done else R.string.msg_not_spam_done))
         }
     }

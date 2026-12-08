@@ -303,6 +303,12 @@ internal fun MessageItem(
                                 tint = couleurs.bubbleMeta,
                                 modifier = Modifier.size(13.dp),
                             )
+                            // Lecture accusée par le correspondant : message Internet seulement, jamais un SMS (CDC 9, 14.3).
+                            m.seen -> Text(
+                                stringResource(R.string.msg_status_seen),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = couleurs.bubbleMeta,
+                            )
                             // Accusé de remise affiché seulement s'il a été fourni par l'opérateur (CDC 9).
                             m.delivery == Delivery.DELIVERED -> Text(
                                 stringResource(R.string.msg_status_delivered),

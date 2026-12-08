@@ -212,6 +212,15 @@ internal class ConversationViewModel(
         if (idGroupe == null && utilisateur == null) flowOf(false) else c.internet.notificationsCoupees(utilisateur, idGroupe)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /**
+     * Quelqu'un écrit dans la discussion Internet (signal temps réel, il s'éteint seul) : null si personne,
+     * le prénom de l'auteur dans un groupe, une chaîne vide dans une discussion à deux. Jamais pour un SMS (CDC 14.3).
+     */
+    val ecriture: StateFlow<String?> = contactInternet.flatMapLatest { ci ->
+        val utilisateur = idCompteInterne ?: ci?.utilisateurId
+        if (idGroupe == null && utilisateur == null) flowOf(null) else c.internet.ecriture(utilisateur, idGroupe)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     fun couperNotificationsInternet(couper: Boolean) {
         c.internet.couperNotifications(idCompteInterne ?: contactInternet.value?.utilisateurId, idGroupe, couper)
     }
