@@ -111,6 +111,7 @@ class FindayApp : Application() {
         if (um != null && !um.isUserUnlocked) return
         container.scope.launch {
             runCatching { com.finday.app.core.update.Updates.scheduleFromSettings(this@FindayApp) }
+            runCatching { com.finday.app.core.update.Updates.nettoyer(this@FindayApp) }
             runCatching { com.finday.app.data.backup.AutoBackupWorker.scheduleFromSettings(this@FindayApp) }
             runCatching { com.finday.app.data.birthdays.BirthdayWorker.schedule(this@FindayApp) }
             runCatching { com.finday.app.data.cleanup.MessageCleanup.reschedule(this@FindayApp) }

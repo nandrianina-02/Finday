@@ -256,12 +256,15 @@ class AgentFinday(
         /** Identifiant de la ligne de l'agent dans la liste des conversations : aucun fil SMS ne le porte. */
         const val FIL = Long.MIN_VALUE + 7
 
-        /** Lecture toutes les six heures, seulement avec réseau. */
+        /**
+         * Relève de secours toutes les deux heures, avec réseau. Le réveil principal
+         * est le message Firebase envoyé à chaque annonce et à chaque nouvelle version.
+         */
         fun planifier(context: Context) {
-            val requete = PeriodicWorkRequestBuilder<AgentWorker>(6, TimeUnit.HOURS)
+            val requete = PeriodicWorkRequestBuilder<AgentWorker>(2, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(TRAVAIL, ExistingPeriodicWorkPolicy.KEEP, requete)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(TRAVAIL, ExistingPeriodicWorkPolicy.UPDATE, requete)
         }
     }
 }

@@ -47,6 +47,9 @@ internal sealed interface UpdateStep {
     data class Downloading(val release: Release, val progress: Float) : UpdateStep
     data class DownloadFailed(val release: Release) : UpdateStep
     data class NeedsPermission(val release: Release) : UpdateStep
+
+    /** Déjà téléchargée, pas encore installée : un toucher ouvre l'installation, sans retélécharger. */
+    data class Ready(val release: Release) : UpdateStep
 }
 
 internal class UpdateState(val scope: CoroutineScope) {
@@ -82,11 +85,19 @@ internal fun UpdateRow(state: UpdateState) {
         }
     }
 
+    // À l'ouverture : une version déjà téléchargée et pas encore installée se propose aussitôt.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (state.step != UpdateStep.Idle) return@LaunchedEffect
+        val r = Updates.derniereConnue(context.applicationContext)?.takeIf { it.isNewer } ?: return@LaunchedEffect
+        val pret = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Updates.apkPret(context.applicationContext, r) }
+        if (pret != null && state.step == UpdateStep.Idle) state.step = UpdateStep.Ready(r)
+    }
+
     fun installer(r: Release) {
         haptics.tap()
         state.step = UpdateStep.Downloading(r, -1f)
         state.scope.launch {
-            val apk = Updates.download(context.applicationContext) { p -> state.step = UpdateStep.Downloading(r, p) }
+            val apk = Updates.download(context.applicationContext, r) { p -> state.step = UpdateStep.Downloading(r, p) }
             if (apk == null) {
                 haptics.reject()
                 state.step = UpdateStep.DownloadFailed(r)
@@ -99,7 +110,8 @@ internal fun UpdateRow(state: UpdateState) {
             }
             haptics.confirm()
             Updates.install(context, apk)
-            state.step = UpdateStep.Available(r)
+            // Le fichier reste : si l'installation est remise à plus tard, elle reprend sans téléchargement.
+            state.step = UpdateStep.Ready(r)
         }
     }
 
@@ -123,6 +135,7 @@ internal fun UpdateRow(state: UpdateState) {
             Text(stringResource(R.string.set_update_checking), style = MaterialTheme.typography.bodyLarge)
         }
         is UpdateStep.Available -> Disponible(etape.release, null) { installer(etape.release) }
+        is UpdateStep.Ready -> Disponible(etape.release, null, pret = true) { installer(etape.release) }
         is UpdateStep.DownloadFailed -> Disponible(etape.release, stringResource(R.string.set_update_download_failed)) { installer(etape.release) }
         is UpdateStep.NeedsPermission -> Disponible(etape.release, stringResource(R.string.set_update_install_permission)) { installer(etape.release) }
         is UpdateStep.Downloading -> Column(
@@ -152,7 +165,7 @@ internal fun UpdateRow(state: UpdateState) {
 }
 
 @Composable
-private fun Disponible(r: Release, message: String?, onInstall: () -> Unit) {
+private fun Disponible(r: Release, message: String?, pret: Boolean = false, onInstall: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text(stringResource(R.string.set_update_available, r.versionName), style = MaterialTheme.typography.bodyLarge)
         if (r.notes.isNotBlank()) {
@@ -172,7 +185,7 @@ private fun Disponible(r: Release, message: String?, onInstall: () -> Unit) {
             )
         }
         Button(onClick = onInstall, modifier = Modifier.padding(top = 10.dp)) {
-            Text(stringResource(R.string.set_update_install))
+            Text(stringResource(if (pret) R.string.set_update_install_ready else R.string.set_update_install))
         }
     }
 }

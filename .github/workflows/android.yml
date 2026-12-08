@@ -114,6 +114,23 @@ jobs:
             --notes "Version de test construite depuis ${GITHUB_SHA::7}. Installer finday-test.apk sur le téléphone."
           echo "Lien direct : https://github.com/${GITHUB_REPOSITORY}/releases/download/test/finday-test.apk" >> "$GITHUB_STEP_SUMMARY"
 
+      # Réveille les téléphones (message Firebase) : l'agent Finday annonce la nouvelle
+      # version même application fermée. Sans le secret FINDAY_PUBLICATION_CLE, rien n'est envoyé.
+      - name: Réveil des téléphones
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLE: ${{ secrets.FINDAY_PUBLICATION_CLE }}
+        run: |
+          if [ -n "$CLE" ]; then
+            if curl -fsS -X POST -H "Authorization: Bearer $CLE" https://unichat.unichat-server.workers.dev/api/finday-publication; then
+              echo "Téléphones réveillés pour la nouvelle version." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Réveil non envoyé (serveur injoignable ou clé refusée)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "Secret FINDAY_PUBLICATION_CLE absent : pas de réveil des téléphones." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # Version optimisée (R8), signée avec la clé de publication si les secrets
   # du dépôt la fournissent, sinon avec la clé de test. Sert aussi à mesurer
   # le poids réel de l'APK (cible CDC 19 : moins de 25 Mo).

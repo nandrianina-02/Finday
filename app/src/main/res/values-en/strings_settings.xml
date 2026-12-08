@@ -346,4 +346,5 @@
     <string name="backup_restore_internet_done">%1$d Internet messages restored, %2$d already present.</string>
     <string name="backup_step_reading_internet">Reading Internet messages</string>
     <string name="backup_step_restoring_internet">Restoring Internet messages</string>
+    <string name="set_update_install_ready">Install the downloaded version</string>
 </resources>

@@ -69,7 +69,14 @@ object Updates {
                 if (c.responseCode !in 200..299) return@runCatching null
                 val texte = c.inputStream.bufferedReader().use { it.readText() }
                 val j = JSONObject(texte)
-                Release(j.getInt("versionCode"), j.optString("versionName"), j.optString("notes"))
+                Release(j.getInt("versionCode"), j.optString("versionName"), j.optString("notes")).also { r ->
+                    // Gardée pour retrouver, sans réseau, une version déjà téléchargée mais pas installée.
+                    context.getSharedPreferences(MEMOIRE, Context.MODE_PRIVATE).edit()
+                        .putInt("derniere_code", r.versionCode)
+                        .putString("derniere_nom", r.versionName)
+                        .putString("derniere_notes", r.notes)
+                        .apply()
+                }
             } finally {
                 c.disconnect()
             }
@@ -82,22 +89,50 @@ object Updates {
     private fun apkName(context: Context): String =
         if (context.packageName.endsWith(".test")) "finday-test.apk" else "finday.apk"
 
+    private fun dossier(context: Context) = File(context.cacheDir, "maj").apply { mkdirs() }
+
+    /** Un fichier par version : celui d'une version déjà téléchargée n'est jamais retéléchargé. */
+    private fun fichier(context: Context, r: Release) = File(dossier(context), "finday-${r.versionCode}.apk")
+
+    /**
+     * APK de cette version déjà téléchargé et complet, ou null. Android le
+     * relit : même paquet que l'application et même numéro de version, sinon
+     * le fichier (tronqué, ou d'une autre version) ne compte pas.
+     */
+    fun apkPret(context: Context, r: Release): File? {
+        val f = fichier(context, r)
+        if (!f.isFile || f.length() == 0L) return null
+        val info = runCatching { context.packageManager.getPackageArchiveInfo(f.path, 0) }.getOrNull() ?: return null
+        @Suppress("DEPRECATION")
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        return f.takeIf { info.packageName == context.packageName && code == r.versionCode.toLong() }
+    }
+
     /**
      * Télécharge la nouvelle version dans le cache, en signalant la
-     * progression (0 à 1, ou -1 si la taille est inconnue).
+     * progression (0 à 1, ou -1 si la taille est inconnue). Déjà téléchargée :
+     * rendue tout de suite. Interrompue : reprise là où elle s'était arrêtée
+     * (en-tête Range), au lieu de tout recommencer sur une connexion lente.
      */
-    suspend fun download(context: Context, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
-        val dossier = File(context.cacheDir, "maj").apply { mkdirs() }
-        val cible = File(dossier, apkName(context))
+    suspend fun download(context: Context, r: Release, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
+        apkPret(context, r)?.let { return@withContext it }
+        val cible = fichier(context, r)
+        val partiel = File(dossier(context), cible.name + ".part")
         runCatching {
-            dossier.listFiles()?.forEach { it.delete() }
+            // Les fichiers des autres versions ne servent plus.
+            dossier(context).listFiles()?.filter { it != partiel }?.forEach { it.delete() }
+            val deja = if (partiel.isFile) partiel.length() else 0L
             val c = connexion(BASE + apkName(context))
+            if (deja > 0) c.setRequestProperty("Range", "bytes=$deja-")
             try {
-                if (c.responseCode !in 200..299) return@runCatching null
-                val total = c.contentLengthLong
-                var lu = 0L
+                val code = c.responseCode
+                if (code !in 200..299) return@runCatching null
+                // 206 : le serveur reprend ; 200 : il renvoie tout, on repart de zéro.
+                val reprise = code == 206 && deja > 0
+                val total = c.contentLengthLong.let { if (it > 0) it + (if (reprise) deja else 0L) else -1L }
+                var lu = if (reprise) deja else 0L
                 c.inputStream.use { entree ->
-                    cible.outputStream().use { sortie ->
+                    java.io.FileOutputStream(partiel, reprise).use { sortie ->
                         val tampon = ByteArray(64 * 1024)
                         var dernier = 0L
                         while (true) {
@@ -114,12 +149,36 @@ object Updates {
                         }
                     }
                 }
-                if (total > 0 && lu != total) null else cible
+                if (total > 0 && lu != total) return@runCatching null
+                cible.delete()
+                if (!partiel.renameTo(cible)) return@runCatching null
+                // Fichier complet mais illisible (fiche et APK de versions différentes) : on l'écarte.
+                apkPret(context, r) ?: run {
+                    cible.delete()
+                    null
+                }
             } finally {
                 c.disconnect()
             }
         }.onFailure { Journal.event("mise-a-jour", "téléchargement interrompu : ${it.javaClass.simpleName}") }
             .getOrNull()
+    }
+
+    /** Dernière version publiée connue (lue à la dernière vérification), sans réseau. */
+    fun derniereConnue(context: Context): Release? = runCatching {
+        val m = context.getSharedPreferences(MEMOIRE, Context.MODE_PRIVATE)
+        val code = m.getInt("derniere_code", 0)
+        if (code == 0) null else Release(code, m.getString("derniere_nom", "").orEmpty(), m.getString("derniere_notes", "").orEmpty())
+    }.getOrNull()
+
+    /** Au démarrage : un APK d'une version déjà installée (ou plus ancienne) n'a plus d'usage. */
+    fun nettoyer(context: Context) {
+        runCatching {
+            File(context.cacheDir, "maj").listFiles()?.forEach { f ->
+                val code = Regex("finday-(\\d+)\\.apk").find(f.name)?.groupValues?.get(1)?.toIntOrNull()
+                if (code != null && code <= BuildConfig.VERSION_CODE) f.delete()
+            }
+        }
     }
 
     /** Android demande d'autoriser Finday à installer des applications (une seule fois). */
