@@ -101,8 +101,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.enregistrement.Enregistreur
 import com.finday.app.core.system.Perms
 import com.finday.app.core.theme.FindayTheme
+import com.finday.app.ui.enregistrements.BoutonEnregistrement
+import com.finday.app.ui.enregistrements.rememberBasculeEnregistrement
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.AvatarKind
@@ -334,6 +337,27 @@ private fun OngoingCall(primary: CallInfo, calls: List<CallInfo>, waiting: CallI
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(40.dp))
         CallerHeader(primary, statut, avatarSize = 96.dp)
+
+        // Enregistrement (appel téléphonique : micro seul, haut-parleur activé) ; le voyant reste visible tant qu'il dure.
+        val enregistreur = context.app.enregistreur
+        val etatEnreg by enregistreur.etat.collectAsStateWithLifecycle()
+        val cleEnreg = Enregistreur.cleGsm(primary)
+        val enregistre = etatEnreg.actif && etatEnreg.cle == cleEnreg
+        val basculerEnreg = rememberBasculeEnregistrement(gsm = true, cle = cleEnreg) {
+            enregistreur.demarrerGsm(cleEnreg, if (primary.isHidden) "" else primary.number, !primary.isIncoming)
+        }
+        // Mode automatique (désactivé par défaut) : démarre une fois l'appel décroché.
+        LaunchedEffect(primary.id, primary.isActive) {
+            if (primary.isActive) enregistreur.demarrerAutoGsm(primary)
+        }
+        Spacer(Modifier.height(14.dp))
+        BoutonEnregistrement(
+            actif = enregistre,
+            depuis = etatEnreg.depuis,
+            explication = R.string.enreg_gsm_explication,
+            enabled = primary.isActive || enregistre,
+            onClick = basculerEnreg,
+        )
 
         // Deuxième appel en attente : un tap permute (CDC 4 bis).
         autres.forEach { o ->

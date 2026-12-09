@@ -117,6 +117,7 @@ object Routes {
     const val RECHARGE = "recharge"
     const val STATS = "stats"
     const val STARRED = "starred"
+    const val ENREGISTREMENTS = "enregistrements?numero={numero}"
     const val PRIVATE = "private"
     const val QR = "qr?scan={scan}"
     const val AGENT = "agent"
@@ -177,6 +178,8 @@ class Navigator(val controller: NavHostController) {
     fun recharge() = controller.navigate(Routes.RECHARGE) { launchSingleTop = true }
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
+    /** Enregistrements d'appel ; avec un numéro, seulement ceux de ce correspondant. */
+    fun enregistrements(numero: String? = null) = controller.navigate("enregistrements?numero=${enc(numero)}") { launchSingleTop = true }
     fun agent() = controller.navigate(Routes.AGENT) { launchSingleTop = true }
     fun groupInfo(id: String) = controller.navigate("group_info/${enc(id)}") { launchSingleTop = true }
     fun privateConversations() = controller.navigate(Routes.PRIVATE) { launchSingleTop = true }
@@ -505,6 +508,10 @@ fun FindayNavHost(
                 composable(Routes.RECHARGE) { RechargeScreen() }
                 composable(Routes.STATS) { StatsScreen() }
                 composable(Routes.STARRED) { StarredScreen() }
+                composable(
+                    Routes.ENREGISTREMENTS,
+                    arguments = listOf(navArgument("numero") { type = NavType.StringType; defaultValue = "" }),
+                ) { e -> com.finday.app.ui.enregistrements.EnregistrementsScreen(numero = e.arguments?.getString("numero")?.takeIf { it.isNotEmpty() }) }
                 composable(Routes.AGENT) { com.finday.app.ui.messages.AgentScreen() }
                 composable(Routes.PRIVATE) { PrivateScreen() }
                 composable(

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enregistrement d\'appel : tout reste sur le téléphone. -->
+    <string name="enreg_titre">Enregistrements</string>
+    <string name="enreg_enregistrer">Enregistrer</string>
+    <string name="enreg_arreter">Arrêter</string>
+    <string name="enreg_en_cours">Enregistrement %1$s</string>
+    <string name="enreg_voyant">Enregistrement en cours</string>
+    <string name="enreg_gsm_explication">Appel téléphonique : seul le micro est enregistré. Le haut-parleur est activé pour que votre correspondant soit entendu.</string>
+    <string name="enreg_internet_explication">Les deux voix de l\'appel sont enregistrées.</string>
+    <string name="enreg_avert_titre">Avant d\'enregistrer</string>
+    <string name="enreg_avert_texte">Prévenez votre correspondant avant d\'enregistrer l\'appel. Les règles sur l\'enregistrement d\'une conversation varient selon les pays et les situations. L\'enregistrement reste sur ce téléphone.</string>
+    <string name="enreg_avert_gsm">Pour un appel téléphonique, Android ne permet d\'enregistrer que le micro : le haut-parleur est activé pour capter la voix de votre correspondant. Sans lui, seule votre voix est enregistrée.</string>
+    <string name="enreg_avert_continuer">J\'ai compris</string>
+    <string name="enreg_echec">Enregistrement impossible : le micro est occupé ou indisponible.</string>
+    <string name="enreg_micro_refuse">Sans l\'autorisation du micro, l\'appel ne peut pas être enregistré.</string>
+    <string name="enreg_notif_titre">Enregistrement d\'appel</string>
+    <string name="enreg_notif_texte">Un appel est enregistré sur ce téléphone</string>
+
+    <string name="enreg_vide_titre">Aucun enregistrement</string>
+    <string name="enreg_vide_texte">Les appels enregistrés apparaissent ici, avec le nom, la date et la durée.</string>
+    <string name="enreg_recherche">Rechercher par nom ou numéro</string>
+    <string name="enreg_aucun_resultat">Aucun résultat</string>
+    <string name="enreg_filtre_numero">Appels avec %1$s</string>
+    <string name="enreg_tout_afficher">Tout afficher</string>
+    <string name="enreg_type_gsm">Appel téléphonique, micro</string>
+    <string name="enreg_type_internet">Appel Internet, deux voix</string>
+    <string name="enreg_type_partiel">Appel Internet, une seule voix</string>
+    <string name="enreg_sortant">Sortant</string>
+    <string name="enreg_entrant">Entrant</string>
+    <string name="enreg_lire">Lire</string>
+    <string name="enreg_pause">Pause</string>
+    <string name="enreg_partager">Partager</string>
+    <string name="enreg_copier">Copier vers…</string>
+    <string name="enreg_supprimer">Supprimer</string>
+    <string name="enreg_supprimer_titre">Supprimer cet enregistrement ?</string>
+    <string name="enreg_supprimer_texte">Le fichier audio est effacé de ce téléphone. Cette action est définitive.</string>
+    <string name="enreg_supprime">Enregistrement supprimé</string>
+    <string name="enreg_copie_ok">Enregistrement copié</string>
+    <string name="enreg_copie_echec">Copie impossible</string>
+    <string name="enreg_introuvable">Fichier introuvable ou illisible</string>
+    <string name="enreg_partage_titre">Partager l\'enregistrement</string>
+    <string name="enreg_partage_echec">Fichier introuvable : partage impossible</string>
+    <string name="enreg_rechercher">Rechercher</string>
+    <string name="enreg_fermer_recherche">Fermer la recherche</string>
+
+    <string name="enreg_set_section">Enregistrement des appels</string>
+    <string name="enreg_set_liste_texte">Écouter, partager ou supprimer les appels enregistrés</string>
+    <string name="enreg_set_auto">Enregistrer automatiquement</string>
+    <string name="enreg_auto_non">Désactivé</string>
+    <string name="enreg_auto_tous">Tous les appels</string>
+    <string name="enreg_auto_contacts">Contacts seulement</string>
+    <string name="enreg_auto_inconnus">Inconnus seulement</string>
+    <string name="enreg_set_auto_note">Désactivé par défaut. Un appel téléphonique est enregistré par le micro, haut-parleur activé ; un appel Internet, avec les deux voix. Prévenez toujours votre correspondant.</string>
+    <string name="enreg_set_dossier">Dossier de destination</string>
+    <string name="enreg_dossier_finday">Dossier de Finday</string>
+    <string name="enreg_dossier_finday_texte">Effacé avec l\'application</string>
+    <string name="enreg_dossier_choisir">Choisir un autre dossier…</string>
+</resources>

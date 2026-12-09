@@ -1,9 +1,11 @@
 package com.finday.app.appels
 
 import android.content.Context
+import com.finday.app.core.enregistrement.CaptureInternet
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
+import org.webrtc.AudioTrackSink
 import org.webrtc.DataChannel
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
@@ -40,6 +42,10 @@ class MoteurAudio(
     private var source: AudioSource? = null
     private var piste: AudioTrack? = null
     private var distanteVue = false
+    private var pisteDistante: AudioTrack? = null
+    private val puitsRecu = AudioTrackSink { donnees, _, taux, canaux, trames, _ ->
+        CaptureInternet.recu(donnees, taux, canaux, trames)
+    }
     private val enAttente = mutableListOf<IceCandidate>()
     @Volatile
     private var ferme = false
@@ -75,6 +81,7 @@ class MoteurAudio(
         val p = fabrique.createAudioTrack("finday-voix", s)
         source = s
         piste = p
+        CaptureInternet.microCoupe = false
         pc.addTrack(p, listOf("finday"))
     }
 
@@ -99,7 +106,15 @@ class MoteurAudio(
         override fun onRemoveStream(flux: MediaStream?) {}
         override fun onDataChannel(canal: DataChannel?) {}
         override fun onRenegotiationNeeded() {}
-        override fun onAddTrack(r: RtpReceiver?, flux: Array<out MediaStream>?) {}
+        override fun onAddTrack(r: RtpReceiver?, flux: Array<out MediaStream>?) {
+            // Son du correspondant, pour l'enregistrement d'appel : le puits ne fait rien tant qu'aucun enregistrement n'est lancé.
+            val distante = r?.track() as? AudioTrack ?: return
+            if (ferme || pisteDistante != null) return
+            runCatching {
+                distante.addSink(puitsRecu)
+                pisteDistante = distante
+            }
+        }
     }
 
     /**
@@ -184,12 +199,15 @@ class MoteurAudio(
 
     fun couperMicro(coupe: Boolean) {
         piste?.setEnabled(!coupe)
+        CaptureInternet.microCoupe = coupe
     }
 
     @Synchronized
     fun fermer() {
         if (ferme) return
         ferme = true
+        runCatching { pisteDistante?.removeSink(puitsRecu) }
+        pisteDistante = null
         runCatching { piste?.setEnabled(false) }
         runCatching { pc.close() }
         runCatching { pc.dispose() }
@@ -227,7 +245,10 @@ class MoteurAudio(
         @Synchronized
         fun obtenirFabrique(contexte: Context): PeerConnectionFactory = instance ?: run {
             PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(contexte).createInitializationOptions())
-            val audio = JavaAudioDeviceModule.builder(contexte).createAudioDeviceModule()
+            // Micro local pour l'enregistrement des appels Internet : le rappel ne coûte rien hors enregistrement.
+            val audio = JavaAudioDeviceModule.builder(contexte)
+                .setSamplesReadyCallback { s -> CaptureInternet.micro(s.data, s.sampleRate, s.channelCount) }
+                .createAudioDeviceModule()
             PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory().also { instance = it }
         }
     }

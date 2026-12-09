@@ -287,6 +287,12 @@
             android:name=".appels.ServiceAppel"
             android:exported="false"
             android:foregroundServiceType="phoneCall|microphone" />
+
+        <!-- Enregistrement d'un appel téléphonique par le micro : Android exige un service de premier plan de type microphone. -->
+        <service
+            android:name=".core.enregistrement.ServiceEnregistrement"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <receiver
             android:name=".appels.ActionAppelReceiver"
             android:exported="false" />

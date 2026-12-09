@@ -700,6 +700,13 @@ class GestionnaireAppels(
             telecom.actif()
             ecouterReseau()
             _appel.value = a.copy(etat = apres, connecteLe = maintenant(), code = moteur?.code())
+            // Enregistrement automatique (réglage désactivé par défaut) : le correspondant est « connu » s'il figure dans les contacts Internet.
+            ordre.launch {
+                runCatching {
+                    val connu = internet.contactsInternet.value.values.any { it.utilisateurId == a.utilisateurId }
+                    contexte.app.enregistreur.demarrerAutoInternet(a, connu)
+                }
+            }
         } else if (apres != a.etat) {
             _appel.value = a.copy(etat = apres)
         }
@@ -726,6 +733,8 @@ class GestionnaireAppels(
         surveillance = null
         reconnexionDepuis = null
         arreterReseau()
+        // Le fichier de l'enregistrement se ferme avant que le moteur audio ne disparaisse.
+        runCatching { contexte.app.enregistreur.arreterSi(com.finday.app.core.enregistrement.Enregistreur.cleInternet(a.id)) }
         val m = moteur
         moteur = null
         m?.couperMicro(true)

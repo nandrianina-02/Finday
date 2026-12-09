@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -143,6 +144,11 @@ fun CallDetailsScreen(number: String) {
                                     onClick = { haptics.tap(); menu = false; rappel = true },
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.enreg_titre)) },
+                                leadingIcon = { Icon(Icons.Rounded.Mic, null) },
+                                onClick = { haptics.tap(); menu = false; navigator.enregistrements(number) },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.call_copy_number)) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },

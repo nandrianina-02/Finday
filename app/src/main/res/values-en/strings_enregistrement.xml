@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Call recording: everything stays on the phone. -->
+    <string name="enreg_titre">Recordings</string>
+    <string name="enreg_enregistrer">Record</string>
+    <string name="enreg_arreter">Stop</string>
+    <string name="enreg_en_cours">Recording %1$s</string>
+    <string name="enreg_voyant">Recording in progress</string>
+    <string name="enreg_gsm_explication">Phone call: only the microphone is recorded. The speaker is turned on so that the other person can be heard.</string>
+    <string name="enreg_internet_explication">Both voices of the call are recorded.</string>
+    <string name="enreg_avert_titre">Before recording</string>
+    <string name="enreg_avert_texte">Tell the other person before you record the call. Rules about recording a conversation vary by country and situation. The recording stays on this phone.</string>
+    <string name="enreg_avert_gsm">For a phone call, Android only lets an app record the microphone: the speaker is turned on to pick up the other person\'s voice. Without it, only your own voice is recorded.</string>
+    <string name="enreg_avert_continuer">I understand</string>
+    <string name="enreg_echec">Recording is not possible: the microphone is busy or unavailable.</string>
+    <string name="enreg_micro_refuse">Without microphone permission, the call cannot be recorded.</string>
+    <string name="enreg_notif_titre">Call recording</string>
+    <string name="enreg_notif_texte">A call is being recorded on this phone</string>
+
+    <string name="enreg_vide_titre">No recordings</string>
+    <string name="enreg_vide_texte">Recorded calls appear here, with the name, the date and the duration.</string>
+    <string name="enreg_recherche">Search by name or number</string>
+    <string name="enreg_aucun_resultat">No results</string>
+    <string name="enreg_filtre_numero">Calls with %1$s</string>
+    <string name="enreg_tout_afficher">Show all</string>
+    <string name="enreg_type_gsm">Phone call, microphone</string>
+    <string name="enreg_type_internet">Internet call, both voices</string>
+    <string name="enreg_type_partiel">Internet call, one voice only</string>
+    <string name="enreg_sortant">Outgoing</string>
+    <string name="enreg_entrant">Incoming</string>
+    <string name="enreg_lire">Play</string>
+    <string name="enreg_pause">Pause</string>
+    <string name="enreg_partager">Share</string>
+    <string name="enreg_copier">Copy to…</string>
+    <string name="enreg_supprimer">Delete</string>
+    <string name="enreg_supprimer_titre">Delete this recording?</string>
+    <string name="enreg_supprimer_texte">The audio file is erased from this phone. This cannot be undone.</string>
+    <string name="enreg_supprime">Recording deleted</string>
+    <string name="enreg_copie_ok">Recording copied</string>
+    <string name="enreg_copie_echec">Copy failed</string>
+    <string name="enreg_introuvable">File not found or unreadable</string>
+    <string name="enreg_partage_titre">Share the recording</string>
+    <string name="enreg_partage_echec">File not found: cannot share</string>
+    <string name="enreg_rechercher">Search</string>
+    <string name="enreg_fermer_recherche">Close search</string>
+
+    <string name="enreg_set_section">Call recording</string>
+    <string name="enreg_set_liste_texte">Listen to, share or delete recorded calls</string>
+    <string name="enreg_set_auto">Record automatically</string>
+    <string name="enreg_auto_non">Off</string>
+    <string name="enreg_auto_tous">All calls</string>
+    <string name="enreg_auto_contacts">Contacts only</string>
+    <string name="enreg_auto_inconnus">Unknown numbers only</string>
+    <string name="enreg_set_auto_note">Off by default. A phone call is recorded through the microphone with the speaker on; an Internet call is recorded with both voices. Always tell the other person.</string>
+    <string name="enreg_set_dossier">Destination folder</string>
+    <string name="enreg_dossier_finday">Finday folder</string>
+    <string name="enreg_dossier_finday_texte">Erased with the app</string>
+    <string name="enreg_dossier_choisir">Choose another folder…</string>
+</resources>

@@ -5,4 +5,7 @@
     <cache-path name="mms" path="mms/" />
     <!-- Nouvelle version téléchargée avant installation. -->
     <cache-path name="maj" path="maj/" />
+    <!-- Enregistrements d'appel du dossier de Finday, partagés à la demande de la personne. -->
+    <external-files-path name="enregistrements" path="Enregistrements/" />
+    <files-path name="enregistrements_internes" path="Enregistrements/" />
 </paths>

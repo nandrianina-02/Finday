@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.finday.app.core.enregistrement.ModeAuto
 import com.finday.app.core.theme.Accent
 import com.finday.app.core.theme.ChatStyle
 import com.finday.app.core.theme.ThemeMode
@@ -99,11 +100,20 @@ data class Settings(
     val crashReports: Boolean = false,
     /** Appels Internet refusés hors Wi-Fi, pour ne pas consommer le forfait de données (lot 3) : désactivé par défaut. */
     val appelsWifiSeulement: Boolean = false,
+    /** Enregistrement automatique des appels : désactivé par défaut. */
+    val enregistrementAuto: ModeAuto = ModeAuto.NON,
+    /** Dossier choisi pour les enregistrements (URI d'arborescence persistante) ; vide = dossier de Finday. */
+    val enregistrementDossier: String = "",
+    /** L'avertissement « prévenez votre correspondant » a été lu : il ne s'affiche qu'une fois. */
+    val enregistrementAvertiVu: Boolean = false,
 )
 
 class Preferences(private val context: Context) {
 
     private object K {
+        val enregistrementAuto = stringPreferencesKey("enregistrement_auto")
+        val enregistrementDossier = stringPreferencesKey("enregistrement_dossier")
+        val enregistrementAvertiVu = booleanPreferencesKey("enregistrement_averti_vu")
         val theme = stringPreferencesKey("theme")
         val accent = stringPreferencesKey("accent")
         val textScale = floatPreferencesKey("text_scale")
@@ -187,6 +197,9 @@ class Preferences(private val context: Context) {
                 rechargeYas = p[K.rechargeYas] ?: d.rechargeYas,
                 rechargeOrange = p[K.rechargeOrange] ?: d.rechargeOrange,
                 rechargeAirtel = p[K.rechargeAirtel] ?: d.rechargeAirtel,
+                enregistrementAuto = ModeAuto.de(p[K.enregistrementAuto]),
+                enregistrementDossier = p[K.enregistrementDossier] ?: d.enregistrementDossier,
+                enregistrementAvertiVu = p[K.enregistrementAvertiVu] ?: d.enregistrementAvertiVu,
             )
         }
 
@@ -230,6 +243,9 @@ class Preferences(private val context: Context) {
     suspend fun setRechargeYas(v: String) = context.dataStore.edit { it[K.rechargeYas] = v }
     suspend fun setRechargeOrange(v: String) = context.dataStore.edit { it[K.rechargeOrange] = v }
     suspend fun setRechargeAirtel(v: String) = context.dataStore.edit { it[K.rechargeAirtel] = v }
+    suspend fun setEnregistrementAuto(v: ModeAuto) = context.dataStore.edit { it[K.enregistrementAuto] = v.cle }
+    suspend fun setEnregistrementDossier(v: String) = context.dataStore.edit { it[K.enregistrementDossier] = v }
+    suspend fun setEnregistrementAvertiVu(v: Boolean) = context.dataStore.edit { it[K.enregistrementAvertiVu] = v }
 
     private val styleCommun = stringPreferencesKey("chat_style")
     private fun styleDe(threadId: Long) = stringPreferencesKey("chat_style_$threadId")
@@ -284,7 +300,8 @@ class Preferences(private val context: Context) {
     suspend fun exportMap(): Map<String, String> =
         context.dataStore.data.first().asMap().mapKeys { it.key.name }.mapValues { it.value.toString() }
             // Le consentement aux rapports de plantage est propre à l'appareil : une sauvegarde ne l'emporte pas.
-            .filterKeys { !it.startsWith("chat_style_") && it != "crash_reports" }
+            // Le dossier des enregistrements est une autorisation propre à l'appareil.
+            .filterKeys { !it.startsWith("chat_style_") && it != "crash_reports" && it != "enregistrement_dossier" }
 
     /** Restauration : on ne relit que les clés connues, avec leur type attendu. */
     suspend fun importMap(values: Map<String, String>) = context.dataStore.edit { p ->

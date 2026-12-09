@@ -232,6 +232,23 @@ intégrée). Le paquet à déposer est l'artefact `finday-play-aab` du travail
 « version-publiee » (lancé à la main, signé par la clé de publication des
 secrets du dépôt).
 
+### Enregistrement d'appel
+
+La fonction est présente dans les deux variantes. Points à vérifier avant le
+dépôt sur Google Play, dont la politique encadre l'enregistrement d'appel :
+
+- Finday n'utilise ni l'API d'accessibilité ni la source d'appel système : il
+  enregistre le micro, à l'initiative de la personne (bouton ou réglage
+  automatique désactivé par défaut), avec un voyant visible et un rappel
+  de prévenir le correspondant. À confirmer à la lecture de la politique en
+  vigueur (« Autorisations et API qui accèdent à des données sensibles »).
+- `FOREGROUND_SERVICE_MICROPHONE` : le formulaire des services de premier plan
+  (Android 14) demande une description et une vidéo pour le type microphone.
+- Sécurité des données : les enregistrements restent sur l'appareil et ne sont
+  pas transmis ; à déclarer comme audio traité localement, non collecté.
+- Si Google refusait la fonction, la retirer de la variante `play` seulement
+  (la page Enregistrements et le bouton sont isolés dans `ui/enregistrements`).
+
 ## 6. À vérifier avant l'envoi
 
 - [ ] Adresse de contact remplie dans la politique de confidentialité.

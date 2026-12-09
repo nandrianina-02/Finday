@@ -1,5 +1,12 @@
 package com.finday.app.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Mic
+import com.finday.app.core.enregistrement.ModeAuto
+import com.finday.app.ui.enregistrements.AvertissementEnregistrement
 import androidx.compose.material.icons.outlined.SwipeLeft
 import androidx.compose.material.icons.outlined.SwipeRight
 import androidx.compose.material.icons.outlined.Password
@@ -284,6 +291,74 @@ internal fun CallsSection() {
         )
     }
 
+    // Enregistrement des appels : mode automatique (désactivé par défaut) et dossier de destination.
+    var choixAuto by remember { mutableStateOf(false) }
+    var choixDossier by remember { mutableStateOf(false) }
+    var autoEnAttente by remember { mutableStateOf<ModeAuto?>(null) }
+    val context = LocalContext.current
+    val choisirDossier = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            scope.launch { container.prefs.setEnregistrementDossier(uri.toString()) }
+        }
+    }
+    val libelleAuto = { m: ModeAuto ->
+        context.getString(
+            when (m) {
+                ModeAuto.NON -> R.string.enreg_auto_non
+                ModeAuto.TOUS -> R.string.enreg_auto_tous
+                ModeAuto.CONTACTS -> R.string.enreg_auto_contacts
+                ModeAuto.INCONNUS -> R.string.enreg_auto_inconnus
+            },
+        )
+    }
+    if (choixAuto) {
+        ChoiceDialog(
+            title = stringResource(R.string.enreg_set_auto),
+            options = ModeAuto.entries.map { it to libelleAuto(it) },
+            selected = s.enregistrementAuto,
+            onPick = { m ->
+                // Activer l'enregistrement automatique sans avoir lu le rappel serait enregistrer sans prévenir.
+                if (m != ModeAuto.NON && !s.enregistrementAvertiVu) autoEnAttente = m
+                else scope.launch { container.prefs.setEnregistrementAuto(m) }
+            },
+            onDismiss = { choixAuto = false },
+        )
+    }
+    autoEnAttente?.let { m ->
+        AvertissementEnregistrement(
+            gsm = true,
+            onContinuer = {
+                autoEnAttente = null
+                scope.launch {
+                    container.prefs.setEnregistrementAvertiVu(true)
+                    container.prefs.setEnregistrementAuto(m)
+                }
+            },
+            onAnnuler = { autoEnAttente = null },
+        )
+    }
+    if (choixDossier) {
+        ChoiceDialog(
+            title = stringResource(R.string.enreg_set_dossier),
+            options = listOf(
+                "finday" to stringResource(R.string.enreg_dossier_finday),
+                "autre" to stringResource(R.string.enreg_dossier_choisir),
+            ),
+            selected = if (s.enregistrementDossier.isBlank()) "finday" else "autre",
+            onPick = { v ->
+                if (v == "finday") scope.launch { container.prefs.setEnregistrementDossier("") }
+                else runCatching { choisirDossier.launch(null) }
+            },
+            onDismiss = { choixDossier = false },
+        )
+    }
+
     SectionScaffold(stringResource(R.string.set_calls)) {
         item {
             RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad, com.finday.app.core.system.Roles.DIALER)
@@ -346,11 +421,48 @@ internal fun CallsSection() {
                 onChange = { v -> scope.launch { container.prefs.setUnknownSmsToSpam(v) } },
             )
         }
+        item { ListDivider() }
+        item { SectionHeader(stringResource(R.string.enreg_set_section)) }
+        item {
+            SettingRow(
+                title = stringResource(R.string.enreg_titre),
+                subtitle = stringResource(R.string.enreg_set_liste_texte),
+                icon = Icons.Outlined.Mic,
+                onClick = { nav.enregistrements() },
+            )
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.enreg_set_auto),
+                subtitle = libelleAuto(s.enregistrementAuto),
+                icon = Icons.Outlined.FiberManualRecord,
+                onClick = { choixAuto = true },
+            )
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.enreg_set_dossier),
+                subtitle = nomDossierEnregistrements(s.enregistrementDossier)
+                    ?: (stringResource(R.string.enreg_dossier_finday) + " · " + stringResource(R.string.enreg_dossier_finday_texte)),
+                icon = Icons.Outlined.FolderOpen,
+                onClick = { choixDossier = true },
+            )
+        }
+        item { NoteText(stringResource(R.string.enreg_set_auto_note)) }
         // Le refus des appels passe par l'écran d'appel de Finday : il faut le rôle Téléphone.
         if (!roles.dialer) {
             item { NoteText(stringResource(R.string.role_dialer_text)) }
         }
     }
+}
+
+/** Nom lisible du dossier choisi (« Documents/Appels »), d'après son URI d'arborescence ; null pour le dossier de Finday. */
+private fun nomDossierEnregistrements(uri: String): String? {
+    if (uri.isBlank()) return null
+    return runCatching {
+        val id = android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(uri))
+        id.substringAfter(':', id).ifBlank { id }
+    }.getOrNull()
 }
 
 /** Cartes SIM et SIM préférées (CDC 9). */

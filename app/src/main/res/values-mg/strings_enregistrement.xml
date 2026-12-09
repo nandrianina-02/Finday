@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fandraisana feo ny antso : eo amin\'ny finday ihany ny zavatra rehetra. -->
+    <string name="enreg_titre">Fandraisana feo</string>
+    <string name="enreg_enregistrer">Raiso feo</string>
+    <string name="enreg_arreter">Ajanony</string>
+    <string name="enreg_en_cours">Mandray feo %1$s</string>
+    <string name="enreg_voyant">Mandray feo ankehitriny</string>
+    <string name="enreg_gsm_explication">Antso finday : ny mikrô ihany no raisina feo. Alefa ny haino mba ho re ny mpiresaka aminao.</string>
+    <string name="enreg_internet_explication">Raisina feo ny feo roa amin\'ny antso.</string>
+    <string name="enreg_avert_titre">Alohan\'ny hakana feo</string>
+    <string name="enreg_avert_texte">Ampahafantaro ny mpiresaka aminao alohan\'ny handraisana feo ny antso. Samy hafa arakaraka ny firenena sy ny toe-javatra ny fitsipika momba ny fandraisana feo fifampiresahana. Eo amin\'ity finday ity ihany ny fandraisana feo.</string>
+    <string name="enreg_avert_gsm">Amin\'ny antso finday, ny mikrô ihany no azon\'i Android ekena raisina feo : alefa ny haino mba hahazoana ny feon\'ny mpiresaka aminao. Raha tsy izany, ny feonao ihany no voaray.</string>
+    <string name="enreg_avert_continuer">Azoko</string>
+    <string name="enreg_echec">Tsy mety ny fandraisana feo : ampiasaina na tsy misy ny mikrô.</string>
+    <string name="enreg_micro_refuse">Raha tsy avela ny mikrô, tsy azo raisina feo ny antso.</string>
+    <string name="enreg_notif_titre">Fandraisana feo ny antso</string>
+    <string name="enreg_notif_texte">Misy antso raisina feo eo amin\'ity finday ity</string>
+
+    <string name="enreg_vide_titre">Tsy misy feo voaray</string>
+    <string name="enreg_vide_texte">Eto no hiseho ny antso voaray feo, miaraka amin\'ny anarana, ny daty ary ny faharetana.</string>
+    <string name="enreg_recherche">Karohy araka ny anarana na ny laharana</string>
+    <string name="enreg_aucun_resultat">Tsy misy valiny</string>
+    <string name="enreg_filtre_numero">Antso miaraka amin\'i %1$s</string>
+    <string name="enreg_tout_afficher">Asehoy daholo</string>
+    <string name="enreg_type_gsm">Antso finday, mikrô</string>
+    <string name="enreg_type_internet">Antso Internet, feo roa</string>
+    <string name="enreg_type_partiel">Antso Internet, feo iray ihany</string>
+    <string name="enreg_sortant">Mivoaka</string>
+    <string name="enreg_entrant">Miditra</string>
+    <string name="enreg_lire">Alefaso</string>
+    <string name="enreg_pause">Ajanony kely</string>
+    <string name="enreg_partager">Zarao</string>
+    <string name="enreg_copier">Adikao any amin\'ny…</string>
+    <string name="enreg_supprimer">Fafao</string>
+    <string name="enreg_supprimer_titre">Fafana ve ity feo voaray ity ?</string>
+    <string name="enreg_supprimer_texte">Fafana tsy hiverina ao amin\'ity finday ity ny rakitra feo.</string>
+    <string name="enreg_supprime">Voafafa ny feo voaray</string>
+    <string name="enreg_copie_ok">Voadika ny feo voaray</string>
+    <string name="enreg_copie_echec">Tsy tafiditra ny dika</string>
+    <string name="enreg_introuvable">Tsy hita na tsy azo vakiana ny rakitra</string>
+    <string name="enreg_partage_titre">Zarao ny feo voaray</string>
+    <string name="enreg_partage_echec">Tsy hita ny rakitra : tsy azo zarana</string>
+    <string name="enreg_rechercher">Karohy</string>
+    <string name="enreg_fermer_recherche">Akatony ny fikarohana</string>
+
+    <string name="enreg_set_section">Fandraisana feo ny antso</string>
+    <string name="enreg_set_liste_texte">Henoy, zarao na fafao ny antso voaray feo</string>
+    <string name="enreg_set_auto">Raisina feo ho azy</string>
+    <string name="enreg_auto_non">Tsy mandeha</string>
+    <string name="enreg_auto_tous">Ny antso rehetra</string>
+    <string name="enreg_auto_contacts">Ny kontakta ihany</string>
+    <string name="enreg_auto_inconnus">Ny laharana tsy fantatra ihany</string>
+    <string name="enreg_set_auto_note">Tsy mandeha ho azy. Ny antso finday dia raisina feo amin\'ny mikrô, alefa ny haino ; ny antso Internet kosa dia raisina feo roa. Ampahafantaro foana ny mpiresaka aminao.</string>
+    <string name="enreg_set_dossier">Lahatahiry iantefana</string>
+    <string name="enreg_dossier_finday">Lahatahiry Finday</string>
+    <string name="enreg_dossier_finday_texte">Fafana miaraka amin\'ny fampiharana</string>
+    <string name="enreg_dossier_choisir">Safidio lahatahiry hafa…</string>
+</resources>

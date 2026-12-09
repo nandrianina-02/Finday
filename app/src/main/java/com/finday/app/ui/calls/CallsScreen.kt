@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.SelectAll
@@ -377,6 +378,11 @@ fun CallsScreen() {
                                         text = { Text(stringResource(R.string.call_blocked_numbers)) },
                                         leadingIcon = { Icon(Icons.Rounded.Block, null) },
                                         onClick = { haptics.tap(); menu = false; navigator.blocked() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.enreg_titre)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Mic, null) },
+                                        onClick = { haptics.tap(); menu = false; navigator.enregistrements() },
                                     )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.call_settings)) },

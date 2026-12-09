@@ -335,13 +335,53 @@ interface AppelInternetDao {
     suspend fun supprimer(ids: List<String>)
 }
 
+/**
+ * Enregistrement d'appel gardé sur le téléphone, jamais envoyé nulle part. Le
+ * fichier audio n'est pas dans la base : seul son emplacement l'est (chemin du
+ * dossier de Finday, ou « content:// » d'un dossier choisi par la personne).
+ */
+@Entity(tableName = "enregistrement")
+data class Enregistrement(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Nom affiché au moment de l'enregistrement (contact, compte Internet ou numéro). */
+    override val nom: String,
+    /** Numéro de téléphone, ou identifiant du compte pour un appel Internet ; vide si masqué. */
+    override val numero: String,
+    /** Identifiant du contact du répertoire, null s'il n'y en a pas. */
+    val contactId: Long? = null,
+    /** Code de [com.finday.app.core.enregistrement.TypeEnregistrement]. */
+    val type: String,
+    val sortant: Boolean,
+    /** Début de l'appel enregistré, en millisecondes. */
+    val debut: Long,
+    val dureeSecondes: Long,
+    val taille: Long,
+    val emplacement: String,
+) : com.finday.app.core.enregistrement.Recherchable
+
+@Dao
+interface EnregistrementDao {
+    @Query("SELECT * FROM enregistrement ORDER BY debut DESC")
+    fun observeTous(): Flow<List<Enregistrement>>
+
+    @Query("SELECT * FROM enregistrement WHERE id = :id")
+    suspend fun get(id: Long): Enregistrement?
+
+    @Insert
+    suspend fun inserer(value: Enregistrement): Long
+
+    @Query("DELETE FROM enregistrement WHERE id = :id")
+    suspend fun supprimer(id: Long)
+}
+
 @Database(
     entities = [
         ThreadMeta::class, Draft::class, SenderCategory::class, QuickReply::class,
         SpamWord::class, LocalBlock::class, SearchEntry::class, ScheduledMessage::class,
         StarredMessage::class, CallReminder::class, AppelInternetJournal::class,
+        Enregistrement::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class FindayDatabase : RoomDatabase() {
@@ -356,6 +396,7 @@ abstract class FindayDatabase : RoomDatabase() {
     abstract fun starred(): StarredDao
     abstract fun callReminders(): CallReminderDao
     abstract fun appelsInternet(): AppelInternetDao
+    abstract fun enregistrements(): EnregistrementDao
 
     companion object {
         fun create(context: Context): FindayDatabase =
@@ -382,7 +423,7 @@ abstract class FindayDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }
@@ -425,5 +466,19 @@ private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
                 "`dureeSecondes` INTEGER NOT NULL, `octetsEnvoyes` INTEGER NOT NULL, `octetsRecus` INTEGER NOT NULL, " +
                 "`nouveau` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         )
+    }
+}
+
+/** Création de la table des enregistrements ; une constante pour que le test la compare à l'entité. */
+internal const val SQL_CREER_ENREGISTREMENT =
+    "CREATE TABLE IF NOT EXISTS `enregistrement` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+        "`nom` TEXT NOT NULL, `numero` TEXT NOT NULL, `contactId` INTEGER, `type` TEXT NOT NULL, " +
+        "`sortant` INTEGER NOT NULL, `debut` INTEGER NOT NULL, `dureeSecondes` INTEGER NOT NULL, " +
+        "`taille` INTEGER NOT NULL, `emplacement` TEXT NOT NULL)"
+
+/** Version 5 : enregistrements d'appel. Les données existantes sont conservées. */
+internal val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(SQL_CREER_ENREGISTREMENT)
     }
 }

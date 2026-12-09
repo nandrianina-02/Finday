@@ -68,8 +68,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.enregistrement.Enregistreur
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Avatar
+import com.finday.app.ui.enregistrements.BoutonEnregistrement
+import com.finday.app.ui.enregistrements.rememberBasculeEnregistrement
 import com.finday.app.core.util.Dates
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -301,11 +304,29 @@ private fun EnCours(a: AppelInternet) {
         else -> stringResource(R.string.appel_echec)
     }
     val actif = !a.etat.termine
+    val enregistreur = LocalContext.current.app.enregistreur
+    val etatEnreg by enregistreur.etat.collectAsStateWithLifecycle()
+    val cleEnreg = Enregistreur.cleInternet(a.id)
+    val enregistre = etatEnreg.actif && etatEnreg.cle == cleEnreg
+    // Appel Internet : les deux voix sont enregistrées (micro local et son reçu).
+    val basculerEnreg = rememberBasculeEnregistrement(gsm = false, cle = cleEnreg) {
+        enregistreur.demarrerInternet(cleEnreg, a.nom, a.utilisateurId, a.sortant)
+    }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(56.dp))
         Entete(a, statut) {
             if (actif && a.etat == EtatAppel.EN_COURS && a.code != null) CodeVerification(a.code)
             if (a.etat.termine && a.connecteLe != null) Bilan(a)
+        }
+        if (a.etat == EtatAppel.EN_COURS && (actif || enregistre)) {
+            Spacer(Modifier.height(16.dp))
+            BoutonEnregistrement(
+                actif = enregistre,
+                depuis = etatEnreg.depuis,
+                explication = R.string.enreg_internet_explication,
+                enabled = true,
+                onClick = basculerEnreg,
+            )
         }
         Spacer(Modifier.weight(1f))
         if (actif) {

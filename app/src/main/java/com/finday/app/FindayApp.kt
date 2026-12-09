@@ -47,6 +47,7 @@ class AppContainer(val context: Context) {
     val scheduled = com.finday.app.data.schedule.ScheduledRepository(context, db, smsSender)
     val messageNotifier = MessageNotifier(context)
     val callNotifier = CallNotifier(context)
+    val enregistreur = com.finday.app.core.enregistrement.Enregistreur(context, db, prefs, contacts, scope)
     val internet = com.finday.app.unichat.Internet(context, scope)
     val appels = com.finday.app.appels.GestionnaireAppels(context, internet)
     val activation = com.finday.app.unichat.ActivationAuto(context, internet, contacts, scope)
@@ -257,6 +258,7 @@ object NotificationIds {
     const val SEND_FAILED = 6
     const val USSD = 7
     const val INTERNET_CALL = 8
+    const val RECORDING = 9
 
     /** Une notification par conversation. */
     fun conversation(threadId: Long): Int = 10_000 + (threadId % 1_000_000).toInt()
