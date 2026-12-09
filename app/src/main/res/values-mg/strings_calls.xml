@@ -177,4 +177,7 @@
     <string name="recharge_airtel_credit">Crédit</string>
     <string name="recharge_airtel_appels">Antso</string>
     <string name="recharge_airtel_internet">Internet</string>
+    <string name="recharge_offres_titre">Hampiasa tolotra Yas amin'ity crédit ity</string>
+    <string name="recharge_offre_a_valider">Hamarinina : tsindrio 1 ao amin'ny varavarankelin'i Android</string>
+    <string name="recharge_offre_valider">%1$s : ao amin'ny varavarankelin'i Android, tsindrio 1 raha manaiky na 0 raha mandà.</string>
 </resources>

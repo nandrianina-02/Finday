@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -99,6 +100,7 @@ import com.finday.app.core.util.Operator
 import com.finday.app.core.util.Operators
 import com.finday.app.data.recharge.CardColors
 import com.finday.app.data.recharge.CardReader
+import com.finday.app.data.recharge.OffreYas
 import com.finday.app.core.log.Journal
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.ScanTimer
@@ -130,7 +132,8 @@ private sealed interface Etat {
     data class Verif(val code: String, val operateur: Operator) : Etat
     data class Choix(val code: String) : Etat
     data class Envoi(val code: String, val operateur: Operator?) : Etat
-    data class Reponse(val code: String, val texte: String) : Etat
+    /** [operateur] : Yas propose ensuite ses offres, achetées avec le crédit entré. */
+    data class Reponse(val code: String, val texte: String, val operateur: Operator? = null) : Etat
 }
 
 /**
@@ -164,6 +167,9 @@ fun RechargeScreen() {
     // Format à demander quand l'opérateur n'a pas encore de format enregistré.
     var formatPour by remember { mutableStateOf<Pair<String, Operator>?>(null) }
     var choixOperateur by remember { mutableStateOf<String?>(null) }
+    // Offre Yas en cours d'achat après la recharge, et réponse de Yas.
+    var offreEnCours by remember { mutableStateOf<OffreYas?>(null) }
+    var reponseOffre by remember { mutableStateOf<String?>(null) }
     val tailleVue = remember { AtomicReference(Size.Zero) }
     val analyse = remember { AtomicBoolean(true) }
 
@@ -181,6 +187,8 @@ fun RechargeScreen() {
     /** Nouvelle lecture : l'écran redevient prêt, sans reste de la carte précédente. */
     fun reprendre() {
         etat = Etat.Lecture
+        offreEnCours = null
+        reponseOffre = null
         chrono.set(ScanTimer())
         stable.reset()
         analyse.set(true)
@@ -224,7 +232,7 @@ fun RechargeScreen() {
             // Recharge par appel (Orange : 202 suivi du code) : l'appel part tout seul.
             haptics.confirm()
             Actions.placeCall(context, ussd, sim?.account)
-            etat = Etat.Reponse(code, context.getString(R.string.recharge_call_started))
+            etat = Etat.Reponse(code, context.getString(R.string.recharge_call_started), op)
             return
         }
         etat = Etat.Envoi(code, op)
@@ -232,6 +240,7 @@ fun RechargeScreen() {
         val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base
         if (tm == null) {
             Actions.placeCall(context, ussd, sim?.account)
+            etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
             return
         }
         runCatching {
@@ -240,21 +249,69 @@ fun RechargeScreen() {
                 object : TelephonyManager.UssdResponseCallback() {
                     override fun onReceiveUssdResponse(t: TelephonyManager, request: String, response: CharSequence) {
                         haptics.confirm()
-                        etat = Etat.Reponse(code, response.toString())
+                        etat = Etat.Reponse(code, response.toString(), op)
                     }
 
                     override fun onReceiveUssdResponseFailed(t: TelephonyManager, request: String, failureCode: Int) {
                         // Pas de réponse lisible : la session d'Android affiche la réponse elle-même.
                         Actions.placeCall(context, ussd, sim?.account)
-                        etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu))
+                        etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
                     }
                 },
                 Handler(Looper.getMainLooper()),
             )
         }.onFailure {
             Actions.placeCall(context, ussd, sim?.account)
-            etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu))
+            etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
         }
+    }
+
+    /**
+     * Offre Yas achetée avec le crédit qui vient d'entrer. Une offre à valider (« 1 »)
+     * ouvre la fenêtre USSD d'Android, seule à pouvoir répondre au menu ; les autres
+     * partent directement et la réponse de Yas s'affiche ici.
+     */
+    fun acheterOffre(offre: OffreYas) {
+        if (!appel.granted) {
+            appel.request()
+            return
+        }
+        haptics.tap()
+        val sim = simPour(Operator.YAS)
+        val repli = {
+            Actions.placeCall(context, offre.ussd, sim?.account)
+            offreEnCours = null
+            reponseOffre = if (offre.aValider) {
+                context.getString(R.string.recharge_offre_valider, offre.nom)
+            } else {
+                context.getString(R.string.recharge_opened_menu)
+            }
+        }
+        val base = context.getSystemService(TelephonyManager::class.java)
+        val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base
+        if (offre.aValider || tm == null) {
+            repli()
+            return
+        }
+        offreEnCours = offre
+        reponseOffre = null
+        runCatching {
+            tm.sendUssdRequest(
+                offre.ussd,
+                object : TelephonyManager.UssdResponseCallback() {
+                    override fun onReceiveUssdResponse(t: TelephonyManager, request: String, response: CharSequence) {
+                        haptics.confirm()
+                        offreEnCours = null
+                        reponseOffre = response.toString()
+                    }
+
+                    override fun onReceiveUssdResponseFailed(t: TelephonyManager, request: String, failureCode: Int) {
+                        repli()
+                    }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        }.onFailure { repli() }
     }
 
     fun codeLu(code: String, marque: Operator?) {
@@ -404,7 +461,7 @@ fun RechargeScreen() {
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
         ) {
             Column(
-                Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (val e = etat) {
@@ -461,6 +518,23 @@ fun RechargeScreen() {
                             Column {
                                 Text(stringResource(R.string.recharge_response), style = MaterialTheme.typography.titleSmall)
                                 Text(e.texte, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        if (e.operateur == Operator.YAS) {
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                stringResource(R.string.recharge_offres_titre),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            OffreYas.entries.forEachIndexed { i, offre ->
+                                if (i > 0) HorizontalDivider()
+                                LigneOffre(offre, enCours = offreEnCours == offre, actif = offreEnCours == null) { acheterOffre(offre) }
+                            }
+                            reponseOffre?.let {
+                                Spacer(Modifier.height(8.dp))
+                                Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
                             }
                         }
                         Spacer(Modifier.height(16.dp))
@@ -553,7 +627,7 @@ fun RechargeScreen() {
                         }
                         formatPour = null
                         // Le réglage vient d'être écrit : on compose directement avec la saisie.
-                        envoyerAvec(context, saisie, code, simPour(op), onEtat = { etat = it }, onReponse = { etat = Etat.Reponse(code, it) })
+                        envoyerAvec(context, saisie, code, simPour(op), onEtat = { etat = it }, onReponse = { etat = Etat.Reponse(code, it, op) })
                     }
                 }) { Text(stringResource(R.string.recharge_format_save)) }
             },
@@ -674,6 +748,37 @@ private fun LigneUsage(usage: UsageAirtel, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Une offre Yas : nom, code composé (ou attente de la réponse), mention de la validation à taper. */
+@Composable
+private fun LigneOffre(offre: OffreYas, enCours: Boolean, actif: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = actif, onClick = onClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.LocalOffer, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(offre.nom, style = MaterialTheme.typography.bodyLarge)
+            if (offre.aValider) {
+                Text(
+                    stringResource(R.string.recharge_offre_a_valider),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (enCours) {
+            FindayLoader(size = 20.dp)
+        } else {
+            Text(
+                offre.ussd,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

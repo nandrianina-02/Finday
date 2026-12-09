@@ -177,4 +177,7 @@
     <string name="recharge_airtel_credit">Credit</string>
     <string name="recharge_airtel_appels">Calls</string>
     <string name="recharge_airtel_internet">Internet</string>
+    <string name="recharge_offres_titre">Activate a Yas offer with this credit</string>
+    <string name="recharge_offre_a_valider">To confirm: type 1 in the Android window</string>
+    <string name="recharge_offre_valider">%1$s: in the Android window, type 1 to confirm or 0 to decline.</string>
 </resources>

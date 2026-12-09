@@ -183,4 +183,7 @@
     <string name="recharge_airtel_credit">Crédit</string>
     <string name="recharge_airtel_appels">Appels</string>
     <string name="recharge_airtel_internet">Internet</string>
+    <string name="recharge_offres_titre">Activer une offre Yas avec ce crédit</string>
+    <string name="recharge_offre_a_valider">À valider : tapez 1 dans la fenêtre d'Android</string>
+    <string name="recharge_offre_valider">%1$s : dans la fenêtre d'Android, tapez 1 pour valider ou 0 pour refuser.</string>
 </resources>

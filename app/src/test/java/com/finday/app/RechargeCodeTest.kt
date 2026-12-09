@@ -3,6 +3,7 @@ package com.finday.app
 import com.finday.app.core.util.Operator
 import com.finday.app.data.recharge.CardColors
 import com.finday.app.data.recharge.LigneLue
+import com.finday.app.data.recharge.OffreYas
 import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.StableReading
@@ -86,6 +87,16 @@ class RechargeCodeTest {
         assertEquals("*313*123451234512345#", RechargeCode.ussd(UsageAirtel.APPELS.modele, "123451234512345"))
         assertEquals("*230*123451234512345#", RechargeCode.ussd(UsageAirtel.INTERNET.modele, "123451234512345"))
         UsageAirtel.entries.forEach { assertTrue(RechargeCode.isValidTemplate(it.modele)) }
+    }
+
+    @Test
+    fun offresYas() {
+        // Codes donnés pour chaque offre : tous des codes USSD complets, sans code de carte.
+        OffreYas.entries.forEach { assertTrue(RechargeCode.isUssd(it.ussd)) }
+        assertEquals("#322*64#", OffreYas.YELLOW_ONE.ussd)
+        assertEquals("#322*21#", OffreYas.MORA_ONE.ussd)
+        // Seules Yellow One et Yellow 500 demandent une validation (« 1 »).
+        assertEquals(setOf(OffreYas.YELLOW_ONE, OffreYas.YELLOW_500), OffreYas.entries.filter { it.aValider }.toSet())
     }
 
     @Test

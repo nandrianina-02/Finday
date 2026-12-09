@@ -28,6 +28,21 @@ enum class UsageAirtel(val modele: String) {
 }
 
 /**
+ * Offres Yas achetées avec le crédit qui vient d'entrer, codes donnés par la
+ * personne. [aValider] : Yas répond par un menu (« 1 » valide, « 0 » refuse).
+ * Android ne laisse pas une application répondre à un menu USSD : ces offres
+ * passent par la fenêtre USSD d'Android, où la personne tape 1. Les autres
+ * partent directement et leur réponse s'affiche dans Finday.
+ */
+enum class OffreYas(val nom: String, val ussd: String, val aValider: Boolean) {
+    YELLOW_ONE("Yellow One", "#322*64#", aValider = true),
+    YELLOW_500("Yellow 500", "#322*65#", aValider = true),
+    YELLOW_SMS("Yellow SMS", "#322*62#", aValider = false),
+    MORA_500("M'Ora 500", "#322*20#", aValider = false),
+    MORA_ONE("M'Ora One", "#322*21#", aValider = false),
+}
+
+/**
  * Règles pures de la recharge par carte à gratter, testées hors appareil.
  * Le code lu n'est jamais conservé ni journalisé (CDC 17) : il ne vit que
  * le temps de composer la demande USSD.
