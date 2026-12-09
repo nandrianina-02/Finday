@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
+import com.finday.app.appels.NotificationsAppel
 import com.finday.app.core.system.Perms
 import com.finday.app.unichat.donnees.normaliserTelephone
 import com.finday.app.unichat.nombreSimActives
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -121,6 +123,11 @@ internal fun InternetSection() {
     // Réveil d'essai : son résultat s'affiche dans un dialogue, une cause par cas.
     var essaiEnCours by remember { mutableStateOf(false) }
     var diagnostic by remember { mutableStateOf<DiagnosticNotifications?>(null) }
+    // Plein écran des appels : relu au retour du réglage d'Android.
+    var pleinEcran by remember { mutableStateOf(NotificationsAppel.peutPleinEcran(context)) }
+    val lanceurPleinEcran = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        pleinEcran = NotificationsAppel.peutPleinEcran(context)
+    }
     val syncActive by c.findayWeb.syncActive.collectAsStateWithLifecycle()
     val configFinday by c.findayWeb.config.collectAsStateWithLifecycle()
     val derniereSync by c.findayWeb.derniereSync.collectAsStateWithLifecycle()
@@ -769,6 +776,17 @@ internal fun InternetSection() {
                         checked = reglages.appelsWifiSeulement,
                         onChange = { v -> scope.launch { c.prefs.setAppelsWifiSeulement(v) } },
                     )
+                }
+                if (!pleinEcran) {
+                    // N'apparaît que si Android 14 refuse le plein écran : l'appel sonnerait sans s'ouvrir.
+                    item {
+                        SettingRow(
+                            title = stringResource(R.string.appel_plein_ecran_titre),
+                            subtitle = stringResource(R.string.appel_plein_ecran_aide),
+                            icon = Icons.Outlined.ScreenLockPortrait,
+                            onClick = { runCatching { lanceurPleinEcran.launch(NotificationsAppel.intentionPleinEcran(context)) } },
+                        )
+                    }
                 }
                 item { SectionHeader(stringResource(R.string.web_title)) }
                 item {

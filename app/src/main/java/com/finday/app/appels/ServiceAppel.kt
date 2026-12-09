@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -41,6 +43,8 @@ class ServiceAppel : Service() {
 
     private val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var suivi: Job? = null
+    private var eveilPrevu: Job? = null
+    private var eveil: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -61,6 +65,7 @@ class ServiceAppel : Service() {
     }
 
     override fun onDestroy() {
+        surveillerEcran(sonne = false)
         portee.cancel()
         super.onDestroy()
     }
@@ -77,6 +82,39 @@ class ServiceAppel : Service() {
             ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, typeService(avecMicro = false))
         } catch (e: IllegalStateException) {
             ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, typeService(avecMicro = false))
+        }
+        surveillerEcran(sonne)
+    }
+
+    /**
+     * Secours de l'écran verrouillé : la notification plein écran doit allumer l'écran,
+     * mais Android 14 peut en retirer l'autorisation et certains constructeurs la bloquent.
+     * Le téléphone sonnait alors écran noir. Si l'écran est toujours éteint peu après la
+     * notification, il est allumé : l'écran verrouillé montre l'appel avec Répondre et
+     * Refuser. Le délai laisse au plein écran sa chance (il décide à écran éteint).
+     */
+    private fun surveillerEcran(sonne: Boolean) {
+        if (!sonne) {
+            eveilPrevu?.cancel()
+            eveilPrevu = null
+            eveil?.takeIf { it.isHeld }?.release()
+            eveil = null
+            return
+        }
+        if (eveilPrevu != null || eveil != null) return
+        eveilPrevu = portee.launch {
+            delay(DELAI_SECOURS_ECRAN_MS)
+            val pm = getSystemService(PowerManager::class.java) ?: return@launch
+            if (pm.isInteractive) return@launch
+            // Seule façon d'allumer l'écran depuis un service : dépréciée, mais toujours honorée.
+            @Suppress("DEPRECATION")
+            val niveau = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
+            eveil = runCatching {
+                pm.newWakeLock(niveau, "finday:appel-entrant").apply {
+                    setReferenceCounted(false)
+                    acquire(DELAI_ABSENCE_MS)
+                }
+            }.getOrNull()
         }
     }
 
@@ -121,6 +159,7 @@ class ServiceAppel : Service() {
 
     companion object {
         private const val ACTION_RACCROCHER = "com.finday.app.appels.RACCROCHER"
+        private const val DELAI_SECOURS_ECRAN_MS = 1_500L
 
         fun demarrer(contexte: Context) {
             runCatching { ContextCompat.startForegroundService(contexte, Intent(contexte, ServiceAppel::class.java)) }

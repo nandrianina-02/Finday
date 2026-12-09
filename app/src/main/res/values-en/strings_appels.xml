@@ -43,4 +43,7 @@
     <string name="call_internet_rappeler">Call back over the Internet</string>
     <string name="internet_appels_wifi">Internet calls on Wi-Fi only</string>
     <string name="internet_appels_wifi_hint">Avoids using your data plan: Internet calls are declined when not on Wi-Fi.</string>
+    <string name="appel_plein_ecran_titre">Calls on the lock screen</string>
+    <string name="appel_plein_ecran_aide">Android stops Finday from opening an Internet call full screen: the phone rings without showing it. Tap to allow.</string>
+    <string name="appel_plein_ecran_demande">Turn on full screen so Internet calls open on the lock screen.</string>
 </resources>

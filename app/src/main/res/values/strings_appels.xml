@@ -43,4 +43,7 @@
     <string name="call_internet_rappeler">Rappeler par Internet</string>
     <string name="internet_appels_wifi">Appels Internet en Wi-Fi seulement</string>
     <string name="internet_appels_wifi_hint">Évite de consommer votre forfait de données : les appels Internet sont refusés hors Wi-Fi.</string>
+    <string name="appel_plein_ecran_titre">Appels sur l\'écran verrouillé</string>
+    <string name="appel_plein_ecran_aide">Android empêche Finday d\'ouvrir un appel Internet en plein écran : le téléphone sonne sans l\'afficher. Touchez pour l\'autoriser.</string>
+    <string name="appel_plein_ecran_demande">Activez le plein écran pour que les appels Internet s\'ouvrent sur l\'écran verrouillé.</string>
 </resources>

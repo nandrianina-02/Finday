@@ -43,4 +43,7 @@
     <string name="call_internet_rappeler">Antsoy indray amin\'ny Internet</string>
     <string name="internet_appels_wifi">Antso Internet amin\'ny Wi-Fi ihany</string>
     <string name="internet_appels_wifi_hint">Tsy mandany ny data : lavina ny antso Internet raha tsy Wi-Fi.</string>
+    <string name="appel_plein_ecran_titre">Antso amin\'ny efijery mihidy</string>
+    <string name="appel_plein_ecran_aide">Sakanan\'i Android tsy hamoha antso Internet feno efijery i Finday : maneno ny telefaonina nefa tsy miseho. Tsindrio raha hanome alalana.</string>
+    <string name="appel_plein_ecran_demande">Alefaso ny feno efijery mba hisokatra amin\'ny efijery mihidy ny antso Internet.</string>
 </resources>

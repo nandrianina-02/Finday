@@ -9,7 +9,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -42,6 +44,19 @@ object NotificationsAppel {
     fun peutPleinEcran(contexte: Context): Boolean =
         Build.VERSION.SDK_INT < 34 ||
             contexte.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() != false
+
+    /**
+     * Réglage Android 14 « notifications en plein écran » de Finday. Ailleurs, la fiche
+     * de l'application, où certains constructeurs rangent « Afficher sur l'écran verrouillé ».
+     */
+    fun intentionPleinEcran(contexte: Context): Intent {
+        val paquet = Uri.parse("package:" + contexte.packageName)
+        return if (Build.VERSION.SDK_INT >= 34) {
+            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, paquet)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquet)
+        }
+    }
 
     private fun ouvrirEcran(contexte: Context, code: Int, repondre: Boolean): PendingIntent {
         val intent = Intent(contexte, AppelActivity::class.java)
