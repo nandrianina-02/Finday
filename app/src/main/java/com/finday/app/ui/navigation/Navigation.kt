@@ -122,6 +122,7 @@ object Routes {
     const val QR = "qr?scan={scan}"
     const val AGENT = "agent"
     const val GROUP_INFO = "group_info/{id}"
+    const val JOIGNABLES = "joignables"
 
     val tabs = listOf(MESSAGES, CALLS, CONTACTS, SETTINGS)
 }
@@ -178,6 +179,7 @@ class Navigator(val controller: NavHostController) {
     fun recharge() = controller.navigate(Routes.RECHARGE) { launchSingleTop = true }
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
+    fun joignables() = controller.navigate(Routes.JOIGNABLES) { launchSingleTop = true }
     /** Enregistrements d'appel ; avec un numéro, seulement ceux de ce correspondant. */
     fun enregistrements(numero: String? = null) = controller.navigate("enregistrements?numero=${enc(numero)}") { launchSingleTop = true }
     fun agent() = controller.navigate(Routes.AGENT) { launchSingleTop = true }
@@ -508,6 +510,7 @@ fun FindayNavHost(
                 composable(Routes.RECHARGE) { RechargeScreen() }
                 composable(Routes.STATS) { StatsScreen() }
                 composable(Routes.STARRED) { StarredScreen() }
+                composable(Routes.JOIGNABLES) { com.finday.app.ui.contacts.JoignablesScreen() }
                 composable(
                     Routes.ENREGISTREMENTS,
                     arguments = listOf(navArgument("numero") { type = NavType.StringType; defaultValue = "" }),

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Contacts du répertoire joignables par Internet : page, suggestions, marque, annonce. -->
+    <string name="joignables_title">Contacts sur Finday</string>
+    <string name="joignables_empty_title">Aucun contact sur Finday pour le moment</string>
+    <string name="joignables_empty_text">Dès qu\'un contact de votre répertoire utilise Finday, il apparaît ici.</string>
+    <string name="joignables_section">Sur Finday</string>
+    <string name="joignables_badge">Disponible sur Finday</string>
+    <string name="joignables_filtre">Sur Finday (%1$d)</string>
+    <string name="joignables_message">Message</string>
+    <string name="joignables_message_a">Message à %1$s</string>
+    <string name="joignables_appel_a">Appel Internet vers %1$s</string>
+    <string name="joignables_detail_message">Message Internet</string>
+    <string name="joignables_detail_hint">Messages et appels chiffrés de bout en bout</string>
+    <string name="joignables_invite_titre">Vos contacts sur Finday</string>
+    <plurals name="joignables_invite_texte">
+        <item quantity="one">%1$d contact de votre répertoire est joignable par Internet</item>
+        <item quantity="other">%1$d contacts de votre répertoire sont joignables par Internet</item>
+    </plurals>
+    <string name="joignables_invite_action">Voir</string>
+    <string name="joignables_annonce_titre">Prévenir des nouveaux arrivants</string>
+    <string name="joignables_annonce_aide">Une notification quand un contact de votre répertoire s\'inscrit sur Finday</string>
+    <string name="joignables_channel">Nouveaux contacts sur Finday</string>
+    <string name="joignables_notif_titre">%1$s est maintenant sur Finday</string>
+    <string name="joignables_notif_texte">Touchez pour lui écrire.</string>
+</resources>

@@ -4,6 +4,7 @@ import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.ui.ListDivider
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Schedule
 import com.finday.app.core.ui.rememberHaptics
@@ -180,6 +181,11 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
     var selection by remember { mutableStateOf(emptySet<Long>()) }
     var parDefaut by remember { mutableStateOf(Roles.isDefaultSms(context)) }
     var bandeauFerme by rememberSaveable { mutableStateOf(false) }
+    // Invitation « Vos contacts sur Finday » : refermée une fois pour toutes (réglage gardé sur le téléphone).
+    var invitationFermee by remember { mutableStateOf(c.arrivants.invitationFermee()) }
+    val joignablesInternet by c.internet.contactsInternet.collectAsStateWithLifecycle()
+    val etatInternet by c.internet.etat.collectAsStateWithLifecycle()
+    val nbJoignables = remember(joignablesInternet) { joignablesInternet.values.map { it.utilisateurId }.toSet().size }
     var menu by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf<Set<Long>?>(null) }
     var dialogueCategorie by remember { mutableStateOf<Conversation?>(null) }
@@ -449,6 +455,21 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                         actionLabel = stringResource(R.string.role_sms_action),
                         onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
                         onDismiss = { bandeauFerme = true },
+                    )
+                }
+                item(key = "joignables") {
+                    InfoBanner(
+                        visible = nbJoignables > 0 && !invitationFermee && etatInternet is com.finday.app.unichat.EtatCompte.Connecte &&
+                            filtre == Filtre.AUCUN && cat == null,
+                        icon = Icons.Outlined.Contacts,
+                        title = stringResource(R.string.joignables_invite_titre),
+                        text = androidx.compose.ui.res.pluralStringResource(R.plurals.joignables_invite_texte, nbJoignables, nbJoignables),
+                        actionLabel = stringResource(R.string.joignables_invite_action),
+                        onAction = { nav.joignables() },
+                        onDismiss = {
+                            invitationFermee = true
+                            c.arrivants.fermerInvitation()
+                        },
                     )
                 }
                 if (archivees > 0 && filtre == Filtre.AUCUN && cat == null) {

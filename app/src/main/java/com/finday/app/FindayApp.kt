@@ -50,6 +50,7 @@ class AppContainer(val context: Context) {
     val callNotifier = CallNotifier(context)
     val enregistreur = com.finday.app.core.enregistrement.Enregistreur(context, db, prefs, contacts, scope)
     val internet = com.finday.app.unichat.Internet(context, scope)
+    val arrivants = com.finday.app.unichat.ArrivantsFinday(context)
     val appels = com.finday.app.appels.GestionnaireAppels(context, internet)
     val activation = com.finday.app.unichat.ActivationAuto(context, internet, contacts, scope)
     val findayWeb = com.finday.app.sync.ServiceFinday(context, internet)
@@ -191,7 +192,14 @@ class FindayApp : Application() {
                 (duRepertoire + desConversations).toSet()
             }.distinctUntilChanged().collect { numeros ->
                 numerosConnus.value = numeros.orEmpty()
-                if (!numeros.isNullOrEmpty()) runCatching { container.internet.decouvrir(numeros) }
+                if (!numeros.isNullOrEmpty()) {
+                    val trouves = runCatching { container.internet.decouvrir(numeros) }.getOrNull()
+                    // Nouveaux arrivants : le premier résultat sert de point de départ, sans annonce.
+                    // Répertoire pas encore lu : sa liste vide ferait passer ses contacts pour des nouveaux plus tard.
+                    if (trouves != null && container.contacts.contacts.value != null) {
+                        runCatching { container.arrivants.traiter(trouves.values, container.contacts.index.value) }
+                    }
+                }
             }
         }
         // Un compte qui écrit sans être reconnu : il a sans doute activé la messagerie

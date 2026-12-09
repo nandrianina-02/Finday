@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mpifandray ao amin\'ny boky azo ifandraisana amin\'ny Internet: pejy, soso-kevitra, famantarana, fanambarana. -->
+    <string name="joignables_title">Mpifandray ao amin\'i Finday</string>
+    <string name="joignables_empty_title">Mbola tsy misy mpifandray ao amin\'i Finday</string>
+    <string name="joignables_empty_text">Raha misy mpifandray ao amin\'ny bokinao mampiasa Finday, hita eto izy.</string>
+    <string name="joignables_section">Ao amin\'i Finday</string>
+    <string name="joignables_badge">Misy ao amin\'i Finday</string>
+    <string name="joignables_filtre">Ao amin\'i Finday (%1$d)</string>
+    <string name="joignables_message">Hafatra</string>
+    <string name="joignables_message_a">Hafatra ho an\'i %1$s</string>
+    <string name="joignables_appel_a">Antso Internet ho an\'i %1$s</string>
+    <string name="joignables_detail_message">Hafatra Internet</string>
+    <string name="joignables_detail_hint">Hafatra sy antso voasoratra tanteraka</string>
+    <string name="joignables_invite_titre">Ireo mpifandray anao ao amin\'i Finday</string>
+    <plurals name="joignables_invite_texte">
+        <item quantity="one">Mpifandray %1$d ao amin\'ny bokinao no azo ifandraisana amin\'ny Internet</item>
+        <item quantity="other">Mpifandray %1$d ao amin\'ny bokinao no azo ifandraisana amin\'ny Internet</item>
+    </plurals>
+    <string name="joignables_invite_action">Jereo</string>
+    <string name="joignables_annonce_titre">Ampahafantaro ireo vao tonga</string>
+    <string name="joignables_annonce_aide">Fampandrenesana rehefa mampiasa Finday ny mpifandray ao amin\'ny bokinao</string>
+    <string name="joignables_channel">Mpifandray vaovao ao amin\'i Finday</string>
+    <string name="joignables_notif_titre">%1$s dia ao amin\'i Finday izao</string>
+    <string name="joignables_notif_texte">Tsindrio raha hanoratra azy.</string>
+</resources>

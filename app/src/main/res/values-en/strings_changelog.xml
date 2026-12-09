@@ -10,7 +10,8 @@
 The Internet account no longer detaches by itself: only a manual sign-out closes the session; a single refusal from the server or a vault that is briefly unreadable is no longer enough
 Internet messages and calls received while Finday is closed: wake-up token registered again at every start and sign-in, setting on by default, more detailed technical log
 Conversation list: the preview and the send failure come from the last message, not from an old unsent SMS
-Internet message details: date sent, delivered and read</string>
+Internet message details: date sent, delivered and read
+Contacts on Finday: the “Contacts reachable over the Internet” line in settings opens the list with Message and Internet call for each one; a mark and an “On Finday” filter in contacts, an “On Finday” block on the contact page, suggestions in “New message” and a dismissible invitation in conversations; optional “is now on Finday” notification, off by default</string>
 
     <string name="chg_20261208_title">Finday on the web</string>
     <string name="chg_20261208_items">Optional sync with Finday on the web: SMS, calls and contact names, encrypted on the phone and unreadable by the server; off by default\nLink a browser: Finday reads the code shown by Finday on the web and gives it the account keys\nSend an SMS from Finday on the web: the phone sends it with its default SIM\nTurning sync off, or “Delete the server copies”, removes everything that was uploaded\nFinday agent announcements published from the Finday administration; a required update is flagged by the agent\nInternet messaging suspended by the administration: messages then go by SMS\nSecurity: a warning before linking a browser, connected devices list with disconnect, a notification for every SMS sent from the web, synced conversations under encrypted identifiers\nSign in the browser from Finday: the browser shows a QR code, Finday scans it and opens your account there, keys included
