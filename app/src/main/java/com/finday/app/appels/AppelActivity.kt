@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,9 +12,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
 import com.finday.app.core.theme.FindayTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Écran d'un appel Internet. Le retour arrière ferme l'écran sans raccrocher :
@@ -46,6 +51,47 @@ class AppelActivity : ComponentActivity() {
                 EcranAppel(onFinish = { if (!isFinishing) finish() }, repondreAuto = repondre.value)
             }
         }
+
+        // Capteur de proximité, comme pour un appel par la SIM (InCallActivity) : écran éteint contre
+        // l'oreille dès que le son sort par l'écouteur. Pas pendant la sonnerie d'un appel entrant, où
+        // il faut pouvoir répondre, ni en haut-parleur, casque ou Bluetooth.
+        lifecycleScope.launch {
+            app.appels.appel
+                .map { a -> a != null && contreOreille(a) }
+                .distinctUntilChanged()
+                .collect { actif -> proximite(actif) }
+        }
+    }
+
+    private fun contreOreille(a: AppelInternet): Boolean {
+        val enCours = when (a.etat) {
+            EtatAppel.SORTANT, EtatAppel.SONNE, EtatAppel.EN_COURS -> true
+            EtatAppel.ENTRANT -> a.accepte
+            else -> false
+        }
+        return enCours && a.sortie == TypeSortie.ECOUTEUR
+    }
+
+    private var verrouProximite: PowerManager.WakeLock? = null
+
+    private fun proximite(actif: Boolean) {
+        if (actif) {
+            if (verrouProximite?.isHeld == true) return
+            val pm = getSystemService(PowerManager::class.java) ?: return
+            if (!pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) return
+            verrouProximite = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "finday:proximite-internet").apply {
+                setReferenceCounted(false)
+                acquire(4 * 60 * 60 * 1000L)
+            }
+        } else {
+            verrouProximite?.let { if (it.isHeld) it.release() }
+            verrouProximite = null
+        }
+    }
+
+    override fun onDestroy() {
+        proximite(false)
+        super.onDestroy()
     }
 
     /** « Répondre » touché dans la notification alors que l'écran est déjà ouvert (singleTop). */

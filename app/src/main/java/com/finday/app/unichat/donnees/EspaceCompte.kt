@@ -58,5 +58,17 @@ class EspaceCompte(
         }
     }
 
+    /**
+     * Réveil par Firebase, Finday fermée : si l'identité et le numéro d'appareil sont déjà
+     * sur le téléphone, les clés sont tenues pour prêtes sans interroger le serveur, et la
+     * synchronisation part aussitôt. La vérification complète ([preparer]) suit la
+     * synchronisation : elle coûtait plusieurs allers-retours avant chaque notification.
+     */
+    fun preparerLocal(): Boolean {
+        if (cles.identite() == null || cles.appareil()?.numero == null) return false
+        _chiffrement.value = EtatChiffrement.PRET
+        return true
+    }
+
     fun fermer() = messagerie.arreter()
 }

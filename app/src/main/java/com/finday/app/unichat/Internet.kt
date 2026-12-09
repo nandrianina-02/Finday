@@ -229,6 +229,9 @@ data class ConversationInternet(
 )
 
 /** Un message arrivé pendant une synchronisation en arrière-plan : de quoi bâtir une notification. */
+/** Ce que la notification affiche dès le réveil, avant la synchronisation ([Internet.apercuReveil]). */
+data class ApercuReveil(val nom: String, val groupeId: String?, val nomGroupe: String, val muette: Boolean)
+
 data class MessageRecu(
     val id: String,
     val utilisateurId: String,
@@ -1612,6 +1615,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         val ouvert = espace.value
         if (ouvert == null) {
             scope.launch { runCatching { ouvrirEspace() } }
+        } else if (verificationDue) {
+            // Ouvert par un réveil Firebase sans vérification des clés : elle se fait maintenant, puis le temps réel.
+            scope.launch { runCatching { preparerEspace(ouvert) } }
         } else if (_chiffrement.value == EtatChiffrement.PRET) {
             ouvert.messagerie.demarrer()
         } else if (_chiffrement.value == EtatChiffrement.INDISPONIBLE) {
@@ -1658,14 +1664,15 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * Firebase) : on se connecte le temps de recevoir le journal, puis on
      * se déconnecte. Rend les messages arrivés pendant cette synchronisation.
      */
-    suspend fun synchroniser(): List<MessageRecu> = verrouSynchro.withLock {
+    suspend fun synchroniser(rapide: Boolean = false): List<MessageRecu> = verrouSynchro.withLock {
+        derniereSynchroComplete = false
         // Le processus vient peut-être d'être lancé par Firebase : le coffre est relu avant tout.
         session.relire()
         if (!connecte()) {
             Journal.event("internet_synchro", "sans_compte")
             return@withLock emptyList()
         }
-        val e = ouvrirEspace()
+        val e = ouvrirEspace(rapide)
         if (e == null) {
             Journal.event("internet_synchro", "espace_indisponible")
             return@withLock emptyList()
@@ -1678,7 +1685,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
         val avant = e.base.nonLus(e.moi).map { it.texte("id") }.toSet()
         val fini = e.messagerie.synchroniser()
+        derniereSynchroComplete = fini
         Journal.event("internet_synchro", if (fini) "faite" else "echec_delai")
+        // Clés prises sans vérification pour aller vite : la vérification se fait maintenant, la notification partie.
+        if (verificationDue && !premierPlan) scope.launch { runCatching { preparerEspace(e) } }
         e.base.nonLus(e.moi)
             .filter { it.texte("id") !in avant && !it.vrai("indechiffrable") && it.texte("type").let { t -> t.isEmpty() || t == "texte" } }
             // Discussion en sourdine : le message est rangé, mais aucune notification ne part.
@@ -1691,6 +1701,24 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                     groupeId = groupe, nomGroupe = groupe?.let { e.annuaire.nomGroupe(it) }.orEmpty(),
                 )
             }
+    }
+
+    /**
+     * Ce que la notification peut dire dès le réveil, avant toute synchronisation : le nom de
+     * l'expéditeur et du groupe tels que la base du téléphone les connaît, et la sourdine.
+     * Aucune requête au serveur (clés locales, EspaceCompte.preparerLocal). Null sans compte.
+     */
+    suspend fun apercuReveil(conversation: String, de: String): ApercuReveil? {
+        session.relire()
+        if (!connecte()) return null
+        val e = ouvrirEspace(rapide = true) ?: return null
+        val groupe = conversation.takeIf { it.startsWith("g:") }?.removePrefix("g:")
+        return ApercuReveil(
+            nom = e.annuaire.nomPersonne(de).orEmpty(),
+            groupeId = groupe,
+            nomGroupe = groupe?.let { e.annuaire.nomGroupe(it) }.orEmpty(),
+            muette = e.base.muette(conversation),
+        )
     }
 
     // --- Notifications (Firebase) -------------------------------------------------------
@@ -1910,7 +1938,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * L'espace du compte (base, clés, temps réel). Créé à la demande, une
      * seule fois : le réveil Firebase peut arriver avant tout écran.
      */
-    private suspend fun ouvrirEspace(): EspaceCompte? = verrouEspace.withLock {
+    private suspend fun ouvrirEspace(rapide: Boolean = false): EspaceCompte? = verrouEspace.withLock {
         espace.value?.let { return@withLock it }
         val id = prefs.getString(CLE_ID, null)
             ?: session.connecte { reseau.api.moi() }.getOrNull()?.also { ranger(it) }?.id
@@ -1920,14 +1948,30 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         e.messagerie.surAppel = { de, le, contenu ->
             com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, le, it) }
         }
-        preparerEspace(e)
+        // Réveil : clés locales tenues pour prêtes, vérification auprès du serveur après la synchronisation.
+        if (rapide && e.preparerLocal()) {
+            _chiffrement.value = e.chiffrement.value
+            verificationDue = true
+        } else {
+            preparerEspace(e)
+        }
         espace.value = e
         runCatching { migrerEtatLocal(e) }
         e
     }
 
+    /** Espace ouvert par un réveil sans vérification des clés : elle reste à faire (EspaceCompte.preparerLocal). */
+    @Volatile
+    private var verificationDue = false
+
+    /** Vrai si la dernière synchronisation est allée au bout (journal rattrapé), faux sur un délai dépassé ou sans clés. */
+    @Volatile
+    var derniereSynchroComplete = false
+        private set
+
     /** Clés prêtes, puis temps réel si Finday est visible : jamais l'inverse (voir EspaceCompte.preparer). */
     private suspend fun preparerEspace(e: EspaceCompte) {
+        verificationDue = false
         e.preparer()
         _chiffrement.value = e.chiffrement.value
         if (premierPlan && e.chiffrement.value == EtatChiffrement.PRET) e.messagerie.demarrer()
