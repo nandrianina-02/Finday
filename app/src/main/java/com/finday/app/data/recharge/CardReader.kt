@@ -1,107 +1,60 @@
 package com.finday.app.data.recharge
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
-import com.googlecode.tesseract.android.TessBaseAPI
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.Closeable
-import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * Lecture de texte sur l'image d'une carte de recharge, entièrement sur le
- * téléphone (Tesseract) : aucune image ni aucun texte ne quitte l'appareil
- * (CDC 17). Un lecteur s'utilise depuis un seul fil d'exécution.
+ * téléphone : le modèle de ML Kit est livré dans l'application, aucune image
+ * ni aucun texte ne quitte l'appareil (CDC 17).
+ *
+ * ML Kit a remplacé Tesseract : Tesseract demandait une bande de chiffres
+ * découpée et prétraitée, puis une seconde lecture de la carte entière pour
+ * l'opérateur, plusieurs secondes sur un téléphone d'entrée de gamme. ML Kit
+ * lit l'image entière en une passe, plus juste sur une photo de caméra, et
+ * donne la position de chaque ligne : le code se choisit d'après le cadre,
+ * l'opérateur d'après le reste de la carte, sur la même lecture.
+ *
+ * Les appels sont bloquants : à faire depuis un fil d'exécution de travail.
  */
-class CardReader(private val context: Context) : Closeable {
+class CardReader : Closeable {
 
-    private val api = TessBaseAPI()
-    private var pret = false
-
-    private companion object {
-        /** Bande du code : chiffres de taille moyenne, que Tesseract lit le plus juste et le plus vite. */
-        const val LARGEUR_CHIFFRES = 640f
-
-        /** Carte entière : beaucoup de petit texte, qui demande plus de pixels. */
-        const val LARGEUR_TEXTE = 1200f
-    }
-
-    /** Prépare le modèle (copié une fois depuis l'APK). Faux si la lecture est indisponible. */
-    fun open(): Boolean {
-        if (pret) return true
-        pret = runCatching {
-            val racine = File(context.filesDir, "tesseract")
-            val dossier = File(racine, "tessdata").apply { mkdirs() }
-            val modele = File(dossier, "eng.traineddata")
-            if (!modele.exists() || modele.length() == 0L) {
-                context.assets.open("tessdata/eng.traineddata").use { entree ->
-                    modele.outputStream().use { entree.copyTo(it) }
-                }
-            }
-            api.init(racine.absolutePath, "eng")
-        }.getOrDefault(false)
-        return pret
-    }
-
-    /** Chiffres lus dans la zone du cadre (bloc de texte, chiffres et séparateurs seulement). */
-    fun readDigits(zone: Bitmap): String? {
-        if (!pret) return null
-        return runCatching {
-            api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
-            api.setVariable(TessBaseAPI.VAR_CHAR_WHITELIST, "0123456789 -")
-            api.setImage(preparer(zone, LARGEUR_CHIFFRES))
-            api.getUTF8Text().also { api.clear() }
-        }.getOrNull()
-    }
-
-    /** Texte libre de la carte entière, pour reconnaître l'opérateur imprimé. */
-    fun readText(image: Bitmap): String? {
-        if (!pret) return null
-        return runCatching {
-            api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
-            api.setVariable(TessBaseAPI.VAR_CHAR_WHITELIST, "")
-            api.setImage(preparer(image))
-            api.getUTF8Text().also { api.clear() }
-        }.getOrNull()
-    }
-
-    override fun close() {
-        runCatching { api.recycle() }
-        pret = false
-    }
+    private val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /**
-     * Gris et contraste renforcé, taille ramenée vers [largeurCible] px de
-     * large : Tesseract lit mieux un texte net de taille moyenne qu'une image
-     * brute. Pour les chiffres du code, 640 px : à 1 000 px et plus, mesuré sur
-     * les trois cartes, il ajoute des chiffres, en confond ou ne lit plus rien.
+     * Charge le modèle sur une image vide, pendant que la carte est placée :
+     * sinon la première vraie lecture paie ce chargement.
      */
-    private fun preparer(source: Bitmap, largeurCible: Float = LARGEUR_TEXTE): Bitmap {
-        val largeur = source.width.coerceAtLeast(1)
-        val echelle = (largeurCible / largeur).coerceIn(0.5f, 2.5f)
-        val w = (source.width * echelle).toInt().coerceAtLeast(1)
-        val h = (source.height * echelle).toInt().coerceAtLeast(1)
-        val sortie = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val gris = ColorMatrix().apply { setSaturation(0f) }
-        val contraste = 1.6f
-        val decalage = -0.3f * 255f
-        gris.postConcat(
-            ColorMatrix(
-                floatArrayOf(
-                    contraste, 0f, 0f, 0f, decalage,
-                    0f, contraste, 0f, 0f, decalage,
-                    0f, 0f, contraste, 0f, decalage,
-                    0f, 0f, 0f, 1f, 0f,
-                ),
-            ),
-        )
-        val pinceau = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(gris) }
-        Canvas(sortie).apply {
-            scale(echelle, echelle)
-            drawBitmap(source, 0f, 0f, pinceau)
+    fun prechauffer() {
+        runCatching {
+            val vide = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+            Tasks.await(client.process(InputImage.fromBitmap(vide, 0)), DELAI_S, TimeUnit.SECONDS)
         }
-        return sortie
+    }
+
+    /** Lignes lues sur une image droite, avec leur position en pixels de cette image. Null si la lecture échoue. */
+    fun lire(image: Bitmap): LectureCarte? = runCatching {
+        val resultat = Tasks.await(client.process(InputImage.fromBitmap(image, 0)), DELAI_S, TimeUnit.SECONDS)
+        val lignes = resultat.textBlocks.flatMap { bloc ->
+            bloc.lines.mapNotNull { ligne ->
+                val b = ligne.boundingBox ?: return@mapNotNull null
+                LigneLue(ligne.text, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
+            }
+        }
+        LectureCarte(resultat.text, lignes)
+    }.getOrNull()
+
+    override fun close() {
+        runCatching { client.close() }
+    }
+
+    private companion object {
+        /** Au-delà, l'image est abandonnée : la suivante sera plus récente. */
+        const val DELAI_S = 3L
     }
 }

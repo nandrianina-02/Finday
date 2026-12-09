@@ -156,7 +156,7 @@
     <string name="stats_legend_sms">SMS</string>
     <string name="recharge_scan">Hampiditra fahana amin\'ny karatra kosehina</string>
     <string name="recharge_title">Fampidirana fahana</string>
-    <string name="recharge_hint">Apetraho ao anaty efajoro ny kaody voakosoka. Aseho vetivety ny kaody voavaky, dia miditra ho azy ny fahana.</string>
+    <string name="recharge_hint">Apetraho ao anaty efajoro ny kaody voakosoka. Aseho vetivety ny kaody voavaky, dia miditra ho azy ny fahana. Karatra Airtel : misafidy crédit, antso na Internet ianao.</string>
     <string name="recharge_privacy">Vakiana ao amin\'ny finday ny kaody ary tsy voatahiry mihitsy.</string>
     <string name="recharge_found">Kaody voavaky</string>
     <string name="recharge_verify">Fahana %1$s mandeha ho azy. Hamarino ny kaody; mialà amin\'ny efijery raha hanafoana.</string>
@@ -173,4 +173,8 @@
     <string name="recharge_format_invalid">Tsy maintsy misy {code} ny kaody ary isa, * na # ihany (ohatra #321*{code}# na 202{code}).</string>
     <string name="recharge_format_save">Tehirizo ary ampidiro</string>
     <string name="recharge_call_started">Lasa ny antso fampidirana fahana : araho ny torolalan\'ny opérateur.</string>
+    <string name="recharge_airtel_choix">Inona no hampidirina amin\'ity karatra Airtel ity ?</string>
+    <string name="recharge_airtel_credit">Crédit</string>
+    <string name="recharge_airtel_appels">Antso</string>
+    <string name="recharge_airtel_internet">Internet</string>
 </resources>

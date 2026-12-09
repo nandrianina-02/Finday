@@ -2,6 +2,30 @@ package com.finday.app.data.recharge
 
 import com.finday.app.core.util.Operator
 import java.text.Normalizer
+import kotlin.math.abs
+
+/** Ligne de texte lue sur la carte, avec son rectangle en pixels de l'image. */
+data class LigneLue(val texte: String, val gauche: Float, val haut: Float, val droite: Float, val bas: Float) {
+    val centreX: Float get() = (gauche + droite) / 2f
+    val centreY: Float get() = (haut + bas) / 2f
+}
+
+/** Une lecture de l'image entière : tout le texte (pour l'opérateur) et ses lignes situées (pour le code). */
+data class LectureCarte(val texte: String, val lignes: List<LigneLue>)
+
+/** Rectangle en pixels de l'image : le cadre de visée reporté sur l'image analysée. */
+data class Zone(val gauche: Float, val haut: Float, val droite: Float, val bas: Float)
+
+/**
+ * Ce que recharge une carte Airtel : la même carte sert au crédit, aux appels
+ * (« Antso M'lay ») ou à Internet, selon le code composé, imprimé sur la carte.
+ * Le crédit suit le format des réglages, que la personne peut avoir changé.
+ */
+enum class UsageAirtel(val modele: String) {
+    CREDIT("*888*{code}#"),
+    APPELS("*313*{code}#"),
+    INTERNET("*230*{code}#"),
+}
 
 /**
  * Règles pures de la recharge par carte à gratter, testées hors appareil.
@@ -9,23 +33,6 @@ import java.text.Normalizer
  * le temps de composer la demande USSD.
  */
 object RechargeCode {
-
-    /** Longueur admise d'un code de recharge imprimé (les cartes vont de 12 à 16 chiffres). */
-    val LONGUEUR = 10..20
-
-    /**
-     * Code de recharge dans le texte lu : la plus longue suite de chiffres,
-     * groupes séparés par une espace ou un tiret compris (« 1234 5678 9012 34 »).
-     * Null si aucune suite n'a une longueur plausible.
-     */
-    fun extract(text: String?): String? {
-        if (text.isNullOrBlank()) return null
-        val suites = Regex("""\d(?:[\d]|[ \-](?=\d))*""").findAll(text)
-            .map { m -> m.value.filter { it.isDigit() } }
-            .filter { it.length in LONGUEUR }
-            .toList()
-        return suites.maxByOrNull { it.length }
-    }
 
     /**
      * Un format valide contient « {code} » et n'a que des chiffres, * et # :
@@ -82,16 +89,90 @@ object RechargeCode {
     }
 
     /**
-     * Opérateur retenu sans lire le texte de la carte (lecture lente, plusieurs
-     * secondes sur un téléphone d'entrée de gamme) : la couleur et la longueur
-     * du code doivent concorder. Les cartes relevées : Airtel rouge, code de 15
-     * chiffres ; Yas jaune, code de 14 chiffres. Orange, crème, 14 chiffres comme
-     * Yas, ne se décide pas ainsi. Dans tous les autres cas, null : on lit le texte.
+     * Longueur du code selon l'opérateur, relevée sur les cartes : Airtel 15
+     * chiffres, Yas et Orange 14. Les numéros de série en ont une autre (Airtel
+     * 16, Yas 12, Orange 17) : exiger la bonne longueur suffit à ne jamais
+     * prendre l'un pour l'autre. Opérateur inconnu : 14 ou 15.
      */
-    fun brandFromColorAndLength(couleur: Operator?, longueur: Int): Operator? = when {
-        couleur == Operator.AIRTEL && longueur == 15 -> Operator.AIRTEL
-        couleur == Operator.YAS && longueur == 14 -> Operator.YAS
-        else -> null
+    fun longueursAttendues(op: Operator?): Set<Int> = when (op) {
+        Operator.AIRTEL -> setOf(15)
+        Operator.YAS, Operator.ORANGE -> setOf(14)
+        else -> setOf(14, 15)
+    }
+
+    /**
+     * Opérateur d'une lecture : le texte imprimé, sinon la couleur. Si les deux
+     * concluent et se contredisent, rien : un code envoyé au mauvais opérateur
+     * peut être refusé et compté.
+     */
+    fun marque(texte: Operator?, couleur: Operator?): Operator? =
+        if (texte != null && couleur != null && texte != couleur) null else texte ?: couleur
+
+    /**
+     * Chiffres d'un mot lu, confusions de lecture corrigées (O pour 0, l pour 1,
+     * S pour 5, B pour 8…), seulement dans un mot fait surtout de chiffres :
+     * « Internet » ne devient pas un nombre. Null si le mot n'en est pas un.
+     */
+    fun chiffres(mot: String): String? {
+        val m = mot.trim('.', ',', ':', ';')
+        if (m.isEmpty()) return null
+        if (m.all { it.isDigit() }) return m
+        if (m.length < 4 || m.count { it.isDigit() } * 10 < m.length * 6) return null
+        val sortie = StringBuilder(m.length)
+        for (ch in m) {
+            sortie.append(
+                when (ch) {
+                    in '0'..'9' -> ch
+                    'O', 'o', 'D', 'Q' -> '0'
+                    'I', 'l', 'i', '|', '!' -> '1'
+                    'Z', 'z' -> '2'
+                    'S', 's' -> '5'
+                    'G', 'b' -> '6'
+                    'B' -> '8'
+                    'g', 'q' -> '9'
+                    else -> return null
+                },
+            )
+        }
+        return sortie.toString()
+    }
+
+    /**
+     * Codes possibles sur une ligne : suites de groupes de chiffres voisins
+     * (« 68083 78171 77787 ») dont la longueur est attendue. Un mot qui n'est
+     * pas un nombre coupe la suite. Le code et le numéro de série sont souvent
+     * sur la même ligne (carte Yas) : chaque sous-suite est essayée.
+     */
+    fun candidats(ligne: String, attendues: Set<Int>): List<String> {
+        val groupes = ligne.split(Regex("""[\s\-]+""")).filter { it.isNotEmpty() }.map { chiffres(it) }
+        val trouves = mutableListOf<String>()
+        for (debut in groupes.indices) {
+            val suite = StringBuilder()
+            for (i in debut until groupes.size) {
+                val g = groupes[i] ?: break
+                suite.append(g)
+                if (suite.length > attendues.max()) break
+                if (suite.length in attendues) trouves += suite.toString()
+            }
+        }
+        return trouves.distinct()
+    }
+
+    /**
+     * Code visé : parmi les lignes dont le centre tombe dans le cadre (élargi
+     * d'une hauteur de cadre au-dessus et au-dessous, pour ne pas exiger un
+     * placement au millimètre), le code le plus proche du centre du cadre.
+     * Deux cartes Yas encore attachées portent deux codes : c'est celle qui
+     * est dans le cadre qui compte.
+     */
+    fun codeVise(lignes: List<LigneLue>, cadre: Zone, op: Operator?): String? {
+        val attendues = longueursAttendues(op)
+        val marge = cadre.bas - cadre.haut
+        val milieu = (cadre.haut + cadre.bas) / 2f
+        return lignes
+            .filter { it.centreX in cadre.gauche..cadre.droite && it.centreY in (cadre.haut - marge)..(cadre.bas + marge) }
+            .sortedBy { abs(it.centreY - milieu) }
+            .firstNotNullOfOrNull { candidats(it.texte, attendues).firstOrNull() }
     }
 
     /** Part minimale de pixels de la couleur de marque dans l'image pour la retenir. */

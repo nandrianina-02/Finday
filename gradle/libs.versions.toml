@@ -23,7 +23,7 @@ androidxTestRules = "1.6.1"
 androidxTestExt = "1.2.1"
 zxing = "3.5.3"
 camerax = "1.4.1"
-tesseract = "4.7.0"
+mlkitTexte = "16.0.1"
 googleServices = "4.4.2"
 credentials = "1.3.0"
 googleid = "1.1.1"
@@ -75,7 +75,7 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
-tesseract4android = { group = "cz.adaptech.tesseract4android", name = "tesseract4android", version.ref = "tesseract" }
+mlkit-texte = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTexte" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }

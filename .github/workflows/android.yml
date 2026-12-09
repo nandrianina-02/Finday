@@ -26,14 +26,6 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      # Modèle de lecture de texte (Tesseract, anglais rapide, version figée) :
-      # téléchargé ici plutôt que versionné, pour garder le dépôt léger.
-      - name: Modèle de lecture des cartes de recharge
-        run: |
-          mkdir -p app/src/main/assets/tessdata
-          curl -fsSL -o app/src/main/assets/tessdata/eng.traineddata \
-            https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata
-
       - name: Tests et version de test
         run: |
           set -o pipefail
@@ -114,12 +106,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-
-      - name: Modèle de lecture des cartes de recharge
-        run: |
-          mkdir -p app/src/main/assets/tessdata
-          curl -fsSL -o app/src/main/assets/tessdata/eng.traineddata \
-            https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata
 
       # Les runners Linux exposent /dev/kvm mais sans droit pour l'utilisateur :
       # sans cette règle, l'émulateur x86_64 tourne en logiciel (très lent).
@@ -267,12 +253,6 @@ jobs:
           else
             echo "Pas de clé de publication : signature avec la clé de test." >> "$GITHUB_STEP_SUMMARY"
           fi
-
-      - name: Modèle de lecture des cartes de recharge
-        run: |
-          mkdir -p app/src/main/assets/tessdata
-          curl -fsSL -o app/src/main/assets/tessdata/eng.traineddata \
-            https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata
 
       - name: Version optimisée
         env:

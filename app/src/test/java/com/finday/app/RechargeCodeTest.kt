@@ -2,9 +2,12 @@ package com.finday.app
 
 import com.finday.app.core.util.Operator
 import com.finday.app.data.recharge.CardColors
+import com.finday.app.data.recharge.LigneLue
 import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.StableReading
+import com.finday.app.data.recharge.UsageAirtel
+import com.finday.app.data.recharge.Zone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,13 +15,77 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RechargeCodeTest {
+    // Lignes telles que les rend la lecture, chiffres inventés (jamais un vrai code).
     @Test
-    fun extraction() {
-        assertEquals("12345678901234", RechargeCode.extract("1234 5678 9012 34"))
-        assertEquals("12345678901234", RechargeCode.extract("Code : 1234-5678-9012-34\n"))
-        assertEquals("98765432109876", RechargeCode.extract("Série 42  9876 5432 1098 76"))
-        assertNull(RechargeCode.extract("1234"))
-        assertNull(RechargeCode.extract(""))
+    fun candidatsParLigne() {
+        val quinze = setOf(15)
+        val quatorze = setOf(14)
+        // Airtel : trois groupes de cinq.
+        assertEquals(listOf("123451234512345"), RechargeCode.candidats("12345 12345 12345", quinze))
+        // Yas : code et numéro de série (12 chiffres) sur la même ligne.
+        assertEquals(listOf("01234567890123"), RechargeCode.candidats("01234567890123 801234567890", quatorze))
+        // Confusions de lecture corrigées dans un mot de chiffres.
+        assertEquals(listOf("01234567890123"), RechargeCode.candidats("O1234S6789Ol23", quatorze))
+        // Les numéros de série n'ont jamais la longueur d'un code.
+        assertTrue(RechargeCode.candidats("3326000000000000", quinze).isEmpty())
+        assertTrue(RechargeCode.candidats("10000000000000006", quatorze).isEmpty())
+        // Un mot qui n'est pas un nombre coupe la suite.
+        assertTrue(RechargeCode.candidats("1234567 Internet 1234567", quatorze).isEmpty())
+        assertTrue(RechargeCode.candidats("Tsindrio ny : #321* tarehimarika 14 # OK/Envoyer", quatorze).isEmpty())
+    }
+
+    @Test
+    fun chiffresDUnMot() {
+        assertEquals("08", RechargeCode.chiffres("08"))
+        assertEquals("68083", RechargeCode.chiffres("68O83"))
+        assertNull(RechargeCode.chiffres("Internet"))
+        assertNull(RechargeCode.chiffres("OK"))
+        assertNull(RechargeCode.chiffres("08/02/29"))
+        assertNull(RechargeCode.chiffres("#321*"))
+    }
+
+    @Test
+    fun longueurSelonOperateur() {
+        assertEquals(setOf(15), RechargeCode.longueursAttendues(Operator.AIRTEL))
+        assertEquals(setOf(14), RechargeCode.longueursAttendues(Operator.YAS))
+        assertEquals(setOf(14), RechargeCode.longueursAttendues(Operator.ORANGE))
+        assertEquals(setOf(14, 15), RechargeCode.longueursAttendues(null))
+    }
+
+    @Test
+    fun marqueTexteEtCouleur() {
+        assertEquals(Operator.YAS, RechargeCode.marque(null, Operator.YAS))
+        assertEquals(Operator.ORANGE, RechargeCode.marque(Operator.ORANGE, null))
+        assertEquals(Operator.AIRTEL, RechargeCode.marque(Operator.AIRTEL, Operator.AIRTEL))
+        // Texte et couleur se contredisent : on ne conclut pas.
+        assertNull(RechargeCode.marque(Operator.YAS, Operator.AIRTEL))
+    }
+
+    @Test
+    fun codeViseDansLeCadre() {
+        val cadre = Zone(gauche = 50f, haut = 300f, droite = 650f, bas = 400f)
+        fun ligne(texte: String, y: Float) = LigneLue(texte, 100f, y - 20f, 600f, y + 20f)
+        // Deux cartes Yas attachées : le code du cadre, pas celui de la carte voisine.
+        val deuxCartes = listOf(ligne("01234567890123 801234567890", 350f), ligne("99999999999999 801234567891", 650f))
+        assertEquals("01234567890123", RechargeCode.codeVise(deuxCartes, cadre, Operator.YAS))
+        // Carte un peu haute : tolérée à moins d'une hauteur de cadre.
+        assertEquals("01234567890123", RechargeCode.codeVise(listOf(ligne("01234567890123", 230f)), cadre, Operator.YAS))
+        // Trop loin du cadre : rien.
+        assertNull(RechargeCode.codeVise(listOf(ligne("01234567890123", 100f)), cadre, Operator.YAS))
+        // Carte Airtel : le numéro de série (16 chiffres) n'est jamais pris pour le code.
+        val airtel = listOf(ligne("12345 12345 12345", 360f), ligne("3326000000000000", 420f))
+        assertEquals("123451234512345", RechargeCode.codeVise(airtel, cadre, Operator.AIRTEL))
+        assertNull(RechargeCode.codeVise(listOf(ligne("3326000000000000", 350f)), cadre, Operator.AIRTEL))
+        // Opérateur Yas connu : un code de 15 chiffres est refusé.
+        assertNull(RechargeCode.codeVise(listOf(ligne("12345 12345 12345", 350f)), cadre, Operator.YAS))
+    }
+
+    @Test
+    fun rechargesAirtel() {
+        assertEquals("*888*123451234512345#", RechargeCode.ussd(UsageAirtel.CREDIT.modele, "123451234512345"))
+        assertEquals("*313*123451234512345#", RechargeCode.ussd(UsageAirtel.APPELS.modele, "123451234512345"))
+        assertEquals("*230*123451234512345#", RechargeCode.ussd(UsageAirtel.INTERNET.modele, "123451234512345"))
+        UsageAirtel.entries.forEach { assertTrue(RechargeCode.isValidTemplate(it.modele)) }
     }
 
     @Test
@@ -133,16 +200,6 @@ class RechargeCodeTest {
         assertNull(s.offer("D"))
         // Les deux premiers « A » sont sortis de la fenêtre de 4 lectures.
         assertNull(s.offer("A"))
-    }
-
-    @Test
-    fun marqueRapideParCouleurEtLongueur() {
-        assertEquals(Operator.AIRTEL, RechargeCode.brandFromColorAndLength(Operator.AIRTEL, 15))
-        assertEquals(Operator.YAS, RechargeCode.brandFromColorAndLength(Operator.YAS, 14))
-        // Couleur et longueur discordent, ou pas de couleur (Orange) : on lit le texte.
-        assertNull(RechargeCode.brandFromColorAndLength(Operator.AIRTEL, 14))
-        assertNull(RechargeCode.brandFromColorAndLength(Operator.YAS, 15))
-        assertNull(RechargeCode.brandFromColorAndLength(null, 14))
     }
 
     @Test

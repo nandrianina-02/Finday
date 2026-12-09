@@ -156,7 +156,7 @@
     <string name="stats_legend_sms">Texts</string>
     <string name="recharge_scan">Top up with a scratch card</string>
     <string name="recharge_title">Card top-up</string>
-    <string name="recharge_hint">Place the scratched code inside the frame. The code read is shown for a moment, then the top-up starts by itself.</string>
+    <string name="recharge_hint">Place the scratched code inside the frame. The code read is shown for a moment, then the top-up starts by itself. Airtel card: you choose credit, calls or Internet.</string>
     <string name="recharge_privacy">The code is read on the phone and never stored.</string>
     <string name="recharge_found">Code read</string>
     <string name="recharge_verify">Automatic %1$s top-up. Check the code; leave the screen to cancel.</string>
@@ -173,4 +173,8 @@
     <string name="recharge_format_invalid">The code must contain {code} and only digits, * or # (for example #321*{code}# or 202{code}).</string>
     <string name="recharge_format_save">Save and top up</string>
     <string name="recharge_call_started">Top-up call started: follow the carrier\'s instructions.</string>
+    <string name="recharge_airtel_choix">What should this Airtel card top up?</string>
+    <string name="recharge_airtel_credit">Credit</string>
+    <string name="recharge_airtel_appels">Calls</string>
+    <string name="recharge_airtel_internet">Internet</string>
 </resources>

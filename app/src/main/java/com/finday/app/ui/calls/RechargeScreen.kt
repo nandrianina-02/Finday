@@ -42,12 +42,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -99,13 +103,14 @@ import com.finday.app.core.log.Journal
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.StableReading
+import com.finday.app.data.recharge.UsageAirtel
+import com.finday.app.data.recharge.Zone
 import com.finday.app.data.sim.Sim
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /** Zone lue, en fractions de l'aperçu : une bande horizontale, là où se trouve le code gratté. */
@@ -114,12 +119,16 @@ private const val CADRE_LARGEUR = 0.86f
 private const val CADRE_HAUT = 0.36f
 private const val CADRE_HAUTEUR = 0.14f
 
+/** Écart minimal entre deux images lues : la lecture suit la caméra sans chauffer le téléphone. */
+private const val INTERVALLE_MS = 100L
+
 /** Durée d'affichage du code lu avant l'envoi automatique : le temps de le lire des yeux, pas plus. */
 private const val DELAI_VERIF_MS = 1200L
 
 private sealed interface Etat {
     data object Lecture : Etat
     data class Verif(val code: String, val operateur: Operator) : Etat
+    data class Choix(val code: String) : Etat
     data class Envoi(val code: String, val operateur: Operator?) : Etat
     data class Reponse(val code: String, val texte: String) : Etat
 }
@@ -128,10 +137,12 @@ private sealed interface Etat {
  * Recharge par carte à gratter : la caméra lit le code dans le cadre, puis
  * Finday compose la demande de recharge de l'opérateur, en arrière-plan.
  *
- * Seule la bande du cadre est lue, pour ne pas confondre le code avec le
- * numéro de série de la carte. Comme l'envoi part sans confirmation (choix
- * de l'utilisateur), le code doit être lu trois fois à l'identique. Le code
- * n'est ni enregistré ni journalisé (CDC 17).
+ * Le code retenu est celui du cadre, et de la longueur propre à l'opérateur :
+ * le numéro de série de la carte n'a jamais cette longueur. Comme l'envoi part
+ * sans confirmation (choix de l'utilisateur), le code doit être lu deux fois à
+ * l'identique. Airtel fait exception : la même carte recharge le crédit, les
+ * appels ou Internet, la personne choisit. Le code n'est ni enregistré ni
+ * journalisé (CDC 17).
  */
 @SuppressLint("MissingPermission")
 @Composable
@@ -156,31 +167,20 @@ fun RechargeScreen() {
     val tailleVue = remember { AtomicReference(Size.Zero) }
     val analyse = remember { AtomicBoolean(true) }
 
-    // Lecteurs et fils créés dès l'ouverture : le modèle se charge pendant que la carte est
-    // placée, pas à la première image. Un second lecteur lit le texte de la carte (opérateur)
-    // pendant que le premier lit les chiffres.
-    val lecteur = remember { CardReader(context) }
-    val lecteurMarque = remember { CardReader(context) }
+    // Lecteur et fil créés dès l'ouverture : le modèle se charge pendant que la carte est
+    // placée, pas à la première image.
+    val lecteur = remember { CardReader() }
     val executeur = remember { Executors.newSingleThreadExecutor() }
-    val executeurMarque = remember { Executors.newSingleThreadExecutor() }
     val stable = remember { StableReading(2) }
-    val marqueTexte = remember { AtomicReference<Operator?>(null) }
-    val marqueEnCours = remember { AtomicBoolean(false) }
-    val tentativesMarque = remember { AtomicInteger(0) }
     val chrono = remember { AtomicReference(ScanTimer()) }
     val liaison = remember { AtomicReference<Pair<ProcessCameraProvider, Array<UseCase>>?>(null) }
     LaunchedEffect(camera.granted) {
-        if (camera.granted) {
-            executeur.execute { lecteur.open() }
-            executeurMarque.execute { lecteurMarque.open() }
-        }
+        if (camera.granted) executeur.execute { lecteur.prechauffer() }
     }
 
     /** Nouvelle lecture : l'écran redevient prêt, sans reste de la carte précédente. */
     fun reprendre() {
         etat = Etat.Lecture
-        marqueTexte.set(null)
-        tentativesMarque.set(0)
         chrono.set(ScanTimer())
         stable.reset()
         analyse.set(true)
@@ -207,8 +207,9 @@ fun RechargeScreen() {
         else -> ""
     }
 
-    fun envoyer(code: String, op: Operator) {
-        val modele = format(op)
+    /** [choisi] : format imposé par un choix (Airtel : appels ou Internet), sinon celui des réglages. */
+    fun envoyer(code: String, op: Operator, choisi: String? = null) {
+        val modele = choisi ?: format(op)
         if (!RechargeCode.isValidTemplate(modele)) {
             formatPour = code to op
             return
@@ -260,7 +261,22 @@ fun RechargeScreen() {
         haptics.confirm()
         val op = marque ?: operateurDe(simPour(null))
         // Le code s'affiche un instant avant l'envoi automatique ; quitter l'écran l'annule.
-        if (op == null) choixOperateur = code else etat = Etat.Verif(code, op)
+        // La carte Airtel sert à trois recharges : rien ne part avant le choix.
+        etat = when (op) {
+            null -> {
+                choixOperateur = code
+                Etat.Lecture
+            }
+            Operator.AIRTEL -> Etat.Choix(code)
+            else -> Etat.Verif(code, op)
+        }
+    }
+
+    /** Recharge Airtel choisie : le crédit suit le format des réglages, appels et Internet celui de la carte. */
+    fun envoyerAirtel(code: String, usage: UsageAirtel) {
+        haptics.tap()
+        Journal.event("scan_recharge", chrono.get().resume(0))
+        envoyer(code, Operator.AIRTEL, if (usage == UsageAirtel.CREDIT) null else usage.modele)
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -303,74 +319,33 @@ fun RechargeScreen() {
                                 analyseur.setAnalyzer(executeur) { image ->
                                     try {
                                         val maintenant = System.currentTimeMillis()
-                                        if (!analyse.get() || maintenant - dernier < 150) return@setAnalyzer
+                                        if (!analyse.get() || maintenant - dernier < INTERVALLE_MS) return@setAnalyzer
                                         dernier = maintenant
-                                        if (!lecteur.open()) return@setAnalyzer
                                         val minuteur = chrono.get()
                                         minuteur.imageRecue()
-                                        val brute = image.toBitmap()
-                                        val droite = tourner(brute, image.imageInfo.rotationDegrees)
-                                        val zone = zoneDuCadre(droite, tailleVue.get()) ?: return@setAnalyzer
+                                        val droite = tourner(image.toBitmap(), image.imageInfo.rotationDegrees)
+                                        val cadre = cadreDansImage(droite, tailleVue.get()) ?: return@setAnalyzer
                                         val debutLecture = System.nanoTime()
-                                        val lu = RechargeCode.extract(lecteur.readDigits(zone))
+                                        val lecture = lecteur.lire(droite)
                                         minuteur.lecture((System.nanoTime() - debutLecture) / 1_000_000)
-                                        if (lu != null) {
-                                            minuteur.codeVu()
-                                            // La carte est en place : on lit son texte en parallèle, une fois ou deux,
-                                            // pour que l'opérateur soit connu quand le code sera confirmé. La couleur
-                                            // décide déjà Airtel et Yas : seule Orange (carte crème) en a besoin.
-                                            if (tentativesMarque.get() < 2 && marqueTexte.get() == null &&
-                                                marqueEnCours.compareAndSet(false, true)
-                                            ) {
-                                                val vignette = reduire(droite)
-                                                if (couleurDe(vignette) != null) {
-                                                    marqueEnCours.set(false)
-                                                } else {
-                                                    tentativesMarque.incrementAndGet()
-                                                    executeurMarque.execute {
-                                                        try {
-                                                            if (lecteurMarque.open()) {
-                                                                marqueTexte.set(RechargeCode.brandOf(lecteurMarque.readText(vignette)))
-                                                            }
-                                                        } catch (_: Throwable) {
-                                                        } finally {
-                                                            marqueEnCours.set(false)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        if (lecture == null) return@setAnalyzer
+                                        // Une seule lecture sert à tout : l'opérateur (texte imprimé, sinon
+                                        // couleur : la carte Yas ne porte aucun nom), qui fixe la longueur du
+                                        // code, puis le code dans le cadre.
+                                        val parTexte = RechargeCode.brandOf(lecture.texte)
+                                        val parCouleur = couleurDe(droite)
+                                        val marque = RechargeCode.marque(parTexte, parCouleur)
+                                        val lu = RechargeCode.codeVise(lecture.lignes, cadre, marque)
+                                        if (lu != null) minuteur.codeVu()
                                         val code = stable.offer(lu)
                                         if (code != null && analyse.compareAndSet(true, false)) {
                                             minuteur.codeConfirme()
-                                            // Opérateur, du plus rapide au plus lent : couleur et longueur du code
-                                            // concordent (Airtel, Yas) ; sinon le texte déjà lu en parallèle (attendu
-                                            // s'il est en cours) ; sinon une lecture directe ; la couleur à défaut :
-                                            // la carte Yas ne porte aucun nom.
-                                            val debutMarque = System.nanoTime()
-                                            val petite = reduire(droite)
-                                            val couleur = couleurDe(petite)
-                                            var etape = "couleur"
-                                            var marque = RechargeCode.brandFromColorAndLength(couleur, code.length)
-                                            if (marque == null) {
-                                                var attente = 0
-                                                while (marqueTexte.get() == null && marqueEnCours.get() && attente < 60) {
-                                                    Thread.sleep(50)
-                                                    attente++
-                                                }
-                                                marque = marqueTexte.get()
-                                                etape = "texte en parallele"
+                                            val etape = when {
+                                                marque == null -> "aucun"
+                                                parTexte != null -> "texte"
+                                                else -> "couleur"
                                             }
-                                            if (marque == null) {
-                                                marque = RechargeCode.brandOf(lecteur.readText(petite))
-                                                etape = "texte direct"
-                                            }
-                                            if (marque == null && couleur != null) {
-                                                marque = couleur
-                                                etape = "couleur seule"
-                                            }
-                                            if (marque == null) etape = "aucun"
-                                            minuteur.operateur(etape, (System.nanoTime() - debutMarque) / 1_000_000)
+                                            minuteur.operateur(etape, 0)
                                             stable.reset()
                                             ContextCompat.getMainExecutor(context).execute { codeLu(code, marque) }
                                         }
@@ -452,6 +427,22 @@ fun RechargeScreen() {
                             textAlign = TextAlign.Center,
                         )
                     }
+                    is Etat.Choix -> {
+                        CodeAffiche(e.code)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.recharge_airtel_choix),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        UsageAirtel.entries.forEachIndexed { i, usage ->
+                            if (i > 0) HorizontalDivider()
+                            LigneUsage(usage) { envoyerAirtel(e.code, usage) }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { reprendre() }) { Text(stringResource(R.string.common_cancel)) }
+                    }
                     is Etat.Envoi -> {
                         CodeAffiche(e.code)
                         Spacer(Modifier.height(12.dp))
@@ -500,11 +491,9 @@ fun RechargeScreen() {
             analyse.set(false)
             // La caméra s'arrête avec l'écran : sinon l'analyse continuerait en arrière-plan.
             runCatching { liaison.get()?.let { (p, cas) -> p.unbind(*cas) } }
-            // Chaque lecteur est fermé sur son propre fil, après la lecture en cours, jamais pendant.
+            // Le lecteur est fermé sur son fil, après la lecture en cours, jamais pendant.
             executeur.execute { lecteur.close() }
             executeur.shutdown()
-            executeurMarque.execute { lecteurMarque.close() }
-            executeurMarque.shutdown()
         }
     }
 
@@ -521,7 +510,7 @@ fun RechargeScreen() {
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.fillMaxWidth().clickable {
                                 choixOperateur = null
-                                envoyer(code, op)
+                                if (op == Operator.AIRTEL) etat = Etat.Choix(code) else envoyer(code, op)
                             }.padding(vertical = 14.dp),
                         )
                     }
@@ -665,10 +654,27 @@ private fun tourner(source: Bitmap, degres: Int): Bitmap {
     return Bitmap.createBitmap(source, 0, 0, source.width, source.height, m, true)
 }
 
-private fun reduire(source: Bitmap): Bitmap {
-    val echelle = 900f / maxOf(source.width, source.height)
-    if (echelle >= 1f) return source
-    return Bitmap.createScaledBitmap(source, (source.width * echelle).toInt(), (source.height * echelle).toInt(), true)
+/** Une recharge Airtel au choix : pictogramme, nom, et le code imprimé sur la carte pour la reconnaître. */
+@Composable
+private fun LigneUsage(usage: UsageAirtel, onClick: () -> Unit) {
+    val (icone, nom) = when (usage) {
+        UsageAirtel.CREDIT -> Icons.Rounded.AccountBalanceWallet to R.string.recharge_airtel_credit
+        UsageAirtel.APPELS -> Icons.Rounded.Call to R.string.recharge_airtel_appels
+        UsageAirtel.INTERNET -> Icons.Rounded.Language to R.string.recharge_airtel_internet
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(stringResource(nom), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            usage.modele.substringBefore("{code}"),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** Opérateur d'après la couleur dominante de la carte (rouge Airtel, jaune Yas), sur une vignette. */
@@ -682,17 +688,20 @@ private fun couleurDe(source: Bitmap): Operator? {
 }
 
 /**
- * Découpe dans l'image la bande visible dans le cadre. L'aperçu remplit
+ * Le cadre de visée reporté en pixels de l'image analysée. L'aperçu remplit
  * l'écran en rognant l'image (FILL_CENTER) : on applique le même calcul.
  */
-private fun zoneDuCadre(image: Bitmap, vue: Size): Bitmap? {
+private fun cadreDansImage(image: Bitmap, vue: Size): Zone? {
     if (vue.width <= 0f || vue.height <= 0f) return null
     val echelle = maxOf(vue.width / image.width, vue.height / image.height)
     val dx = (vue.width - image.width * echelle) / 2f
     val dy = (vue.height - image.height * echelle) / 2f
-    val x = ((vue.width * CADRE_GAUCHE - dx) / echelle).toInt().coerceIn(0, image.width - 1)
-    val y = ((vue.height * CADRE_HAUT - dy) / echelle).toInt().coerceIn(0, image.height - 1)
-    val w = (vue.width * CADRE_LARGEUR / echelle).toInt().coerceIn(1, image.width - x)
-    val h = (vue.height * CADRE_HAUTEUR / echelle).toInt().coerceIn(1, image.height - y)
-    return Bitmap.createBitmap(image, x, y, w, h)
+    val gauche = (vue.width * CADRE_GAUCHE - dx) / echelle
+    val haut = (vue.height * CADRE_HAUT - dy) / echelle
+    return Zone(
+        gauche = gauche,
+        haut = haut,
+        droite = gauche + vue.width * CADRE_LARGEUR / echelle,
+        bas = haut + vue.height * CADRE_HAUTEUR / echelle,
+    )
 }

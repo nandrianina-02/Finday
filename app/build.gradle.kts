@@ -155,7 +155,7 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.tesseract4android)
+    implementation(libs.mlkit.texte)
 
     // Messagerie Internet partagée avec UniChat : réseau, chiffrement de bout en bout, réveil.
     implementation(platform(libs.firebase.bom))
