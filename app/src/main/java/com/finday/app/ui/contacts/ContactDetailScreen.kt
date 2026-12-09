@@ -41,6 +41,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.WifiCalling
 import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.Invitation
 import androidx.compose.material.icons.rounded.Block
@@ -187,6 +189,8 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
     val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
     val etatInternet by container.internet.etat.collectAsStateWithLifecycle()
     val joignables by container.internet.contactsInternet.collectAsStateWithLifecycle()
+    val internetAutorisee by container.internet.messagerieAutorisee.collectAsStateWithLifecycle()
+    val appelInternet = com.finday.app.appels.rememberAppelInternet()
 
     var detail by remember { mutableStateOf<ContactDetail?>(null) }
     var charge by remember { mutableStateOf(false) }
@@ -355,7 +359,37 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                             }
                         }
                         // Messagerie Internet connectée, mais aucun de ses numéros n'est joignable par Internet : invitation par la feuille de partage.
-                        if (etatInternet is EtatCompte.Connecte && d.phones.any { PhoneNumbers.isDialable(it.number) } &&
+                        // Contact joignable : bloc « Sur Finday » avec message et appel Internet à la place de l'invitation.
+                        val numeroFinday = if (etatInternet is EtatCompte.Connecte && joignables.isNotEmpty()) {
+                            d.phones.firstOrNull { container.internet.contactPour(it.number) != null }?.number
+                        } else {
+                            null
+                        }
+                        val compteFinday = container.internet.contactPour(numeroFinday)
+                        if (numeroFinday != null && compteFinday != null) {
+                            item(key = "sur_finday") {
+                                Column(Modifier.animateItem()) {
+                                    SectionHeader(stringResource(R.string.joignables_section))
+                                    InfoRow(
+                                        icon = Icons.Outlined.ChatBubbleOutline,
+                                        primary = stringResource(R.string.joignables_detail_message),
+                                        secondary = stringResource(R.string.joignables_detail_hint),
+                                        onClick = { nav.conversationWith(numeroFinday) },
+                                        onLongClick = null,
+                                    )
+                                    // Pas d'appel Internet quand l'administration a suspendu la messagerie Internet.
+                                    if (internetAutorisee) {
+                                        InfoRow(
+                                            icon = Icons.Outlined.WifiCalling,
+                                            primary = stringResource(R.string.appel_bouton),
+                                            secondary = null,
+                                            onClick = { appelInternet(compteFinday.utilisateurId, d.name) },
+                                            onLongClick = null,
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (etatInternet is EtatCompte.Connecte && d.phones.any { PhoneNumbers.isDialable(it.number) } &&
                             d.phones.none { joignables.isNotEmpty() && container.internet.contactPour(it.number) != null }
                         ) {
                             item(key = "inviter") {

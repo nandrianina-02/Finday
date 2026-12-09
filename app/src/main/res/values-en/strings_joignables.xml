@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Address book contacts reachable over the Internet: page, suggestions, mark, announcement. -->
+    <string name="joignables_title">Contacts on Finday</string>
+    <string name="joignables_empty_title">No contacts on Finday yet</string>
+    <string name="joignables_empty_text">As soon as a contact from your address book uses Finday, they appear here.</string>
+    <string name="joignables_section">On Finday</string>
+    <string name="joignables_badge">Available on Finday</string>
+    <string name="joignables_filtre">On Finday (%1$d)</string>
+    <string name="joignables_message">Message</string>
+    <string name="joignables_message_a">Message %1$s</string>
+    <string name="joignables_appel_a">Internet call to %1$s</string>
+    <string name="joignables_detail_message">Internet message</string>
+    <string name="joignables_detail_hint">Messages and calls encrypted end to end</string>
+    <string name="joignables_invite_titre">Your contacts on Finday</string>
+    <plurals name="joignables_invite_texte">
+        <item quantity="one">%1$d contact from your address book can be reached over the Internet</item>
+        <item quantity="other">%1$d contacts from your address book can be reached over the Internet</item>
+    </plurals>
+    <string name="joignables_invite_action">View</string>
+    <string name="joignables_annonce_titre">Announce new arrivals</string>
+    <string name="joignables_annonce_aide">A notification when a contact from your address book joins Finday</string>
+    <string name="joignables_channel">New contacts on Finday</string>
+    <string name="joignables_notif_titre">%1$s is now on Finday</string>
+    <string name="joignables_notif_texte">Tap to write to them.</string>
+</resources>

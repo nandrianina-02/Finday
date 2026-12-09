@@ -231,6 +231,25 @@ fun ComposeScreen(to: String?, body: String?) {
             ct.phones.map { p -> Suggestion(ct.name, p.number, c.contacts.typeLabel(p.type, p.label), ct.photoUri) }
         }
     }
+    // « Sur Finday » : quelques contacts joignables par Internet, les plus récemment contactés d'abord,
+    // proposés seulement tant que la saisie est vide.
+    val indexContacts by c.contacts.index.collectAsStateWithLifecycle()
+    val conversationsInternet by remember { c.internet.conversations() }.collectAsStateWithLifecycle(emptyList())
+    val surFinday = remember(joignables, conversations, conversationsInternet, indexContacts, recherche, etatInternet, autorisee) {
+        if (recherche.isNotBlank() || etatInternet !is EtatCompte.Connecte || !autorisee) {
+            emptyList()
+        } else {
+            val dates = com.finday.app.unichat.derniersContacts(
+                joignables.values,
+                conversations.orEmpty().filter { !it.isGroup }.flatMap { cv -> cv.addresses.map { a -> a to cv.date } },
+                conversationsInternet.associate { it.utilisateurId to it.date },
+            )
+            com.finday.app.unichat.suggestionsJoignables(joignables.values, dates, 4).map { j ->
+                val fiche = indexContacts.find(j.numero)
+                Suggestion(fiche?.name ?: j.nom.ifBlank { PhoneNumbers.pretty(j.numero) }, j.numero, null, fiche?.photoUri)
+            }
+        }
+    }
     val saisieNumero = recherche.trim().takeIf { q -> PhoneNumbers.isDialable(q) && q.count { it.isDigit() } >= 3 }
 
     Scaffold(
@@ -469,6 +488,10 @@ fun ComposeScreen(to: String?, body: String?) {
                             showNumber = false,
                         ) { choisir(saisieNumero) }
                     }
+                }
+                if (surFinday.isNotEmpty()) {
+                    item(key = "titre-finday") { SectionHeader(stringResource(R.string.joignables_section)) }
+                    items(surFinday) { s -> SuggestionRow(s) { choisir(s.number) } }
                 }
                 if (recents.isNotEmpty()) {
                     item(key = "titre-recents") { SectionHeader(stringResource(R.string.msg_recent)) }

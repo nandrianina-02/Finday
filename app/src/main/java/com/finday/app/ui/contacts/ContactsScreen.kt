@@ -132,6 +132,8 @@ import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.core.util.VCard
 import com.finday.app.data.contacts.Contact
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.FilterChip
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -152,6 +154,11 @@ private sealed interface Entry {
 
     data object Birthdays : Entry {
         override val key: String get() = "anniversaires"
+    }
+
+    /** Puce de filtre « Sur Finday » : les contacts joignables par Internet. */
+    data object SurFinday : Entry {
+        override val key: String get() = "sur_finday"
     }
 
     data class Count(val n: Int) : Entry {
@@ -182,6 +189,9 @@ fun ContactsScreen() {
     }
     val tous by container.contacts.contacts.collectAsStateWithLifecycle()
     val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
+    // Contacts trouvés sur Finday par la découverte : marque sur la ligne et filtre dédié.
+    val joignables by container.internet.contactsInternet.collectAsStateWithLifecycle()
+    var surFinday by rememberSaveable { mutableStateOf(false) }
 
     var query by remember { mutableStateOf("") }
     var resultats by remember { mutableStateOf<List<Contact>?>(null) }
@@ -217,7 +227,7 @@ fun ContactsScreen() {
     }
 
     val liste = tous.orEmpty()
-    val affiches = remember(liste, query, resultats) {
+    val parRecherche = remember(liste, query, resultats) {
         val q = query.trim()
         val r = resultats
         when {
@@ -232,6 +242,10 @@ fun ContactsScreen() {
             }
         }
     }
+    val nombreSurFinday = remember(liste, joignables) { liste.count { it.estSurFinday(joignables) } }
+    val affiches = remember(parRecherche, surFinday, joignables) {
+        if (surFinday) parRecherche.filter { it.estSurFinday(joignables) } else parRecherche
+    }
     val recherche = query.isNotBlank()
     val favoris = remember(liste) { liste.filter { it.starred } }
     // Anniversaires des 30 prochains jours, relus quand le répertoire change.
@@ -244,11 +258,15 @@ fun ContactsScreen() {
             .sortedBy { it.date.daysUntil(aujourdhui) }
     }
 
-    val entrees = remember(affiches, favoris, recherche, anniversaires) {
+    val entrees = remember(affiches, favoris, recherche, anniversaires, nombreSurFinday, surFinday) {
         buildList {
-            if (!recherche && anniversaires.isNotEmpty()) add(Entry.Birthdays)
-            if (!recherche && favoris.isNotEmpty()) add(Entry.Favorites)
-            if (!recherche) add(Entry.Groups)
+            // Filtre actif : la liste se resserre sur les contacts joignables, sans anniversaires ni favoris au-dessus.
+            val complet = !recherche && !surFinday
+            if (complet && anniversaires.isNotEmpty()) add(Entry.Birthdays)
+            if (complet && favoris.isNotEmpty()) add(Entry.Favorites)
+            if (complet) add(Entry.Groups)
+            // La puce reste affichée tant que le filtre est actif, même à zéro : c'est elle qui le lève.
+            if (!recherche && (nombreSurFinday > 0 || surFinday)) add(Entry.SurFinday)
             add(Entry.Count(affiches.size))
             // Regroupement par initiale en gardant l'ordre du fournisseur : un
             // en-tête n'apparaît qu'une fois même si le tri système les entrelace.
@@ -554,6 +572,21 @@ fun ContactsScreen() {
                                         ListDivider()
                                     }
                                 }
+                                Entry.SurFinday -> item(key = e.key, contentType = "filtre") {
+                                    Row(Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                                        FilterChip(
+                                            selected = surFinday,
+                                            onClick = {
+                                                haptics.tap()
+                                                surFinday = !surFinday
+                                            },
+                                            label = { Text(stringResource(R.string.joignables_filtre, nombreSurFinday)) },
+                                            leadingIcon = {
+                                                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            },
+                                        )
+                                    }
+                                }
                                 is Entry.Count -> item(key = e.key, contentType = "nombre") {
                                     Text(
                                         stringResource(R.string.contact_count, e.n),
@@ -580,6 +613,7 @@ fun ContactsScreen() {
                                         contact = c,
                                         selected = c.id in selection,
                                         current = large && c.id == choisi,
+                                        surFinday = c.estSurFinday(joignables),
                                         onClick = {
                                             if (selectionActive) {
                                                 haptics.tap()
@@ -693,6 +727,8 @@ private fun ContactRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     current: Boolean = false,
+    /** Contact trouvé sur Finday : petite icône discrète à côté du nom. */
+    surFinday: Boolean = false,
     /** Ouvre la photo en grand ; null si le contact n'en a pas. */
     onAvatar: (() -> Unit)? = null,
 ) {
@@ -744,12 +780,24 @@ private fun ContactRow(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                contact.name,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    contact.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (surFinday) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = stringResource(R.string.joignables_badge),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
             val numero = contact.primaryNumber
             if (numero != null) {
                 Text(

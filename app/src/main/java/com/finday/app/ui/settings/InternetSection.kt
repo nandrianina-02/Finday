@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
@@ -98,6 +100,7 @@ internal fun InternetSection() {
     val context = LocalContext.current
     val c = context.app
     val internet = c.internet
+    val nav = com.finday.app.ui.navigation.LocalNavigator.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val etat by internet.etat.collectAsStateWithLifecycle()
@@ -638,6 +641,29 @@ internal fun InternetSection() {
                         title = stringResource(R.string.internet_reachable_title),
                         subtitle = pluralStringResource(R.plurals.internet_reachable_count, joignables.size, joignables.size),
                         icon = Icons.Outlined.Contacts,
+                        // La liste elle-même : écrire ou appeler chacun par Internet.
+                        onClick = { haptics.tap(); nav.joignables() },
+                        trailing = {
+                            androidx.compose.material3.Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+                }
+                item {
+                    // Désactivé par défaut : prévenir d'une inscription est facultatif.
+                    var annonce by remember { mutableStateOf(c.arrivants.annonceActivee()) }
+                    SwitchRow(
+                        title = stringResource(R.string.joignables_annonce_titre),
+                        subtitle = stringResource(R.string.joignables_annonce_aide),
+                        icon = Icons.Outlined.PersonAdd,
+                        checked = annonce,
+                        onChange = { v ->
+                            annonce = v
+                            c.arrivants.activerAnnonce(v)
+                        },
                     )
                 }
                 if (!configFinday.messagerieInternet) {

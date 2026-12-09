@@ -85,3 +85,13 @@ internal fun BackIcon(onClick: () -> Unit) {
         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back))
     }
 }
+
+/**
+ * Vrai si l'un des numéros du contact est celui d'un compte Finday trouvé par la
+ * découverte ([joignables] : numéro normalisé vers compte). Un contact sans numéro
+ * normalisable (fixe, numéro étranger) n'est jamais joignable par Internet.
+ */
+internal fun Contact.estSurFinday(joignables: Map<String, com.finday.app.unichat.ContactInternet>): Boolean =
+    joignables.isNotEmpty() && phones.any { p ->
+        com.finday.app.unichat.donnees.normaliserTelephone(p.number)?.let { it in joignables } == true
+    }
