@@ -245,4 +245,33 @@
     <string name="internet_assoc_aucun">No contact with a mobile number to link.</string>
     <string name="internet_assoc_faite">Linked to %1$s</string>
     <string name="internet_assoc_retiree">Link removed</string>
+    <!-- Conversations kept from a signed-out or former account (read-only) -->
+    <string name="internet_archive_lecture_seule">Account signed out: sign in again to write over the Internet</string>
+    <string name="internet_archive_avis_sms">Account signed out: sign in again to write over the Internet. SMS are still possible.</string>
+    <string name="internet_archive_compte">Account: %1$s (signed out)</string>
+    <string name="internet_archive_compte_inconnu">Account signed out</string>
+    <string name="internet_archive_titre">Conversations from former accounts</string>
+    <string name="internet_archive_effacer">Erase</string>
+    <string name="internet_archive_effacer_titre">Erase these conversations?</string>
+    <string name="internet_archive_effacer_texte">The Internet conversations of accounts that are not signed in will be permanently erased from this phone. SMS and the signed-in account are not affected.</string>
+    <plurals name="internet_archive_nombre">
+        <item quantity="one">%1$d conversation kept on this phone</item>
+        <item quantity="other">%1$d conversations kept on this phone</item>
+    </plurals>
+    <string name="internet_repondre">Reply</string>
+    <string name="internet_modifier">Edit</string>
+    <string name="internet_supprimer_pour_moi">Delete for me</string>
+    <string name="internet_supprimer_pour_tous">Delete for everyone</string>
+    <string name="internet_supprimer_tous_titre">Delete for everyone?</string>
+    <string name="internet_supprimer_tous_texte">The message will be replaced by “Message deleted” for every participant. This cannot be undone.</string>
+    <string name="internet_message_supprime">Message deleted</string>
+    <string name="internet_modifie">edited</string>
+    <string name="internet_reponse_a">Replying to %1$s</string>
+    <string name="internet_vous">You</string>
+    <string name="internet_citation_fermer">Cancel reply</string>
+    <string name="internet_modification_titre">Editing message</string>
+    <string name="internet_modification_annuler">Cancel editing</string>
+    <string name="internet_reaction_plus">More reactions</string>
+    <string name="internet_reaction_titre">React</string>
+    <string name="internet_action_echec">Action failed: an Internet connection is required, or the 15-minute edit window has passed.</string>
 </resources>

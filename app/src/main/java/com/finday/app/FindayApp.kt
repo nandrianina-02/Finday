@@ -47,6 +47,7 @@ class AppContainer(val context: Context) {
     val mms = com.finday.app.data.mms.MmsRepository(context, prefs, sims)
     val scheduled = com.finday.app.data.schedule.ScheduledRepository(context, db, smsSender)
     val messageNotifier = MessageNotifier(context)
+    val sons by lazy { com.finday.app.core.sons.SonsDiscussion(context, prefs, scope) }
     val callNotifier = CallNotifier(context)
     val enregistreur = com.finday.app.core.enregistrement.Enregistreur(context, db, prefs, contacts, scope)
     val internet = com.finday.app.unichat.Internet(context, scope)

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,12 @@ import com.finday.app.appels.rememberAppelInternet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import com.finday.app.unichat.EtatMessageInternet
+import com.finday.app.unichat.MessageInternet
+import com.finday.app.unichat.modifiableDansLeDelai
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Unarchive
@@ -115,6 +122,7 @@ import com.finday.app.data.sms.Box as BoiteMessage
 import com.finday.app.data.sms.Message
 import com.finday.app.sms.MessageNotifier
 import com.finday.app.unichat.Invitation
+import com.finday.app.unichat.ModeEcritureInternet
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.SettingsSections
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -159,6 +167,8 @@ fun ConversationScreen(
     val internetSeul = vm.internetSeul
     val nomInterne by vm.nomInterne.collectAsStateWithLifecycle()
     val ecrit by vm.ecriture.collectAsStateWithLifecycle()
+    // Discussions gardées d'un compte déconnecté : lisibles, sans écriture par Internet.
+    val modeEcriture by vm.modeEcriture.collectAsStateWithLifecycle()
     val peutInviter by vm.peutInviter.collectAsStateWithLifecycle()
     val index by c.contacts.index.collectAsStateWithLifecycle()
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
@@ -205,6 +215,15 @@ fun ConversationScreen(
     val etoiles by vm.starredKeys.collectAsStateWithLifecycle()
     val seulInternet by vm.seulementInternet.collectAsStateWithLifecycle()
     val coupees by vm.notificationsCoupees.collectAsStateWithLifecycle()
+    // Actions propres aux messages Internet : réponse, réaction, modification, suppression pour tous.
+    val detailsInternet by vm.details.collectAsStateWithLifecycle()
+    val reponseEnCours by vm.reponse.collectAsStateWithLifecycle()
+    val modification by vm.edition.collectAsStateWithLifecycle()
+    var supprimerPourTous by remember { mutableStateOf<MessageInternet?>(null) }
+    var autresReactions by remember { mutableStateOf<MessageInternet?>(null) }
+    // Message cité à rejoindre, puis mis brièvement en évidence.
+    var versCite by remember { mutableStateOf<String?>(null) }
+    var enEvidence by remember { mutableStateOf<String?>(null) }
 
     val styleFlux = remember(tid) { c.prefs.chatStyle(tid) }
     val styleLu by styleFlux.collectAsStateWithLifecycle(null as ChatStyle?)
@@ -278,6 +297,9 @@ fun ConversationScreen(
         onDispose { if (MessageNotifier.activeThreadId == tid) MessageNotifier.activeThreadId = 0L }
     }
 
+    // Son à la réception d'un message dans la discussion ouverte (aucune notification ne s'y affiche).
+    LaunchedEffect(dernierMessage, messages != null) { vm.messagesAffiches(messages, visible) }
+
     // Nouveau message : on descend s'il on était déjà en bas de la discussion.
     LaunchedEffect(dernierMessage) {
         if (dernierMessage != null && listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
@@ -300,6 +322,7 @@ fun ConversationScreen(
                 ConversationEvent.TOO_BIG -> R.string.msg_mms_too_big_size
                 ConversationEvent.SENT_BY_SMS -> R.string.internet_sent_by_sms
                 ConversationEvent.SENT_BY_INTERNET -> R.string.internet_sent_by_internet
+                ConversationEvent.ACTION_FAILED -> R.string.internet_action_echec
             }
             val texte = if (e == ConversationEvent.TOO_BIG) {
                 // La limite vient de l'opérateur : on l'indique pour que l'utilisateur sache quoi retirer.
@@ -337,6 +360,23 @@ fun ConversationScreen(
         }
     }
 
+    // Toucher une citation : défiler jusqu'au message cité (il peut être plus ancien que la page chargée).
+    LaunchedEffect(elements, versCite) {
+        val id = versCite ?: return@LaunchedEffect
+        val i = elements.indexOfFirst { it is MsgItem && it.message.internetId == id }
+        if (i >= 0) {
+            listState.animateScrollToItem(i)
+            enEvidence = id
+            versCite = null
+        }
+    }
+    LaunchedEffect(enEvidence) {
+        if (enEvidence != null) {
+            delay(1200)
+            enEvidence = null
+        }
+    }
+
     val surLien: (LinkSpan) -> Unit = { s ->
         when (s.type) {
             LinkType.URL -> Actions.openUrl(context, s.value)
@@ -348,6 +388,31 @@ fun ConversationScreen(
 
     val haptics = rememberHaptics()
     var photoEnGrand by remember { mutableStateOf(false) }
+
+    val vous = stringResource(R.string.internet_vous)
+    val auteurInconnu = stringResource(R.string.internet_auteur_inconnu)
+    val gestesDe: (MessageInternet) -> GestesInternet = { mi ->
+        // Une réponse ou une réaction n'a de sens que pour un message arrivé ; une modification ou une
+        // suppression pour tous, que pour un message de moi déjà confirmé par le serveur.
+        val vivant = mi.etat != EtatMessageInternet.SUPPRIME && mi.etat != EtatMessageInternet.ILLISIBLE && mi.etat != EtatMessageInternet.ECHEC
+        val confirme = vivant && mi.etat != EtatMessageInternet.ATTENTE
+        GestesInternet(
+            nomDe = { vm.nomAuteur(it, vous, auteurInconnu) },
+            // La citation ne part que par Internet : si l'envoi est forcé en SMS, on ne la propose pas.
+            peutRepondre = vivant && (internetSeul || parInternet),
+            peutReagir = confirme,
+            onRepondre = { vm.repondreA(mi) },
+            onReagir = { vm.reagir(mi, it) },
+            onAutresReactions = { autresReactions = mi },
+            peutModifier = { mi.sortant && confirme && mi.texte.isNotEmpty() && modifiableDansLeDelai(mi.date, System.currentTimeMillis()) },
+            onModifier = { vm.commencerModification(mi) },
+            onSupprimerPourTous = if (mi.sortant && confirme) ({ supprimerPourTous = mi }) else null,
+            onAllerA = {
+                vm.loadAllForSearch()
+                versCite = it
+            },
+        )
+    }
 
     // Le nom de l'interlocuteur sert de titre à la visionneuse des photos reçues.
     CompositionLocalProvider(LocalConversationTitle provides titre) {
@@ -637,7 +702,23 @@ fun ConversationScreen(
         },
         bottomBar = {
           ChatAccent(style.bubble) {
+           Column {
+            // Réponse en cours ou modification : un bandeau au-dessus de la zone d'écriture.
+            val enReponse = reponseEnCours != null && (internetSeul || parInternet)
+            BandeauSaisie(
+                visible = modification != null || enReponse,
+                icone = if (modification != null) Icons.Outlined.Edit else Icons.AutoMirrored.Outlined.Reply,
+                titre = if (modification != null) {
+                    stringResource(R.string.internet_modification_titre)
+                } else {
+                    stringResource(R.string.internet_reponse_a, reponseEnCours?.let { vm.nomAuteur(it.de, vous, auteurInconnu) }.orEmpty())
+                },
+                extrait = modification?.texte ?: reponseEnCours?.extrait.orEmpty(),
+                descriptionFermer = stringResource(if (modification != null) R.string.internet_modification_annuler else R.string.internet_citation_fermer),
+                onFermer = { if (modification != null) vm.annulerModification() else vm.annulerReponse() },
+            )
             when {
+                modeEcriture == ModeEcritureInternet.LECTURE_SEULE -> ComposerNotice(stringResource(R.string.internet_archive_lecture_seule))
                 internetSeul -> Composer(
                     value = champ,
                     onValueChange = {
@@ -660,6 +741,18 @@ fun ConversationScreen(
                     onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
                 )
                 else -> Column {
+                  // Compte déconnecté : les SMS restent possibles, seul l'envoi par Internet manque.
+                  if (modeEcriture == ModeEcritureInternet.AVIS) {
+                      Text(
+                          stringResource(R.string.internet_archive_avis_sms),
+                          style = MaterialTheme.typography.bodySmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .background(MaterialTheme.colorScheme.surfaceContainer)
+                              .padding(horizontal = 20.dp, vertical = 8.dp),
+                      )
+                  }
                   // Messages programmés de la conversation, au-dessus de la saisie.
                   programmes.forEach { s ->
                     ScheduledBubble(
@@ -702,6 +795,7 @@ fun ConversationScreen(
                   )
                 }
             }
+           }
           }
         },
     ) { padding ->
@@ -804,6 +898,9 @@ fun ConversationScreen(
                                     onToggleStar = { vm.setStarred(el.message, el.message.key !in etoiles) },
                                     highlight = terme,
                                     current = trouves.getOrNull(resultat) == i,
+                                    internet = el.message.internetId?.let { detailsInternet[it] },
+                                    gestes = el.message.internetId?.let { detailsInternet[it] }?.let(gestesDe),
+                                    enEvidence = el.message.internetId != null && el.message.internetId == enEvidence,
                                 )
                             }
                         }
@@ -922,6 +1019,29 @@ fun ConversationScreen(
             onDismiss = { aSupprimer = null },
         )
     }
+    supprimerPourTous?.let { m ->
+        ConfirmDialog(
+            title = stringResource(R.string.internet_supprimer_tous_titre),
+            text = stringResource(R.string.internet_supprimer_tous_texte),
+            confirmLabel = stringResource(R.string.internet_supprimer_pour_tous),
+            onConfirm = {
+                haptics.reject()
+                vm.supprimerPourTous(m)
+            },
+            onDismiss = { supprimerPourTous = null },
+        )
+    }
+    autresReactions?.let { m ->
+        SelecteurReaction(
+            onChoisir = { code ->
+                autresReactions = null
+                haptics.tap()
+                val mienne = m.reactions.firstOrNull { it.mienne }?.code
+                vm.reagir(m, if (code == mienne) null else code)
+            },
+            onDismiss = { autresReactions = null },
+        )
+    }
     if (supprimerConversation) {
         ConfirmDialog(
             title = stringResource(R.string.common_confirm_delete_title),
@@ -999,6 +1119,13 @@ private fun MessageDetailsDialog(m: Message, adresse: String, simLabel: String?,
         add(stringResource(if (m.isOutgoing) R.string.msg_detail_to else R.string.msg_detail_from, adresse))
         add(stringResource(if (m.isOutgoing) R.string.msg_detail_sent_at else R.string.msg_detail_received_at, Dates.full(m.date)))
         if (simLabel != null) add(simLabel)
+        // Message lu dans la base d'un compte déconnecté ou ancien : le compte est nommé, discrètement.
+        m.compteArchive?.let { compte ->
+            add(
+                if (compte.isBlank()) stringResource(R.string.internet_archive_compte_inconnu)
+                else stringResource(R.string.internet_archive_compte, compte),
+            )
+        }
         add(
             stringResource(
                 when {

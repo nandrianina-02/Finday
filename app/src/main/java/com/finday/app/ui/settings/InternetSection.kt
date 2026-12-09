@@ -70,6 +70,7 @@ import com.finday.app.app
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.SectionHeader
+import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.SettingRow
 import com.finday.app.core.ui.SwitchRow
 import com.finday.app.core.ui.rememberHaptics
@@ -106,6 +107,9 @@ internal fun InternetSection() {
     var enCours by remember { mutableStateOf(false) }
     var erreur by remember { mutableStateOf<String?>(null) }
     var confirmeDeconnexion by remember { mutableStateOf(false) }
+    // Discussions gardées d'un compte déconnecté ou ancien : on peut les effacer pour faire de la place.
+    val anciennes by remember { internet.nombreDiscussionsArchivees() }.collectAsStateWithLifecycle(0)
+    var confirmeAnciennes by remember { mutableStateOf(false) }
     // Suppression du compte : le serveur exige la recopie du nom d'utilisateur.
     var suppressionOuverte by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf(internet.notificationsActivees()) }
@@ -249,6 +253,16 @@ internal fun InternetSection() {
             confirmLabel = stringResource(R.string.internet_use_phone_confirm),
             onConfirm = { lancer { internet.utiliserCeTelephone() } },
             onDismiss = { confirmeCles = false },
+        )
+    }
+
+    if (confirmeAnciennes) {
+        ConfirmDialog(
+            title = stringResource(R.string.internet_archive_effacer_titre),
+            text = stringResource(R.string.internet_archive_effacer_texte),
+            confirmLabel = stringResource(R.string.internet_archive_effacer),
+            onConfirm = { scope.launch { internet.effacerDiscussionsArchivees() } },
+            onDismiss = { confirmeAnciennes = false },
         )
     }
 
@@ -402,6 +416,18 @@ internal fun InternetSection() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
+        }
+        if (anciennes > 0) {
+            item {
+                SettingRow(
+                    title = stringResource(R.string.internet_archive_titre),
+                    subtitle = pluralStringResource(R.plurals.internet_archive_nombre, anciennes, anciennes),
+                    icon = Icons.Outlined.DeleteSweep,
+                ) {
+                    TextButton(onClick = { confirmeAnciennes = true }) { Text(stringResource(R.string.internet_archive_effacer)) }
+                }
+            }
+            item { ListDivider() }
         }
         when (val e = etat) {
             EtatCompte.Deconnecte -> item {

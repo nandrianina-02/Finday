@@ -245,4 +245,34 @@
     <string name="internet_assoc_aucun">Aucun contact avec un numéro mobile à relier.</string>
     <string name="internet_assoc_faite">Associé à %1$s</string>
     <string name="internet_assoc_retiree">Association retirée</string>
+    <!-- Discussions gardées d'un compte déconnecté ou ancien (lecture seule) -->
+    <string name="internet_archive_lecture_seule">Compte déconnecté : reconnectez-vous pour écrire par Internet</string>
+    <string name="internet_archive_avis_sms">Compte déconnecté : reconnectez-vous pour écrire par Internet. Les SMS restent possibles.</string>
+    <string name="internet_archive_compte">Compte : %1$s (déconnecté)</string>
+    <string name="internet_archive_compte_inconnu">Compte déconnecté</string>
+    <string name="internet_archive_titre">Discussions d\'anciens comptes</string>
+    <string name="internet_archive_effacer">Effacer</string>
+    <string name="internet_archive_effacer_titre">Effacer ces discussions ?</string>
+    <string name="internet_archive_effacer_texte">Les discussions Internet des comptes qui ne sont pas connectés seront effacées de ce téléphone, définitivement. Les SMS et le compte connecté ne sont pas touchés.</string>
+    <plurals name="internet_archive_nombre">
+        <item quantity="one">%1$d discussion gardée sur ce téléphone</item>
+        <item quantity="many">%1$d discussions gardées sur ce téléphone</item>
+        <item quantity="other">%1$d discussions gardées sur ce téléphone</item>
+    </plurals>
+    <string name="internet_repondre">Répondre</string>
+    <string name="internet_modifier">Modifier</string>
+    <string name="internet_supprimer_pour_moi">Supprimer pour moi</string>
+    <string name="internet_supprimer_pour_tous">Supprimer pour tous</string>
+    <string name="internet_supprimer_tous_titre">Supprimer pour tous ?</string>
+    <string name="internet_supprimer_tous_texte">Le message sera remplacé par « Message supprimé » chez tous les participants. Cette action est définitive.</string>
+    <string name="internet_message_supprime">Message supprimé</string>
+    <string name="internet_modifie">modifié</string>
+    <string name="internet_reponse_a">Réponse à %1$s</string>
+    <string name="internet_vous">Vous</string>
+    <string name="internet_citation_fermer">Annuler la réponse</string>
+    <string name="internet_modification_titre">Modification du message</string>
+    <string name="internet_modification_annuler">Annuler la modification</string>
+    <string name="internet_reaction_plus">Autres réactions</string>
+    <string name="internet_reaction_titre">Réagir</string>
+    <string name="internet_action_echec">Action impossible : connexion Internet requise, ou délai de 15 minutes dépassé pour une modification.</string>
 </resources>

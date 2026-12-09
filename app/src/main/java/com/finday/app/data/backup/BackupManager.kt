@@ -115,6 +115,12 @@ class BackupManager(private val context: Context) {
         } else {
             null
         }
+        // Les discussions gardées de comptes déconnectés ou anciens font partie de ce que le téléphone conserve.
+        val internetAnciens = if (options.internet) {
+            container.internet.messagesAnciensPourSauvegarde().map { (compte, messages) -> BackupInternet(compte, messages) }
+        } else {
+            emptyList()
+        }
         val appels = if (options.calls && peutLireAppels) {
             withContext(Dispatchers.Main) { onStep(BackupStep.READING_CALLS) }
             readCalls()
@@ -127,6 +133,7 @@ class BackupManager(private val context: Context) {
             sms = sms,
             mms = mms,
             internet = internet,
+            internetAnciens = internetAnciens,
             calls = appels,
             settings = if (options.settings) container.prefs.exportMap() else emptyMap(),
             finday = if (options.settings) readFinday() else null,
@@ -136,10 +143,10 @@ class BackupManager(private val context: Context) {
         withContext(Dispatchers.Main) { onStep(BackupStep.WRITING) }
         resolver.openOutputStream(uri, "wt")?.use { it.write(octets) } ?: error("flux indisponible")
         container.prefs.setLastBackupAt(System.currentTimeMillis())
-        Journal.event("sauvegarde", "export ${sms.size} sms, ${mms.size} mms, ${internet?.messages?.size ?: 0} internet, ${appels.size} appels")
+        Journal.event("sauvegarde", "export ${sms.size} sms, ${mms.size} mms, ${(internet?.messages?.size ?: 0) + internetAnciens.sumOf { it.messages.size }} internet, ${appels.size} appels")
         ExportReport(
             mms = mms.size,
-            internet = internet?.messages?.size ?: 0,
+            internet = (internet?.messages?.size ?: 0) + internetAnciens.sumOf { it.messages.size },
             sms = sms.size,
             calls = appels.size,
             settings = options.settings,
@@ -167,7 +174,7 @@ class BackupManager(private val context: Context) {
         device = f.device,
         sms = f.sms.size,
         mms = f.mms.size,
-        internet = f.internet?.messages?.size ?: 0,
+        internet = (f.internet?.messages?.size ?: 0) + f.internetAnciens.sumOf { it.messages.size },
         calls = f.calls.size,
         hasSettings = f.settings.isNotEmpty() || f.finday != null,
     )
@@ -201,13 +208,18 @@ class BackupManager(private val context: Context) {
                 rapport = rapport.copy(mmsAdded = ajoutes, mmsDuplicates = doublons)
             }
         }
-        val sauvegardeInternet = fichier.internet
-        if (options.internet && sauvegardeInternet != null && sauvegardeInternet.messages.isNotEmpty()) {
+        val sauvegardesInternet = listOfNotNull(fichier.internet) + fichier.internetAnciens
+        if (options.internet && sauvegardesInternet.any { it.messages.isNotEmpty() }) {
             withContext(Dispatchers.Main) { onStep(BackupStep.RESTORING_INTERNET) }
-            // Rangés dans la base du compte d'origine, connecté ou non : ils apparaissent à la connexion de ce compte.
-            val (ajoutes, doublons) = container.internet.restaurerMessages(
-                sauvegardeInternet.compte, sauvegardeInternet.messages, mode == RestoreMode.REPLACE,
-            )
+            // Rangés dans la base du compte d'origine, connecté ou non : ils apparaissent à la connexion de ce compte,
+            // ou en lecture seule parmi les discussions gardées s'il n'est pas connecté.
+            var ajoutes = 0
+            var doublons = 0
+            for (s in sauvegardesInternet.filter { it.messages.isNotEmpty() }) {
+                val (a, d) = container.internet.restaurerMessages(s.compte, s.messages, mode == RestoreMode.REPLACE)
+                ajoutes += a
+                doublons += d
+            }
             rapport = rapport.copy(internetAdded = ajoutes, internetDuplicates = doublons)
         }
         if (options.calls && fichier.calls.isNotEmpty()) {

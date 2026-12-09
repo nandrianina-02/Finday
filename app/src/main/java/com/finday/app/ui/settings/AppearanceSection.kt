@@ -5,6 +5,7 @@ import com.finday.app.core.theme.ChatStyle
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Cake
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Vibration
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
@@ -362,6 +363,15 @@ internal fun NotificationsSection() {
                 subtitle = stringResource(R.string.set_notif_otp_text),
                 checked = s.otpInNotification,
                 onChange = { v -> scope.launch { container.prefs.setOtpInNotification(v) } },
+            )
+        }
+        item {
+            SwitchRow(
+                title = stringResource(R.string.set_sons_discussion),
+                subtitle = stringResource(R.string.set_sons_discussion_text),
+                checked = s.sonsDiscussion,
+                icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                onChange = { v -> scope.launch { container.prefs.setSonsDiscussion(v) } },
             )
         }
         item {

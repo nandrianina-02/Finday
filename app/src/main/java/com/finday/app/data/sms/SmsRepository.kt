@@ -81,6 +81,8 @@ data class Message(
     /** Dates (ms) des accusés de remise et de lecture d'un message Internet sortant ; 0 si inconnues. */
     val deliveredAt: Long = 0L,
     val readAt: Long = 0L,
+    /** Message Internet lu dans la base d'un compte déconnecté ou ancien (lecture seule) : son libellé, vide s'il est inconnu ; null sinon. */
+    val compteArchive: String? = null,
 ) {
     /** Clé stable pour les listes : un SMS, un MMS et un message Internet peuvent partager un identifiant. */
     val key: String get() = if (viaInternet) "i$internetId" else (if (isMms) "m" else "s") + id

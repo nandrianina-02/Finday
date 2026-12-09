@@ -10,8 +10,8 @@ import com.finday.app.data.sms.EtatConversation
 import com.finday.app.data.sms.Message
 import com.finday.app.R
 import com.finday.app.unichat.AdresseInterne
+import com.finday.app.unichat.ArchivesLogique
 import com.finday.app.unichat.ConversationInternet
-import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.EtatMessageInternet
 import com.finday.app.unichat.MessageInternet
 import com.finday.app.unichat.ResultatRecherche
@@ -48,6 +48,7 @@ internal fun MessageInternet.versMessage(threadId: Long, numero: String, auteurS
     readAt = luLe,
     // Dans un groupe, le nom de l'auteur s'affiche au-dessus des messages reçus ; un nom pas encore connu est remplacé par auteurSiGroupe.
     author = if (auteurSiGroupe != null && !sortant) auteur.ifBlank { auteurSiGroupe } else null,
+    compteArchive = compteArchive,
 )
 
 /**
@@ -58,9 +59,14 @@ internal fun MessageInternet.versMessage(threadId: Long, numero: String, auteurS
  * sans numéro connu et un groupe Internet y figurent aussi, à une adresse interne.
  */
 internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>?> {
-    return combine(c.sms.conversations, c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.etat, c.internet.contactsInternet) { sms, internet, groupes, etat, contacts ->
+    // Les discussions des comptes déconnectés ou anciens restent sur le téléphone : lues dans leur base, en lecture seule,
+    // elles se fondent avec celles du compte ouvert (même correspondant, même fil) au lieu de disparaître.
+    val discussions = combine(c.internet.conversations(), c.internet.conversationsGroupes(), c.internet.conversationsArchivees()) { directes, groupes, archives ->
+        ArchivesLogique.fusionnerDirectes(directes, archives.first) to ArchivesLogique.fusionnerGroupes(groupes, archives.second)
+    }
+    return combine(c.sms.conversations, discussions, c.internet.contactsInternet) { sms, (internet, groupes), contacts ->
         if (sms == null) return@combine null
-        if (etat !is EtatCompte.Connecte || (internet.isEmpty() && groupes.isEmpty())) return@combine sms
+        if (internet.isEmpty() && groupes.isEmpty()) return@combine sms
         // Un compte peut avoir deux numéros dans le répertoire (double SIM) : aucun n'est perdu.
         // La conversation Internet se rattache au fil SMS le plus récent parmi ses numéros.
         val numerosDe = contacts.entries.groupBy({ it.value.utilisateurId }, { it.key })

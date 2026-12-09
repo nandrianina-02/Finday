@@ -370,4 +370,6 @@
     <string name="backup_step_reading_internet">Lecture des messages Internet</string>
     <string name="backup_step_restoring_internet">Restauration des messages Internet</string>
     <string name="set_update_install_ready">Installer la version téléchargée</string>
+    <string name="set_sons_discussion">Sons dans les discussions</string>
+    <string name="set_sons_discussion_text">Un son court à l\'envoi d\'un message et à l\'arrivée d\'un message dans la discussion ouverte</string>
 </resources>

@@ -41,6 +41,7 @@ import com.finday.app.unichat.donnees.conversationDirecte
 import com.finday.app.unichat.donnees.entier
 import com.finday.app.unichat.donnees.jetonGoogle
 import com.finday.app.unichat.donnees.messageErreur
+import com.finday.app.unichat.donnees.objet
 import com.finday.app.unichat.donnees.normaliserTelephone
 import com.finday.app.unichat.donnees.rechercheValide
 import com.finday.app.unichat.donnees.texte
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -71,7 +73,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.coroutines.resume
@@ -165,6 +169,14 @@ data class MessageInternet(
     /** Dates (ms) des accusés de remise et de lecture d'un message sortant ; 0 tant qu'ils ne sont pas arrivés. */
     val remisLe: Long = 0L,
     val luLe: Long = 0L,
+    /** Libellé du compte d'origine pour un message lu dans la base d'un ancien compte (lecture seule) ; null pour le compte ouvert. */
+    val compteArchive: String? = null,
+    /** Réactions regroupées par caractère (CDC 14.3 : jamais pour un SMS). */
+    val reactions: List<GroupeReaction> = emptyList(),
+    /** Message auquel celui-ci répond, s'il y en a un. */
+    val citation: CitationInternet? = null,
+    /** Texte modifié par son auteur après l'envoi. */
+    val modifie: Boolean = false,
 )
 
 /** Une discussion de groupe Internet, telle que la liste des conversations la montre. */
@@ -245,6 +257,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     private val reseau by lazy { Reseau(SERVEUR, coffre) }
     private val session by lazy { Session(reseau, coffre).also { it.surFermeture = ::apresFermeture } }
     private val prefs by lazy { contexte.getSharedPreferences("unichat_internet", Context.MODE_PRIVATE) }
+
+    /** Discussions gardées des comptes qui ne sont pas (ou plus) ouverts : lecture seule, sans réseau. */
+    val archives by lazy { ArchivesInternet(contexte) }
 
     private val _etat = MutableStateFlow<EtatCompte>(
         runCatching { etatEnregistre() }.getOrDefault(EtatCompte.Deconnecte),
@@ -367,7 +382,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     fun nomPersonne(utilisateurId: String): Flow<String?> =
         espace.flatMapLatest { e ->
             if (e == null) {
-                flowOf(null)
+                // Aucun compte ouvert : le nom vient de la base d'un compte gardé.
+                lireArchives(null) { anciens -> archives.nomPersonne(anciens, utilisateurId) }
             } else {
                 if (e.annuaire.nomPersonne(utilisateurId) == null) scope.launch { runCatching { e.annuaire.completer(listOf(utilisateurId)) } }
                 e.base.version.map { e.annuaire.nomPersonne(utilisateurId) }
@@ -813,7 +829,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         ouvert?.base?.close()
         if (id != null) {
             withContext(Dispatchers.IO) {
-                contexte.deleteDatabase("unichat-$id.db")
+                // Base effacée et compte retiré de la liste des comptes gardés : rien ne reste de lui sur le téléphone.
+                archives.effacer(id)
                 File(contexte.filesDir, "trousseau/$id").deleteRecursively()
             }
         }
@@ -1023,28 +1040,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         return liste
     }
 
-    private fun versMessage(m: JsonObject, moi: String): MessageInternet? {
-        // Les événements de groupe et les réglages système n'ont rien à montrer dans une discussion à deux.
-        val type = m.texteOuNul("type")
-        if (type != null && type != "texte") return null
-        val sortant = m.texte("de") == moi
-        val etat = when {
-            m.vrai("supprime") -> EtatMessageInternet.SUPPRIME
-            m.vrai("indechiffrable") -> EtatMessageInternet.ILLISIBLE
-            !sortant -> EtatMessageInternet.RECU
-            else -> when (m.texteOuNul("etat")) {
-                "attente" -> EtatMessageInternet.ATTENTE
-                "echec" -> EtatMessageInternet.ECHEC
-                "remis" -> EtatMessageInternet.REMIS
-                "lu" -> EtatMessageInternet.LU
-                else -> EtatMessageInternet.ENVOYE
-            }
-        }
-        return MessageInternet(
-            m.texte("id"), m.texte("de"), m.texte("texte"), m.entier("le") ?: 0L, sortant, etat,
-            remisLe = m.entier("remisLe") ?: 0L, luLe = m.entier("luLe") ?: 0L,
-        )
-    }
+    private fun versMessage(m: JsonObject, moi: String): MessageInternet? = messageInternetDepuisJson(m, moi)
 
     /**
      * Écrit un message texte. Il est rangé « en attente » tout de suite,
@@ -1053,11 +1049,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * n'a pu être mis en file : texte vide, pas de session, ou clés de
      * l'appareil indisponibles (jamais d'envoi en clair).
      */
-    suspend fun envoyer(utilisateurId: String, texte: String): Boolean {
+    suspend fun envoyer(utilisateurId: String, texte: String, citation: CitationInternet? = null): Boolean {
         if (texte.isBlank() || !connecte() || !_messagerieAutorisee.value) return false
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
-        e.messagerie.envoyer(conversationDirecte(e.moi, utilisateurId), texte)
+        e.messagerie.envoyer(conversationDirecte(e.moi, utilisateurId), texte, citation?.versJson())
         return true
     }
 
@@ -1172,8 +1168,13 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * base est sur le téléphone : aucune requête réseau.
      */
     suspend fun rechercherMessages(requete: String, limite: Int = 40): List<ResultatRecherche> = withContext(Dispatchers.IO) {
-        val e = espace.value ?: return@withContext emptyList()
-        e.base.rechercher(requete, limite).mapNotNull { m ->
+        val anciens = runCatching { archives.rechercher(archives.anciens(espace.value?.moi), requete, limite) }.getOrDefault(emptyList())
+        (rechercherDansCompteOuvert(requete, limite) + anciens).sortedByDescending { it.message.date }.take(limite)
+    }
+
+    private fun rechercherDansCompteOuvert(requete: String, limite: Int): List<ResultatRecherche> {
+        val e = espace.value ?: return emptyList()
+        return e.base.rechercher(requete, limite).mapNotNull { m ->
             val message = versMessage(m, e.moi) ?: return@mapNotNull null
             val conversation = m.texte("conversation")
             when {
@@ -1196,9 +1197,37 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     fun numerosDe(utilisateurId: String): List<String> =
         _joignables.value.filterValues { it.utilisateurId == utilisateurId }.keys.sorted()
 
+    private fun CitationInternet.versJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("de", de)
+        put("extrait", extrait)
+    }
+
+    /** Nom d'un compte déjà connu de l'annuaire local (null sinon) : auteur d'une citation. */
+    fun nomConnu(compteId: String): String? = espace.value?.annuaire?.nomPersonne(compteId)
+
+    /** Réagir à un message, ou retirer sa réaction avec null. Faux si l'action n'a pas pu partir (hors connexion). */
+    suspend fun reagir(messageId: String, code: String?): Boolean = espace.value?.messagerie?.reagir(messageId, code) ?: false
+
+    /** Remplace le texte d'un de mes messages, dans le délai de modification. */
+    suspend fun modifierMessage(messageId: String, texte: String): Boolean =
+        espace.value?.messagerie?.modifierTexte(messageId, texte) ?: false
+
+    /** Supprime un de mes messages chez tout le monde ; faux hors connexion, le message reste alors visible. */
+    suspend fun supprimerPourTous(messageId: String): Boolean = espace.value?.messagerie?.supprimerPourTous(messageId) ?: false
+
+    /** Signale « en train d'écrire » au correspondant ou au groupe (la couche d'envoi limite la fréquence). */
+    fun signalerEcriture(utilisateurId: String?, groupeId: String?) {
+        val e = espace.value ?: return
+        conversationDe(e, utilisateurId, groupeId)?.let { e.messagerie.signalerEcriture(it) }
+    }
+
     /** Supprime un message de ce téléphone seulement : le correspondant le garde. */
     fun supprimerMessage(messageId: String) {
         espace.value?.messagerie?.supprimerPourMoi(messageId)
+        // Le message peut venir d'un compte gardé : sa base se lit ici, elle se vide ici.
+        val ouvert = espace.value?.moi
+        scope.launch(Dispatchers.IO) { runCatching { archives.supprimerMessage(archives.anciens(ouvert), messageId) } }
     }
 
     /**
@@ -1207,11 +1236,16 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * correspondant. Elle revient avec le prochain message reçu.
      */
     fun supprimerConversation(utilisateurId: String?, groupeId: String?) {
-        val e = espace.value ?: return
-        conversationDe(e, utilisateurId, groupeId)?.let {
-            oublierEpingleEtArchive(e, it)
-            e.base.supprimerConversationLocale(it)
+        val e = espace.value
+        if (e != null) {
+            conversationDe(e, utilisateurId, groupeId)?.let {
+                oublierEpingleEtArchive(e, it)
+                e.base.supprimerConversationLocale(it)
+            }
         }
+        // La conversation fusionnée montre aussi celles des comptes gardés : elles partent avec elle.
+        val ouvert = e?.moi
+        scope.launch(Dispatchers.IO) { runCatching { archives.supprimerConversation(archives.anciens(ouvert), utilisateurId, groupeId) } }
     }
 
     /**
@@ -1269,14 +1303,50 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             if (vivante != null) return@withContext vivante.restaurerMessages(messages, remplacer)
             val base = Base(contexte, compte)
             try {
-                base.restaurerMessages(messages, remplacer)
+                base.restaurerMessages(messages, remplacer).also { archives.rafraichir() }
             } finally {
                 base.close()
             }
         }
 
+    /** Messages des comptes gardés (hors compte ouvert) pour la sauvegarde : une entrée par compte, son identifiant et ses messages. */
+    suspend fun messagesAnciensPourSauvegarde(): List<Pair<String, List<JsonObject>>> = withContext(Dispatchers.IO) {
+        runCatching { archives.pourSauvegarde(archives.anciens(moiId())) }.getOrDefault(emptyList())
+    }
+
     /** Compte Internet connecté (identifiant), pour dire à une sauvegarde à qui elle appartient. */
     fun compteConnecte(): String? = moiId()
+
+    // --- Discussions gardées (comptes déconnectés ou anciens), en lecture seule -------------------
+
+    /**
+     * Lit les comptes gardés à chaque changement du compte ouvert ou des archives. Le compte ouvert
+     * n'en fait pas partie : ses discussions sont lues en direct. Hors réseau, sans clés.
+     */
+    private fun <T> lireArchives(defaut: T, bloc: (List<CompteConnu>) -> T): Flow<T> =
+        combine(espace, archives.version) { e, _ -> e?.moi }
+            .map { ouvert -> runCatching { bloc(archives.anciens(ouvert)) }.getOrDefault(defaut) }
+            .flowOn(Dispatchers.IO)
+
+    /** Discussions à deux et groupes des comptes gardés ; jamais de non-lus, d'épingle ni de sourdine (lecture seule). */
+    fun conversationsArchivees(): Flow<Pair<List<ConversationInternet>, List<ConversationGroupe>>> =
+        lireArchives(Pair(emptyList(), emptyList())) { archives.discussions(it) }
+
+    /** Messages échangés avec ce correspondant par les comptes gardés, du plus récent au plus ancien. */
+    fun messagesArchives(utilisateurId: String): Flow<List<MessageInternet>> =
+        lireArchives(emptyList()) { archives.messagesDirects(it, utilisateurId) }
+
+    fun messagesGroupeArchives(groupeId: String): Flow<List<MessageInternet>> =
+        lireArchives(emptyList()) { archives.messagesGroupe(it, groupeId) }
+
+    /** Nombre de discussions que gardent les comptes qui ne sont pas ouverts (réglage « Discussions d'anciens comptes »). */
+    fun nombreDiscussionsArchivees(): Flow<Int> = conversationsArchivees().map { (d, g) -> d.size + g.size }
+
+    /** Efface du téléphone les discussions des comptes qui ne sont pas ouverts. Irréversible ; le compte ouvert n'est pas touché. */
+    suspend fun effacerDiscussionsArchivees() = withContext(Dispatchers.IO) {
+        val ouvert = espace.value?.moi
+        archives.anciens(ouvert).forEach { archives.effacer(it.id) }
+    }
 
     // --- Groupes ---------------------------------------------------------------------------
 
@@ -1326,7 +1396,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun nomGroupe(groupeId: String): Flow<String?> =
         espace.flatMapLatest { e ->
-            if (e == null) flowOf(null) else e.base.version.map { e.annuaire.nomGroupe(groupeId) }
+            if (e == null) {
+                lireArchives(null) { anciens -> archives.nomGroupe(anciens, groupeId) }
+            } else {
+                e.base.version.map { e.annuaire.nomGroupe(groupeId) ?: archives.nomGroupe(archives.anciens(e.moi), groupeId) }
+            }
         }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     /**
@@ -1356,11 +1430,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }.flowOn(Dispatchers.IO)
 
     /** Écrit dans un groupe : chiffré pour chaque appareil de chaque membre, même file d'envoi qu'une discussion à deux. */
-    suspend fun envoyerGroupe(groupeId: String, texte: String): Boolean {
+    suspend fun envoyerGroupe(groupeId: String, texte: String, citation: CitationInternet? = null): Boolean {
         if (texte.isBlank() || !connecte() || !_messagerieAutorisee.value) return false
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
-        e.messagerie.envoyer("g:$groupeId", texte)
+        e.messagerie.envoyer("g:$groupeId", texte, citation?.versJson())
         return true
     }
 
@@ -1734,6 +1808,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         val telephones = moi.telephones.ifEmpty { listOfNotNull(numero.takeIf { it.isNotEmpty() }) }
         _telephones.value = telephones
         val nomRequis = moi.pseudo.isNullOrEmpty()
+        // Retenu à part : la déconnexion vide les préférences du compte, pas cette liste (discussions gardées).
+        runCatching { archives.retenir(CompteConnu(moi.id, moi.nom, numero)) }
         prefs.edit()
             .putString(CLE_ID, moi.id)
             .putString(CLE_NUMERO, numero)
@@ -1811,7 +1887,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         _numeroSecondaire.value = null
         _telephones.value = emptyList()
         _trouvableParEmail.value = null
-        prefs.edit().clear().apply()
+        // Le cache de découverte reste : il rattache les discussions gardées au numéro de leur correspondant, même sans compte.
+        val decouverte = prefs.getString(CLE_DECOUVERTE, null)
+        prefs.edit().clear().apply { if (decouverte != null) putString(CLE_DECOUVERTE, decouverte) }.apply()
         _etat.value = EtatCompte.Deconnecte
     }
 
@@ -1845,6 +1923,37 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val MEMBRES_MAX = 40
         const val NOM_GROUPE_MAX = 100
     }
+}
+
+/** Un message de la base locale tel que l'écran le montre ; null pour un événement de groupe ou un réglage système. */
+internal fun messageInternetDepuisJson(m: JsonObject, moi: String): MessageInternet? {
+    // Les événements de groupe et les réglages système n'ont rien à montrer dans une discussion à deux.
+    val type = m.texteOuNul("type")
+    if (type != null && type != "texte") return null
+    val sortant = m.texte("de") == moi
+    val etat = when {
+        m.vrai("supprime") -> EtatMessageInternet.SUPPRIME
+        m.vrai("indechiffrable") -> EtatMessageInternet.ILLISIBLE
+        !sortant -> EtatMessageInternet.RECU
+        else -> when (m.texteOuNul("etat")) {
+            "attente" -> EtatMessageInternet.ATTENTE
+            "echec" -> EtatMessageInternet.ECHEC
+            "remis" -> EtatMessageInternet.REMIS
+            "lu" -> EtatMessageInternet.LU
+            else -> EtatMessageInternet.ENVOYE
+        }
+    }
+    return MessageInternet(
+        m.texte("id"), m.texte("de"), m.texte("texte"), m.entier("le") ?: 0L, sortant, etat,
+        remisLe = m.entier("remisLe") ?: 0L, luLe = m.entier("luLe") ?: 0L,
+        reactions = if (etat == EtatMessageInternet.SUPPRIME) emptyList() else regrouperReactions(
+            m.objet("reactions")?.mapValues { (_, v) -> (v as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content } ?: emptyMap(),
+            moi,
+        ),
+        citation = m.objet("reponseA")?.takeIf { it.texte("id").isNotEmpty() && etat != EtatMessageInternet.SUPPRIME }
+            ?.let { CitationInternet(it.texte("id"), it.texte("de"), it.texte("extrait")) },
+        modifie = (m.entier("modifieLe") ?: 0L) > 0L && etat != EtatMessageInternet.SUPPRIME,
+    )
 }
 
 /** Une saisie refusée avant tout appel au serveur : son message est déjà en langue de l'interface. */
