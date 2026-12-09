@@ -30,6 +30,7 @@
     <string name="internet_link_needed_text">Les messages de ce compte sont chiffrés pour vos autres appareils. Finday peut créer ses propres clés sur ce téléphone, ou être relié à l\'un de ces appareils.</string>
     <string name="internet_preparing">Préparation du chiffrement</string>
     <string name="internet_reachable_title">Contacts joignables par Internet</string>
+    <string name="internet_cle_perdue">La clé de sécurité de ce téléphone a été perdue (verrouillage ou sauvegarde restaurée) : reconnectez-vous pour utiliser de nouveau la messagerie Internet.</string>
     <string name="internet_notifications">Recevoir les messages quand Finday est fermée</string>
     <string name="internet_notifications_hint">Passe par le service de notification de Google, qui ne reçoit aucun contenu de message.</string>
     <string name="internet_logout">Se déconnecter</string>

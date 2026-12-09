@@ -993,7 +993,27 @@ private fun MessageDetailsDialog(m: Message, adresse: String, simLabel: String?,
             BoiteMessage.FAILED -> add(stringResource(R.string.msg_status_failed))
             else -> Unit
         }
-        if (m.delivery == com.finday.app.data.sms.Delivery.DELIVERED) add(stringResource(R.string.msg_status_delivered))
+        if (m.viaInternet && m.isOutgoing && m.box != BoiteMessage.FAILED && m.box != BoiteMessage.SENDING) {
+            // Message Internet : les trois dates, celles des accusés étant celles du serveur. Une date
+            // inconnue (message d'avant leur enregistrement) ne s'invente pas : l'état seul est dit.
+            val remis = m.delivery == com.finday.app.data.sms.Delivery.DELIVERED
+            add(
+                when {
+                    m.deliveredAt > 0L -> stringResource(R.string.msg_detail_delivered_at, Dates.full(m.deliveredAt))
+                    remis -> stringResource(R.string.msg_status_delivered)
+                    else -> stringResource(R.string.msg_detail_not_delivered)
+                },
+            )
+            add(
+                when {
+                    m.readAt > 0L -> stringResource(R.string.msg_detail_read_at, Dates.full(m.readAt))
+                    m.seen -> stringResource(R.string.msg_detail_read)
+                    else -> stringResource(R.string.msg_detail_not_read)
+                },
+            )
+        } else if (m.delivery == com.finday.app.data.sms.Delivery.DELIVERED) {
+            add(stringResource(R.string.msg_status_delivered))
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,

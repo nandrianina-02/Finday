@@ -78,6 +78,9 @@ data class Message(
     val author: String? = null,
     /** Message Internet sortant dont le correspondant a accusé la lecture (jamais renseigné pour un SMS, CDC 9). */
     val seen: Boolean = false,
+    /** Dates (ms) des accusés de remise et de lecture d'un message Internet sortant ; 0 si inconnues. */
+    val deliveredAt: Long = 0L,
+    val readAt: Long = 0L,
 ) {
     /** Clé stable pour les listes : un SMS, un MMS et un message Internet peuvent partager un identifiant. */
     val key: String get() = if (viaInternet) "i$internetId" else (if (isMms) "m" else "s") + id
@@ -241,10 +244,25 @@ class SmsRepository(
         return m
     }
 
+    /** Date (ms) du plus récent message échoué de chaque fil, SMS et MMS : voir EtatConversation. */
+    private fun datesDernierEchec(): Map<Long, Long> {
+        val m = HashMap<Long, Long>()
+        resolver.safeQuery(
+            Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE),
+            "${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_FAILED}", null, null,
+        )?.use { c -> while (c.moveToNext()) m.merge(c.long(Telephony.Sms.THREAD_ID), c.long(Telephony.Sms.DATE)) { a, b -> maxOf(a, b) } }
+        resolver.safeQuery(
+            Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.DATE),
+            "${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_FAILED}", null, null,
+        )?.use { c -> while (c.moveToNext()) m.merge(c.long(Telephony.Mms.THREAD_ID), c.long(Telephony.Mms.DATE) * 1000L) { a, b -> maxOf(a, b) } }
+        return m
+    }
+
     private fun loadConversations(index: ContactIndex, loc: Locales, autoCat: Boolean, spamFilter: Boolean): List<Conversation>? {
         if (!canRead()) return null
         val canon = canonicalAddresses()
         val unread = unreadCounts()
+        val echecs = datesDernierEchec()
         return rawThreads().map { t ->
             val addresses = t.recipientIds.mapNotNull { canon[it] }.filter { it.isNotBlank() }
             val first = addresses.firstOrNull().orEmpty()
@@ -283,7 +301,8 @@ class SmsRepository(
                 spam = spam,
                 category = category,
                 isUnknown = contact == null && addresses.size == 1 && PhoneNumbers.isDialable(first),
-                hasError = t.error,
+                // La colonne « error » du fil ne retombe jamais : seul le dernier message compte.
+                hasError = EtatConversation.enEchec(t.date, echecs[t.id]),
                 hasAttachment = t.attachment,
                 draft = loc.drafts[t.id.toString()],
             )
