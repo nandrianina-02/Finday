@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,6 +116,7 @@ import com.finday.app.data.sms.Box as BoiteMessage
 import com.finday.app.data.sms.Message
 import com.finday.app.sms.MessageNotifier
 import com.finday.app.unichat.Invitation
+import com.finday.app.unichat.ModeEcritureInternet
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.SettingsSections
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -159,6 +161,8 @@ fun ConversationScreen(
     val internetSeul = vm.internetSeul
     val nomInterne by vm.nomInterne.collectAsStateWithLifecycle()
     val ecrit by vm.ecriture.collectAsStateWithLifecycle()
+    // Discussions gardées d'un compte déconnecté : lisibles, sans écriture par Internet.
+    val modeEcriture by vm.modeEcriture.collectAsStateWithLifecycle()
     val peutInviter by vm.peutInviter.collectAsStateWithLifecycle()
     val index by c.contacts.index.collectAsStateWithLifecycle()
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
@@ -276,6 +280,9 @@ fun ConversationScreen(
     DisposableEffect(visible, tid) {
         onDispose { if (MessageNotifier.activeThreadId == tid) MessageNotifier.activeThreadId = 0L }
     }
+
+    // Son à la réception d'un message dans la discussion ouverte (aucune notification ne s'y affiche).
+    LaunchedEffect(dernierMessage, messages != null) { vm.messagesAffiches(messages, visible) }
 
     // Nouveau message : on descend s'il on était déjà en bas de la discussion.
     LaunchedEffect(dernierMessage) {
@@ -627,6 +634,7 @@ fun ConversationScreen(
         bottomBar = {
           ChatAccent(style.bubble) {
             when {
+                modeEcriture == ModeEcritureInternet.LECTURE_SEULE -> ComposerNotice(stringResource(R.string.internet_archive_lecture_seule))
                 internetSeul -> Composer(
                     value = champ,
                     onValueChange = {
@@ -649,6 +657,18 @@ fun ConversationScreen(
                     onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
                 )
                 else -> Column {
+                  // Compte déconnecté : les SMS restent possibles, seul l'envoi par Internet manque.
+                  if (modeEcriture == ModeEcritureInternet.AVIS) {
+                      Text(
+                          stringResource(R.string.internet_archive_avis_sms),
+                          style = MaterialTheme.typography.bodySmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .background(MaterialTheme.colorScheme.surfaceContainer)
+                              .padding(horizontal = 20.dp, vertical = 8.dp),
+                      )
+                  }
                   // Messages programmés de la conversation, au-dessus de la saisie.
                   programmes.forEach { s ->
                     ScheduledBubble(
@@ -979,6 +999,13 @@ private fun MessageDetailsDialog(m: Message, adresse: String, simLabel: String?,
         add(stringResource(if (m.isOutgoing) R.string.msg_detail_to else R.string.msg_detail_from, adresse))
         add(stringResource(if (m.isOutgoing) R.string.msg_detail_sent_at else R.string.msg_detail_received_at, Dates.full(m.date)))
         if (simLabel != null) add(simLabel)
+        // Message lu dans la base d'un compte déconnecté ou ancien : le compte est nommé, discrètement.
+        m.compteArchive?.let { compte ->
+            add(
+                if (compte.isBlank()) stringResource(R.string.internet_archive_compte_inconnu)
+                else stringResource(R.string.internet_archive_compte, compte),
+            )
+        }
         add(
             stringResource(
                 when {

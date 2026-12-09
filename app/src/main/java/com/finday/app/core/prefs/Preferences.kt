@@ -106,11 +106,14 @@ data class Settings(
     val enregistrementDossier: String = "",
     /** L'avertissement « prévenez votre correspondant » a été lu : il ne s'affiche qu'une fois. */
     val enregistrementAvertiVu: Boolean = false,
+    /** Sons courts dans les discussions : envoi d'un message, message reçu dans la discussion ouverte. */
+    val sonsDiscussion: Boolean = true,
 )
 
 class Preferences(private val context: Context) {
 
     private object K {
+        val sonsDiscussion = booleanPreferencesKey("sons_discussion")
         val enregistrementAuto = stringPreferencesKey("enregistrement_auto")
         val enregistrementDossier = stringPreferencesKey("enregistrement_dossier")
         val enregistrementAvertiVu = booleanPreferencesKey("enregistrement_averti_vu")
@@ -200,11 +203,13 @@ class Preferences(private val context: Context) {
                 enregistrementAuto = ModeAuto.de(p[K.enregistrementAuto]),
                 enregistrementDossier = p[K.enregistrementDossier] ?: d.enregistrementDossier,
                 enregistrementAvertiVu = p[K.enregistrementAvertiVu] ?: d.enregistrementAvertiVu,
+                sonsDiscussion = p[K.sonsDiscussion] ?: d.sonsDiscussion,
             )
         }
 
     suspend fun current(): Settings = settings.first()
 
+    suspend fun setSonsDiscussion(v: Boolean) = context.dataStore.edit { it[K.sonsDiscussion] = v }
     suspend fun setTheme(v: ThemeMode) = context.dataStore.edit { it[K.theme] = v.key }
     suspend fun setAccent(v: Accent) = context.dataStore.edit { it[K.accent] = v.key }
     suspend fun setTextScale(v: Float) = context.dataStore.edit { it[K.textScale] = v }
@@ -310,6 +315,7 @@ class Preferences(private val context: Context) {
         values["text_scale"]?.toFloatOrNull()?.let { p[K.textScale] = it }
         values["notification_preview"]?.toBooleanStrictOrNull()?.let { p[K.notificationPreview] = it }
         values["show_on_lock_screen"]?.toBooleanStrictOrNull()?.let { p[K.showOnLockScreen] = it }
+        values["sons_discussion"]?.toBooleanStrictOrNull()?.let { p[K.sonsDiscussion] = it }
         values["confirm_delete"]?.toBooleanStrictOrNull()?.let { p[K.confirmDelete] = it }
         values["mms_download"]?.let { p[K.mmsDownload] = it }
         values["app_lock_delay"]?.toIntOrNull()?.let { p[K.appLockDelay] = it }

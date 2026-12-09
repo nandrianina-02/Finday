@@ -3,6 +3,11 @@ package com.finday.app.ui.messages
 import com.finday.app.R
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.unichat.AdresseInterne
+import com.finday.app.unichat.ArchivesLogique
+import com.finday.app.unichat.ModeEcritureInternet
+import com.finday.app.core.sons.DernierMessage
+import com.finday.app.core.sons.LogiqueSons
+import com.finday.app.core.sons.Son
 import com.finday.app.unichat.ContactInternet
 import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.donnees.EtatChiffrement
@@ -15,6 +20,8 @@ import com.finday.app.data.sms.Message
 import com.finday.app.data.sms.SendResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -154,15 +161,80 @@ internal class ConversationViewModel(
 
     private val messagesGroupe = if (idGroupe != null) c.internet.messagesGroupe(idGroupe) else flowOf(emptyList<com.finday.app.unichat.MessageInternet>())
 
-    val messages: StateFlow<List<Message>?> = combine(messagesSms, messagesInternet, messagesGroupe, contactInternet) { sms, internet, groupe, ci ->
+    /**
+     * Correspondant Internet, même sans compte connecté : les discussions gardées d'un compte déconnecté
+     * ou ancien se rattachent à lui. Lecture seule, jamais utilisé pour écrire.
+     */
+    private val correspondantGarde: Flow<ContactInternet?> = combine(_addresses, c.internet.contactsInternet) { adresses, _ ->
+        if (adresses.size == 1) c.internet.contactPour(adresses.first()) else null
+    }
+
+    /** Messages de cette discussion lus dans la base des comptes qui ne sont pas ouverts, marqués par leur compte. */
+    private val messagesArchives: Flow<List<Message>> = correspondantGarde.flatMapLatest { ci ->
+        val inconnu = c.context.getString(R.string.internet_auteur_inconnu)
+        when {
+            idGroupe != null -> c.internet.messagesGroupeArchives(idGroupe).map { l -> l.map { it.versMessage(_thread.value, addressArg.orEmpty(), inconnu) } }
+            ci != null -> c.internet.messagesArchives(ci.utilisateurId).map { l -> l.map { it.versMessage(_thread.value, ci.numero) } }
+            else -> flowOf(emptyList())
+        }
+    }
+
+    val messages: StateFlow<List<Message>?> = combine(messagesSms, messagesInternet, messagesGroupe, contactInternet, messagesArchives) { sms, internet, groupe, ci, gardes ->
         if (sms == null) return@combine null
         if (idGroupe != null) {
             val inconnu = c.context.getString(R.string.internet_auteur_inconnu)
-            return@combine groupe.map { it.versMessage(_thread.value, addressArg.orEmpty(), inconnu) }
+            return@combine (groupe.map { it.versMessage(_thread.value, addressArg.orEmpty(), inconnu) } + gardes).sortedByDescending { it.date }
         }
-        if (internet.isEmpty() || ci == null) return@combine sms
-        (sms + internet.map { it.versMessage(_thread.value, ci.numero) }).sortedByDescending { it.date }
+        val vivants = if (internet.isEmpty() || ci == null) sms else (sms + internet.map { it.versMessage(_thread.value, ci.numero) }).sortedByDescending { it.date }
+        if (gardes.isEmpty()) vivants else (vivants + gardes).sortedByDescending { it.date }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Ce que la zone d'écriture permet pour la partie Internet : un groupe d'un ancien compte, ou un
+     * correspondant sans numéro quand aucun compte n'est connecté, se lisent sans pouvoir y écrire ;
+     * pour un numéro, les SMS restent possibles et un avis signale le compte déconnecté.
+     */
+    val modeEcriture: StateFlow<ModeEcritureInternet> =
+        combine(c.internet.etat, c.internet.conversationsGroupes(), messagesArchives) { etat, groupesVivants, gardes ->
+            ArchivesLogique.modeEcriture(
+                groupe = idGroupe != null,
+                sansNumero = idCompteInterne != null,
+                compteConnecte = etat is EtatCompte.Connecte,
+                groupeVivant = idGroupe != null && groupesVivants.any { it.id == idGroupe },
+                aDesArchives = gardes.isNotEmpty(),
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModeEcritureInternet.LIBRE)
+
+    // --- Sons de la discussion -----------------------------------------------------------------
+
+    private var dernierVu: DernierMessage? = null
+    private var affichageA = 0L
+
+    init {
+        // Chargé dès l'ouverture : le premier son ne doit pas attendre le décodage.
+        c.sons.precharger()
+    }
+
+    /**
+     * Appelé par l'écran quand la liste affichée change : un message reçu dans la discussion ouverte (là
+     * où aucune notification ne s'affiche) fait entendre le son de réception. Le premier affichage et
+     * les changements dus au chargement n'en font jamais entendre (voir [LogiqueSons.sonDeReception]).
+     */
+    fun messagesAffiches(liste: List<Message>?, visible: Boolean) {
+        if (liste == null) return
+        val maintenant = android.os.SystemClock.elapsedRealtime()
+        val courant = liste.firstOrNull()?.let { DernierMessage(it.key, it.date, !it.isOutgoing) }
+        val precedent = dernierVu
+        if (precedent == null && affichageA == 0L) {
+            affichageA = maintenant
+            dernierVu = courant ?: DernierMessage("", 0L, false)
+            return
+        }
+        val son = LogiqueSons.sonDeReception(precedent, courant, visible, maintenant - affichageA)
+        // Le repère suit toujours le plus récent : après une suppression, le message suivant est comparé à l'état affiché.
+        if (courant != null) dernierVu = courant
+        if (son != null) c.sons.jouer(son)
+    }
 
     val conversation: StateFlow<Conversation?> = combine(c.sms.conversations, _thread) { l, t ->
         if (t <= 0L) null else l?.firstOrNull { it.threadId == t }
@@ -293,13 +365,16 @@ internal class ConversationViewModel(
             // Canal automatique : par Internet quand c'est possible ; en cas
             // d'échec (pas de réseau, serveur injoignable), le SMS prend le relais.
             if (internet != null) {
-                if (c.internet.envoyer(internet.utilisateurId, corps)) return@launch
+                if (c.internet.envoyer(internet.utilisateurId, corps)) {
+                    c.sons.jouer(Son.ENVOI)
+                    return@launch
+                }
                 _events.emit(ConversationEvent.SENT_BY_SMS)
             }
             val resultat = if (pieces.isNotEmpty()) c.mms.send(dest, corps, pieces, subscriptionId)
             else c.smsSender.send(dest, corps, subscriptionId)
             when (resultat) {
-                SendResult.Queued -> Unit
+                SendResult.Queued -> c.sons.jouer(Son.ENVOI)
                 SendResult.NoPermission -> _events.emit(ConversationEvent.NO_PERMISSION)
                 SendResult.Failed(MmsRepository.ECHEC_TAILLE) -> {
                     // On rend les pièces pour que l'utilisateur en retire une.
@@ -334,6 +409,8 @@ internal class ConversationViewModel(
             if (!parti) {
                 if (text.value.isEmpty()) text.value = corps
                 _events.emit(ConversationEvent.SEND_FAILED)
+            } else {
+                c.sons.jouer(Son.ENVOI)
             }
         }
     }
@@ -407,7 +484,9 @@ internal class ConversationViewModel(
 
     fun deleteConversation(onDone: () -> Unit) {
         val t = _thread.value
+        // Sans compte connecté, le correspondant se retrouve par son numéro : les discussions gardées partent aussi.
         val utilisateur = idCompteInterne ?: contactInternet.value?.utilisateurId
+            ?: c.internet.contactPour(_addresses.value.singleOrNull())?.utilisateurId
         if (t <= 0 && idGroupe == null && utilisateur == null) return
         c.scope.launch {
             if (t > 0) {

@@ -220,4 +220,18 @@
         <item quantity="one">Mpikambana %1$d</item>
         <item quantity="other">Mpikambana %1$d</item>
     </plurals>
+
+    <!-- Resaka voatahiry avy amin\'ny kaonty tsy mifandray na taloha (vakiana fotsiny) -->
+    <string name="internet_archive_lecture_seule">Tsy mifandray ny kaonty : midira indray raha hanoratra amin\'ny Internet</string>
+    <string name="internet_archive_avis_sms">Tsy mifandray ny kaonty : midira indray raha hanoratra amin\'ny Internet. Mbola azo atao ny SMS.</string>
+    <string name="internet_archive_compte">Kaonty : %1$s (tsy mifandray)</string>
+    <string name="internet_archive_compte_inconnu">Kaonty tsy mifandray</string>
+    <string name="internet_archive_titre">Resaka avy amin\'ny kaonty taloha</string>
+    <string name="internet_archive_effacer">Fafao</string>
+    <string name="internet_archive_effacer_titre">Fafana ireo resaka ireo ?</string>
+    <string name="internet_archive_effacer_texte">Ho voafafa tanteraka amin\'ity findainao ity ny resaka Internet avy amin\'ny kaonty tsy mifandray. Tsy misy fiantraikany amin\'ny SMS sy ny kaonty mifandray.</string>
+    <plurals name="internet_archive_nombre">
+        <item quantity="one">Resaka %1$d voatahiry amin\'ity findainao ity</item>
+        <item quantity="other">Resaka %1$d voatahiry amin\'ity findainao ity</item>
+    </plurals>
 </resources>

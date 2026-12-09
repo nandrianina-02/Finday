@@ -350,4 +350,6 @@
     <string name="backup_step_reading_internet">Mamaky ny hafatra Internet</string>
     <string name="backup_step_restoring_internet">Mamerina ny hafatra Internet</string>
     <string name="set_update_install_ready">Apetraho ilay dikan-teny efa nalaina</string>
+    <string name="set_sons_discussion">Feo amin\'ny resaka</string>
+    <string name="set_sons_discussion_text">Feo fohy rehefa alefa ny hafatra sy rehefa tonga ny hafatra ao anaty resaka misokatra</string>
 </resources>

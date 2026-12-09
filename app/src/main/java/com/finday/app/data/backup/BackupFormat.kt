@@ -53,6 +53,8 @@ data class BackupFile(
     val finday: BackupFinday? = null,
     val mms: List<BackupMms> = emptyList(),
     val internet: BackupInternet? = null,
+    /** Discussions Internet gardées de comptes qui ne sont pas connectés : une entrée par compte, rangée dans sa propre base à la restauration. */
+    val internetAnciens: List<BackupInternet> = emptyList(),
 )
 
 /**

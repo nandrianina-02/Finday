@@ -220,4 +220,19 @@
         <item quantity="one">%1$d membre</item>
         <item quantity="other">%1$d membres</item>
     </plurals>
+
+    <!-- Discussions gardées d'un compte déconnecté ou ancien (lecture seule) -->
+    <string name="internet_archive_lecture_seule">Compte déconnecté : reconnectez-vous pour écrire par Internet</string>
+    <string name="internet_archive_avis_sms">Compte déconnecté : reconnectez-vous pour écrire par Internet. Les SMS restent possibles.</string>
+    <string name="internet_archive_compte">Compte : %1$s (déconnecté)</string>
+    <string name="internet_archive_compte_inconnu">Compte déconnecté</string>
+    <string name="internet_archive_titre">Discussions d\'anciens comptes</string>
+    <string name="internet_archive_effacer">Effacer</string>
+    <string name="internet_archive_effacer_titre">Effacer ces discussions ?</string>
+    <string name="internet_archive_effacer_texte">Les discussions Internet des comptes qui ne sont pas connectés seront effacées de ce téléphone, définitivement. Les SMS et le compte connecté ne sont pas touchés.</string>
+    <plurals name="internet_archive_nombre">
+        <item quantity="one">%1$d discussion gardée sur ce téléphone</item>
+        <item quantity="many">%1$d discussions gardées sur ce téléphone</item>
+        <item quantity="other">%1$d discussions gardées sur ce téléphone</item>
+    </plurals>
 </resources>

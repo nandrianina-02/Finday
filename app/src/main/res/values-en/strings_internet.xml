@@ -220,4 +220,18 @@
         <item quantity="one">%1$d member</item>
         <item quantity="other">%1$d members</item>
     </plurals>
+
+    <!-- Conversations kept from a signed-out or former account (read-only) -->
+    <string name="internet_archive_lecture_seule">Account signed out: sign in again to write over the Internet</string>
+    <string name="internet_archive_avis_sms">Account signed out: sign in again to write over the Internet. SMS are still possible.</string>
+    <string name="internet_archive_compte">Account: %1$s (signed out)</string>
+    <string name="internet_archive_compte_inconnu">Account signed out</string>
+    <string name="internet_archive_titre">Conversations from former accounts</string>
+    <string name="internet_archive_effacer">Erase</string>
+    <string name="internet_archive_effacer_titre">Erase these conversations?</string>
+    <string name="internet_archive_effacer_texte">The Internet conversations of accounts that are not signed in will be permanently erased from this phone. SMS and the signed-in account are not affected.</string>
+    <plurals name="internet_archive_nombre">
+        <item quantity="one">%1$d conversation kept on this phone</item>
+        <item quantity="other">%1$d conversations kept on this phone</item>
+    </plurals>
 </resources>
