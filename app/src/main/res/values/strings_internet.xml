@@ -128,6 +128,8 @@
     <string name="devices_disconnect_title">Déconnecter cet appareil ?</string>
     <string name="devices_disconnect_text">%1$s ne pourra plus lire vos messages ni envoyer de SMS depuis ce téléphone.</string>
     <string name="devices_error">Liste des appareils indisponible. Vérifiez la connexion.</string>
+    <string name="sync_channel">Synchronisation avec le web</string>
+    <string name="sync_notif_title">Synchronisation avec Finday sur le web</string>
     <string name="web_sent_channel">SMS envoyés depuis le web</string>
     <string name="web_sent_notif_title">SMS envoyé depuis Finday sur le web</string>
     <string name="web_sent_notif_text">À %1$s. Si ce n\'est pas vous, déconnectez le navigateur.</string>

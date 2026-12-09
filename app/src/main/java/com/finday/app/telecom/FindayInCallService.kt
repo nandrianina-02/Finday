@@ -110,6 +110,8 @@ class FindayInCallService : InCallService() {
         // Le système écrit l'appel dans le journal juste après : le widget
         // (appels manqués) est mis à jour avec un léger délai (CDC 19).
         com.finday.app.widget.FindayWidget.refresh(this, 2_000)
+        // Le journal d'appels vient de changer : le travail rapide attend de lui-même que le système l'ait écrit.
+        com.finday.app.sync.MoteurSync.declencher(this)
     }
 
     @Deprecated("Remplacé par onCallEndpointChanged en API 34, encore appelé.")

@@ -9,6 +9,7 @@ import android.provider.Telephony
 import android.telephony.SmsMessage
 import com.finday.app.app
 import com.finday.app.core.log.Journal
+import com.finday.app.sync.MoteurSync
 
 /**
  * Retours d'envoi et de remise d'un SMS (CDC 7, 9). Un message découpé en
@@ -53,6 +54,8 @@ class SmsStatusReceiver : BroadcastReceiver() {
                 }
             }
         }
+        // Envoyé, échoué ou remis : le web montre cet état sous la bulle, il doit l'apprendre même Finday fermée.
+        MoteurSync.declencher(context)
     }
 
     companion object {

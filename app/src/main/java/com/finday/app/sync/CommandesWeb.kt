@@ -40,7 +40,7 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * Commandes envoyées par UniChat web au téléphone (FINDAY.md section 4) : pour
- * l'instant, un SMS à envoyer avec la SIM par défaut. Le contenu arrive
+ * l'instant, un SMS à envoyer avec la SIM choisie, ou la SIM par défaut. Le contenu arrive
  * chiffré par la clé de synchronisation ; le serveur ne sait pas ce qu'il
  * transporte.
  *
@@ -97,8 +97,9 @@ class CommandesWeb(
             if (resultat == FAITE) envoyes++
             rapporter(c.id, resultat)
         }
-        // La conversation change : le web doit voir le message envoyé.
-        if (envoyes > 0) moteur.demander(DELAI_SYNCHRO)
+        // La conversation change : le web doit voir le message envoyé. Par WorkManager et non par le moteur : appelée
+        // depuis un réveil Firebase, cette fonction rend la main au système, qui peut arrêter le processus aussitôt.
+        if (envoyes > 0) MoteurSync.declencher(context)
         envoyes
     }
 
@@ -131,11 +132,16 @@ class CommandesWeb(
 
         // Écrit avant l'envoi : si le processus meurt entre l'envoi et l'écriture du résultat, la commande ne repart pas.
         memoire.edit().putString(cleCommande(c.id), ENVOI).commit()
-        val envoi = smsSender.send(commande.first, commande.second, sims.defaultSmsSubscriptionId())
+        val abonnement = abonnementDe(commande.sim) ?: run {
+            // La SIM demandée n'est plus là (carte retirée) : envoyer par une autre ferait partir le SMS d'un numéro non voulu.
+            Journal.event("finday_commandes", "sim absente")
+            return consigner(c.id, ECHEC, memoire)
+        }
+        val envoi = smsSender.send(commande.adresses, commande.texte, abonnement)
         val etat = if (envoi == SendResult.Queued) FAITE else ECHEC
         Journal.event("finday_commandes", etat)
         // Un navigateur relié peut envoyer des SMS avec cette puce : chaque envoi se voit ici.
-        if (etat == FAITE) notifierEnvoi(commande.first)
+        if (etat == FAITE) notifierEnvoi(commande.adresses)
         return consigner(c.id, etat, memoire)
     }
 
@@ -143,7 +149,16 @@ class CommandesWeb(
      * { v: 1, type: "sms", a: [...], t }. Toute autre forme est refusée : le
      * téléphone n'exécute que ce qu'il comprend exactement.
      */
-    private fun lireSms(o: JsonObject): Pair<List<String>, String>? {
+    private class CommandeSms(val adresses: List<String>, val texte: String, val sim: Int?)
+
+    /** Identifiant d'abonnement de la SIM voulue ; par défaut quand la commande n'en choisit pas ; null si elle est introuvable. */
+    private fun abonnementDe(emplacement: Int?): Int? {
+        if (emplacement == null) return sims.defaultSmsSubscriptionId()
+        sims.refresh()
+        return sims.sims.value.firstOrNull { it.slotIndex + 1 == emplacement }?.subscriptionId
+    }
+
+    private fun lireSms(o: JsonObject): CommandeSms? {
         if (o.entier("v") != 1L || o.texte("type") != "sms") return null
         val adresses = (o["a"] as? JsonArray)
             ?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.trim() ?: return null }
@@ -152,7 +167,9 @@ class CommandesWeb(
         if (adresses.isEmpty() || adresses.size > ADRESSES_MAX || texte.isBlank() || texte.length > TEXTE_MAX) return null
         // Un SMS ne part que vers un numéro : pas vers un expéditeur alphanumérique.
         if (adresses.any { it.length > 32 || !PhoneNumbers.isDialable(it) }) return null
-        return adresses.distinct() to texte
+        // `sim` : emplacement à partir de 1 (FINDAY.md section 4). Présent mais invalide : refusé, pas ignoré.
+        val sim = if (o.containsKey("sim")) (o.entier("sim")?.takeIf { it in 1..SIM_MAX } ?: return null).toInt() else null
+        return CommandeSms(adresses.distinct(), texte, sim)
     }
 
     private fun cleCommande(id: String) = "c_$id"
@@ -209,7 +226,7 @@ class CommandesWeb(
         const val ENVOI = "envoi"
         const val MINUTE = 60_000L
         const val VALIDITE = 24 * 60 * 60 * 1000L
-        const val DELAI_SYNCHRO = 3_000L
+        const val SIM_MAX = 4L
         const val ADRESSES_MAX = 10
         const val TEXTE_MAX = 1600
         /** Écart d'horloge toléré entre le navigateur et le téléphone. */
