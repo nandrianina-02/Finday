@@ -22,6 +22,8 @@ data class Moi(
     /** Tous les numéros vérifiés du compte (deux au plus, le principal d'abord) : un téléphone à double SIM les rattache à un seul compte. */
     val telephones: List<String> = emptyList(),
     val trouvableParTelephone: Boolean = true,
+    /** Les autres comptes me trouvent par mon adresse e-mail (réglage du compte, vrai par défaut côté serveur). */
+    val trouvableParEmail: Boolean = true,
     /** Numéro qui attend le code reçu par SMS. */
     val verificationTelephone: VerificationTelephone? = null,
     /** « google », ou « telephone » pour un compte ouvert par son seul numéro. */
@@ -43,6 +45,14 @@ data class DemandeTelephone(val numero: String)
 /** Nom et nom d'utilisateur d'un compte ouvert par numéro, qui n'en a pas encore (PATCH api/moi). */
 @Serializable
 data class MajProfil(val nom: String, val pseudo: String)
+
+/** PATCH api/moi : seul le réglage de recherche par e-mail change. */
+@Serializable
+data class MajTrouvableParEmail(val trouvableParEmail: Boolean)
+
+/** Réponse de api/recherche : au plus une carte, vide quand rien ne correspond ou que la personne n'est pas trouvable. */
+@Serializable
+data class ReponseRecherche(val resultats: List<CarteProfil> = emptyList())
 
 // --- Annuaire des clés (packages/shared/src/cles.ts) ----------------------------------
 

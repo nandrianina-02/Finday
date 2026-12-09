@@ -543,6 +543,8 @@ internal fun InternetSection() {
                     }
                 }
                 item { NumerosDuCompte() }
+                // Le nom d'utilisateur est ce qui permet d'être trouvé sans numéro (téléphone sans carte SIM).
+                if (internet.pseudo().isNotEmpty()) item { IdentifiantFinday(internet.pseudo()) }
                 if (chiffrement == EtatChiffrement.A_RELIER) {
                     item {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {

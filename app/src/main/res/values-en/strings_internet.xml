@@ -220,4 +220,29 @@
         <item quantity="one">%1$d member</item>
         <item quantity="other">%1$d members</item>
     </plurals>
+
+    <!-- Recherche d'un compte, identifiant Finday, association à un contact -->
+    <string name="internet_recherche_invalide">Enter a full e-mail address or a username starting with \"@\".</string>
+    <string name="internet_chercher_action">Search on Finday</string>
+    <string name="internet_chercher_rien_email">No account found. The person may have turned off search by e-mail.</string>
+    <string name="internet_chercher_rien_pseudo">No account has this username.</string>
+    <string name="internet_id_titre">My Finday ID</string>
+    <string name="internet_id_partage">Find me on Finday: %1$s\nDownload the app: %2$s</string>
+    <string name="internet_id_qr_titre">QR code of my ID</string>
+    <string name="internet_id_qr_description">QR code of the ID %1$s</string>
+    <string name="internet_id_qr_aide">Another person reads it with Finday (Scan a QR code) to open the conversation.</string>
+    <string name="internet_trouvable_email">Findable by my e-mail address</string>
+    <string name="internet_trouvable_email_oui">Others can find me by typing my e-mail address</string>
+    <string name="internet_trouvable_email_non">Only my username or my number lets people find me</string>
+    <string name="internet_qr_compte_titre">Finday account</string>
+    <string name="internet_qr_compte_ouvrir">Open the conversation</string>
+    <string name="internet_qr_compte_rien">No account matches this QR code.</string>
+    <string name="internet_assoc_action">Link to a contact</string>
+    <string name="internet_assoc_dissocier">Unlink from contact</string>
+    <string name="internet_assoc_titre">Link to a contact</string>
+    <string name="internet_assoc_aide">This account\'s messages will join the contact\'s conversation. The link stays on this phone.</string>
+    <string name="internet_assoc_chercher">Search contacts</string>
+    <string name="internet_assoc_aucun">No contact with a mobile number to link.</string>
+    <string name="internet_assoc_faite">Linked to %1$s</string>
+    <string name="internet_assoc_retiree">Link removed</string>
 </resources>

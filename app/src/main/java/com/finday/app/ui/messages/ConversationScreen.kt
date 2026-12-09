@@ -201,6 +201,7 @@ fun ConversationScreen(
     var recherche by rememberSaveable { mutableStateOf<String?>(null) }
     var resultat by remember { mutableIntStateOf(0) }
     var dialogueSourdine by remember { mutableStateOf(false) }
+    var associer by remember { mutableStateOf(false) }
     val etoiles by vm.starredKeys.collectAsStateWithLifecycle()
     val seulInternet by vm.seulementInternet.collectAsStateWithLifecycle()
     val coupees by vm.notificationsCoupees.collectAsStateWithLifecycle()
@@ -470,6 +471,16 @@ fun ConversationScreen(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            ActionsAssociation(
+                                compteId = vm.compteInterne ?: joignable?.utilisateurId,
+                                sansNumero = vm.compteInterne != null,
+                                onFermerMenu = { menu = false },
+                                onAssocier = { associer = true },
+                                onDissocier = {
+                                    (vm.compteInterne ?: joignable?.utilisateurId)?.let { c.internet.dissocier(it) }
+                                    scope.launch { snackbar.showSnackbar(context.getString(R.string.internet_assoc_retiree)) }
+                                },
+                            )
                             if (!internetSeul) {
                             if (inconnu) {
                                 DropdownMenuItem(
@@ -837,6 +848,15 @@ fun ConversationScreen(
             },
             onReset = { scope.launch { c.prefs.clearChatStyle(tid) } },
             onDismiss = { personnaliser = false },
+        )
+    }
+
+    val compteAssociable = vm.compteInterne
+    if (associer && compteAssociable != null) {
+        DialogueAssociation(
+            compteId = compteAssociable,
+            onFait = { nom -> scope.launch { snackbar.showSnackbar(context.getString(R.string.internet_assoc_faite, nom)) } },
+            onFermer = { associer = false },
         )
     }
 

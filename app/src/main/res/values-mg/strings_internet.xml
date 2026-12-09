@@ -220,4 +220,29 @@
         <item quantity="one">Mpikambana %1$d</item>
         <item quantity="other">Mpikambana %1$d</item>
     </plurals>
+
+    <!-- Recherche d'un compte, identifiant Finday, association à un contact -->
+    <string name="internet_recherche_invalide">Soraho ny adiresy e-mailaka feno na anarana mpampiasa manomboka amin\'ny « @ ».</string>
+    <string name="internet_chercher_action">Hikaroka ao amin\'ny Finday</string>
+    <string name="internet_chercher_rien_email">Tsy nahita kaonty. Mety nofoanan\'ilay olona ny fikarohana amin\'ny e-mailaka.</string>
+    <string name="internet_chercher_rien_pseudo">Tsy misy kaonty mitondra io anarana mpampiasa io.</string>
+    <string name="internet_id_titre">Ny anarako ao amin\'ny Finday</string>
+    <string name="internet_id_partage">Hitanao ao amin\'ny Finday aho: %1$s\nAmpidino ny application: %2$s</string>
+    <string name="internet_id_qr_titre">QR code ny anarako</string>
+    <string name="internet_id_qr_description">QR code ny anarana %1$s</string>
+    <string name="internet_id_qr_aide">Mamaky azy amin\'ny Finday ny olona iray hafa (Hijery QR code) hanokatra ny resaka.</string>
+    <string name="internet_trouvable_email">Azo hita amin\'ny adiresy e-mailako</string>
+    <string name="internet_trouvable_email_oui">Afaka mahita ahy ny hafa raha manoratra ny adiresy e-mailako</string>
+    <string name="internet_trouvable_email_non">Ny anarana mpampiasako na ny laharako ihany no ahafahana mahita ahy</string>
+    <string name="internet_qr_compte_titre">Kaonty Finday</string>
+    <string name="internet_qr_compte_ouvrir">Sokafy ny resaka</string>
+    <string name="internet_qr_compte_rien">Tsy misy kaonty mifanaraka amin\'io QR code io.</string>
+    <string name="internet_assoc_action">Ampifandray amin\'ny contact</string>
+    <string name="internet_assoc_dissocier">Esorina ny fifandraisana amin\'ny contact</string>
+    <string name="internet_assoc_titre">Ampifandray amin\'ny contact</string>
+    <string name="internet_assoc_aide">Ho ao amin\'ny resaka an\'ilay contact ny hafatry ity kaonty ity. Ao amin\'ity findainana ity ihany ny fampifandraisana.</string>
+    <string name="internet_assoc_chercher">Hikaroka contact</string>
+    <string name="internet_assoc_aucun">Tsy misy contact manana laharana finday azo ampifandraisina.</string>
+    <string name="internet_assoc_faite">Nampifandraisina tamin\'i %1$s</string>
+    <string name="internet_assoc_retiree">Voaesotra ny fampifandraisana</string>
 </resources>

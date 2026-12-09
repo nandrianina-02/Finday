@@ -220,4 +220,29 @@
         <item quantity="one">%1$d membre</item>
         <item quantity="other">%1$d membres</item>
     </plurals>
+
+    <!-- Recherche d'un compte, identifiant Finday, association à un contact -->
+    <string name="internet_recherche_invalide">Saisissez une adresse e-mail complète ou un nom d\'utilisateur avec « @ ».</string>
+    <string name="internet_chercher_action">Chercher sur Finday</string>
+    <string name="internet_chercher_rien_email">Aucun compte trouvé. La personne a peut-être désactivé la recherche par e-mail.</string>
+    <string name="internet_chercher_rien_pseudo">Aucun compte ne porte ce nom d\'utilisateur.</string>
+    <string name="internet_id_titre">Mon identifiant Finday</string>
+    <string name="internet_id_partage">Retrouvez-moi sur Finday : %1$s\nTélécharger l\'application : %2$s</string>
+    <string name="internet_id_qr_titre">QR code de mon identifiant</string>
+    <string name="internet_id_qr_description">QR code de l\'identifiant %1$s</string>
+    <string name="internet_id_qr_aide">Une autre personne le lit avec Finday (Scanner un QR code) pour ouvrir la discussion.</string>
+    <string name="internet_trouvable_email">Trouvable par mon adresse e-mail</string>
+    <string name="internet_trouvable_email_oui">Les autres peuvent me trouver en saisissant mon adresse e-mail</string>
+    <string name="internet_trouvable_email_non">Seuls mon nom d\'utilisateur ou mon numéro permettent de me trouver</string>
+    <string name="internet_qr_compte_titre">Compte Finday</string>
+    <string name="internet_qr_compte_ouvrir">Ouvrir la discussion</string>
+    <string name="internet_qr_compte_rien">Aucun compte ne correspond à ce QR code.</string>
+    <string name="internet_assoc_action">Associer à un contact</string>
+    <string name="internet_assoc_dissocier">Dissocier du contact</string>
+    <string name="internet_assoc_titre">Associer à un contact</string>
+    <string name="internet_assoc_aide">Les messages de ce compte rejoindront la conversation du contact. L\'association reste sur ce téléphone.</string>
+    <string name="internet_assoc_chercher">Chercher un contact</string>
+    <string name="internet_assoc_aucun">Aucun contact avec un numéro mobile à relier.</string>
+    <string name="internet_assoc_faite">Associé à %1$s</string>
+    <string name="internet_assoc_retiree">Association retirée</string>
 </resources>

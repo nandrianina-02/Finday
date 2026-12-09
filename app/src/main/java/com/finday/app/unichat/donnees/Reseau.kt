@@ -94,6 +94,17 @@ interface UniChatApi {
     @PATCH("api/moi")
     suspend fun majProfil(@Body maj: MajProfil): Moi
 
+    /** « Trouvable par mon adresse e-mail » (schemaMajProfil est strict : ce seul champ est envoyé). */
+    @PATCH("api/moi")
+    suspend fun majTrouvableParEmail(@Body maj: MajTrouvableParEmail): Moi
+
+    /**
+     * Recherche exacte par adresse e-mail, nom d'utilisateur ou numéro (30 par 10 minutes).
+     * Une adresse non trouvable donne une liste vide, sans dire si le compte existe.
+     */
+    @GET("api/recherche")
+    suspend fun recherche(@Query("q") q: String): ReponseRecherche
+
     // --- Annuaire des clés --------------------------------------------------------------
 
     @GET("api/cles")

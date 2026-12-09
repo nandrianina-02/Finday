@@ -31,6 +31,9 @@ import com.finday.app.unichat.donnees.JetonFcm
 import com.finday.app.unichat.donnees.UniChatApi
 import com.finday.app.unichat.donnees.JsonUniChat
 import com.finday.app.unichat.donnees.MajProfil
+import com.finday.app.unichat.donnees.MajTrouvableParEmail
+import com.finday.app.unichat.donnees.TypeRecherche
+import com.finday.app.unichat.donnees.typeRecherche
 import com.finday.app.unichat.donnees.Moi
 import com.finday.app.unichat.donnees.Reseau
 import com.finday.app.unichat.donnees.Session
@@ -119,6 +122,12 @@ sealed interface Resultat {
 
     /** message est déjà en langue de l'interface ; code est le code stable du serveur, s'il y en a un. */
     data class Echec(val message: String, val code: String? = null) : Resultat
+}
+
+/** Résultat de [Internet.chercherComptes] : les comptes trouvés (liste vide si rien ne correspond), ou un message déjà en langue de l'interface. */
+sealed interface ResultatCherche {
+    data class Trouves(val cartes: List<com.finday.app.unichat.donnees.CarteProfil>) : ResultatCherche
+    data class Echec(val message: String) : ResultatCherche
 }
 
 /** Un compte Internet trouvé dans le répertoire (clé de la map de decouvrir : le numéro normalisé). */
@@ -247,6 +256,14 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     /** Numéros vérifiés du compte (+261...), le principal d'abord : jusqu'à deux pour un téléphone à double SIM. */
     val telephones: StateFlow<List<String>> = _telephones.asStateFlow()
 
+    private val _trouvableParEmail = MutableStateFlow<Boolean?>(runCatching { trouvableEmailEnregistre() }.getOrNull())
+
+    /**
+     * Les autres comptes me trouvent par mon adresse e-mail. Null pour un compte
+     * sans adresse (ouvert par son numéro) : le réglage n'a alors pas d'objet.
+     */
+    val trouvableParEmail: StateFlow<Boolean?> = _trouvableParEmail.asStateFlow()
+
     private val _numeroSecondaire = MutableStateFlow<String?>(null)
 
     /** Numéro secondaire dont le code a été demandé et attend d'être lu dans le SMS ; null sinon. */
@@ -302,13 +319,30 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * Contacts du répertoire joignables par Internet, par numéro normalisé
      * (+2613XXXXXXXX) : dernier résultat de [decouvrir], pour l'interface.
      */
-    val contactsInternet: StateFlow<Map<String, ContactInternet>> = _contacts.asStateFlow()
+    val contactsInternet: StateFlow<Map<String, ContactInternet>> get() = _joignables
+
+    // Associations faites à la main (compte sans numéro vers un contact), gardées sur ce téléphone : voir Associations.
+    private val prefsAssociations by lazy { contexte.getSharedPreferences("unichat_associations", Context.MODE_PRIVATE) }
+    private val _associations = MutableStateFlow<Map<String, AssociationContact>>(emptyMap())
+    val associations: StateFlow<Map<String, AssociationContact>> = _associations.asStateFlow()
+
+    /** Les comptes découverts par leur numéro, plus ceux que l'utilisateur a rattachés à un contact. */
+    private val _joignables = MutableStateFlow<Map<String, ContactInternet>>(emptyMap())
+
+    private fun recomposer() {
+        _joignables.value = Associations.injecter(_contacts.value, _associations.value) { id ->
+            val annuaire = espace.value?.annuaire
+            annuaire?.nomPersonne(id) to annuaire?.pseudoPersonne(id)
+        }
+    }
 
     init {
         val um = contexte.getSystemService(UserManager::class.java)
         if (um == null || um.isUserUnlocked) {
             // Préférences en stockage chiffré : lues seulement après le premier déverrouillage.
             _contacts.value = runCatching { lireCacheDecouverte().trouves }.getOrDefault(emptyMap())
+            _associations.value = runCatching { Associations.lire(prefsAssociations.getString(CLE_ASSOCIATIONS, null)) }.getOrDefault(emptyMap())
+            recomposer()
             scope.launch { runCatching { restaurer() } }
         }
     }
@@ -325,7 +359,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             val annuaire = espace.value?.annuaire
             return ContactInternet(id, annuaire?.nomPersonne(id) ?: "", annuaire?.pseudoPersonne(id), numero)
         }
-        return normaliserTelephone(numero)?.let { _contacts.value[it] }
+        return normaliserTelephone(numero)?.let { _joignables.value[it] }
     }
 
     /** Nom UniChat d'un compte, suivi dans la base (null tant que le serveur ne l'a pas donné). */
@@ -783,6 +817,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 File(contexte.filesDir, "trousseau/$id").deleteRecursively()
             }
         }
+        // Les associations nomment des contacts du répertoire : elles ne survivent pas au compte.
+        _associations.value = emptyMap()
+        runCatching { prefsAssociations.edit().clear().apply() }
+        recomposer()
         Journal.event("internet_compte", "supprime")
         return Resultat.Reussi
     }
@@ -853,12 +891,72 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     private fun ecrireCacheDecouverte(c: CacheDecouverte) {
         _contacts.value = c.trouves
+        recomposer()
         prefs.edit().putString(CLE_DECOUVERTE, JsonUniChat.encodeToString(CacheDecouverte.serializer(), c)).apply()
     }
 
     /** Le nom de la personne trouvée est rangé tout de suite : la discussion l'affichera sans autre appel. */
     private fun retenirPersonne(carte: CarteProfil) {
         espace.value?.annuaire?.retenir(carte)
+    }
+
+    // --- Recherche d'un compte et associations --------------------------------------------
+
+    /**
+     * Cherche un compte par adresse e-mail ou nom d'utilisateur (api/recherche),
+     * pour écrire à quelqu'un qui n'a pas de numéro. Rien n'est journalisé de la
+     * saisie : ni adresse ni nom d'utilisateur. Moi-même n'apparais jamais dans le résultat.
+     */
+    suspend fun chercherComptes(saisie: String): ResultatCherche {
+        val type = typeRecherche(saisie)
+        if (type == null || type == TypeRecherche.TELEPHONE) return ResultatCherche.Echec(contexte.getString(R.string.internet_recherche_invalide))
+        if (!connecte() || !_messagerieAutorisee.value) return ResultatCherche.Echec(contexte.getString(R.string.internet_non_connecte))
+        return try {
+            val reponse = session.connecte { reseau.api.recherche(saisie.trim()) }.getOrThrow()
+            val moi = moiId()
+            val cartes = reponse.resultats.filter { !it.estSoi && it.id != moi }
+            // Leur nom est rangé tout de suite : la discussion l'affiche sans autre appel.
+            val e = ouvrirEspace()
+            cartes.forEach { e?.annuaire?.retenir(it) }
+            ResultatCherche.Trouves(cartes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_recherche", e.javaClass.simpleName)
+            ResultatCherche.Echec(messageErreur(contexte, e))
+        }
+    }
+
+    /** Règle « Trouvable par mon adresse e-mail » (PATCH api/moi) ; la valeur affichée ne change qu'une fois le serveur d'accord. */
+    suspend fun reglerTrouvableParEmail(trouvable: Boolean): Resultat {
+        if (!connecte()) return Resultat.Echec(contexte.getString(R.string.internet_non_connecte), "deconnecte")
+        return try {
+            val moi = session.connecte { reseau.api.majTrouvableParEmail(MajTrouvableParEmail(trouvable)) }.getOrThrow()
+            ranger(moi)
+            Resultat.Reussi
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            echec(e)
+        }
+    }
+
+    /** Rattache le compte au contact du répertoire ; sans numéro utilisable, rien n'est enregistré et le résultat est faux. */
+    fun associer(compteId: String, contactId: Long, nom: String, numeros: Collection<String>): Boolean {
+        val suivantes = Associations.associer(_associations.value, compteId, contactId, nom, numeros)
+        if (suivantes == _associations.value) return false
+        enregistrerAssociations(suivantes)
+        return true
+    }
+
+    fun dissocier(compteId: String) {
+        enregistrerAssociations(Associations.dissocier(_associations.value, compteId))
+    }
+
+    private fun enregistrerAssociations(suivantes: Map<String, AssociationContact>) {
+        _associations.value = suivantes
+        runCatching { prefsAssociations.edit().putString(CLE_ASSOCIATIONS, Associations.ecrire(suivantes)).apply() }
+        recomposer()
     }
 
     // --- Messages -------------------------------------------------------------------------
@@ -1096,7 +1194,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     /** Numéros du répertoire qui mènent à ce compte (un contact peut en avoir deux : double SIM), tels que la découverte les a trouvés. */
     fun numerosDe(utilisateurId: String): List<String> =
-        _contacts.value.filterValues { it.utilisateurId == utilisateurId }.keys.sorted()
+        _joignables.value.filterValues { it.utilisateurId == utilisateurId }.keys.sorted()
 
     /** Supprime un message de ce téléphone seulement : le correspondant le garde. */
     fun supprimerMessage(messageId: String) {
@@ -1643,7 +1741,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             .putString(CLE_NOM, moi.nom)
             .putString(CLE_PSEUDO, moi.pseudo.orEmpty())
             .putBoolean(CLE_NOM_REQUIS, nomRequis)
+            .apply {
+                if (moi.email.isNotBlank()) putBoolean(CLE_TROUVABLE_EMAIL, moi.trouvableParEmail) else remove(CLE_TROUVABLE_EMAIL)
+            }
             .apply()
+        _trouvableParEmail.value = moi.trouvableParEmail.takeIf { moi.email.isNotBlank() }
         // Le numéro d'abord : un compte Google qui arrive sans numéro est invité à l'associer
         // avant de choisir son nom, sauf s'il a choisi de s'en passer (téléphone sans SIM).
         _etat.value = when {
@@ -1652,6 +1754,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             else -> EtatCompte.Connecte(moi.id, numero, moi.nom)
         }
     }
+
+    private fun trouvableEmailEnregistre(): Boolean? =
+        if (prefs.contains(CLE_TROUVABLE_EMAIL)) prefs.getBoolean(CLE_TROUVABLE_EMAIL, true) else null
 
     private fun telephonesEnregistres(): List<String> {
         val liste = prefs.getString(CLE_TELEPHONES, null)?.split(",")?.filter { it.isNotEmpty() }.orEmpty()
@@ -1705,6 +1810,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         demande = null
         _numeroSecondaire.value = null
         _telephones.value = emptyList()
+        _trouvableParEmail.value = null
         prefs.edit().clear().apply()
         _etat.value = EtatCompte.Deconnecte
     }
@@ -1723,6 +1829,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_EPINGLEES = "conversations_epinglees"
         const val CLE_ARCHIVEES = "conversations_archivees"
         const val CLE_NOM_REQUIS = "compte_nom_requis"
+        const val CLE_TROUVABLE_EMAIL = "compte_trouvable_email"
+        const val CLE_ASSOCIATIONS = "associations"
 
         /** Attente de la connexion temps réel avant d'envoyer un message d'appel. */
         const val DELAI_CONNEXION_APPEL = 10_000L

@@ -39,14 +39,37 @@ fun afficherTelephone(numero: String): String {
  * résultats partiels : on ne devine pas qui est inscrit à partir de
  * quelques lettres.
  */
-fun rechercheValide(brute: String): Boolean {
+fun rechercheValide(brute: String): Boolean = typeRecherche(brute) != null
+
+/** Ce que la saisie désigne pour le serveur (lireRecherche, packages/shared). */
+enum class TypeRecherche { EMAIL, PSEUDO, TELEPHONE }
+
+/**
+ * Le type de la recherche, ou null si le serveur n'y répondrait pas. Sert à
+ * proposer « Chercher sur Finday » seulement pour une adresse e-mail ou un
+ * nom d'utilisateur : le numéro, lui, passe par la découverte des contacts.
+ */
+fun typeRecherche(brute: String): TypeRecherche? {
     val texte = brute.trim().lowercase()
-    if (texte.isEmpty() || texte.length > 254) return false
+    if (texte.isEmpty() || texte.length > 254) return null
     // Un nom d'utilisateur commence par une lettre : un chiffre ou « + » annonce un numéro.
-    if (texte.first().isDigit() || texte.first() == '+') return normaliserTelephone(texte) != null
-    if ('@' in texte && !texte.startsWith("@")) return EMAIL.matches(texte)
+    if (texte.first().isDigit() || texte.first() == '+') return if (normaliserTelephone(texte) != null) TypeRecherche.TELEPHONE else null
+    if ('@' in texte && !texte.startsWith("@")) return if (EMAIL.matches(texte)) TypeRecherche.EMAIL else null
     val pseudo = texte.removePrefix("@")
-    return pseudo.length in PSEUDO_MIN..PSEUDO_MAX && PSEUDO.matches(pseudo) && ".." !in pseudo && !pseudo.endsWith(".")
+    val valide = pseudo.length in PSEUDO_MIN..PSEUDO_MAX && PSEUDO.matches(pseudo) && ".." !in pseudo && !pseudo.endsWith(".")
+    return if (valide) TypeRecherche.PSEUDO else null
+}
+
+/**
+ * Vrai quand « Nouveau message » doit proposer de chercher sur Finday : une
+ * adresse e-mail, ou un nom d'utilisateur écrit avec son « @ ». Sans le « @ »,
+ * un simple mot est presque toujours le début d'un nom de contact : la
+ * recherche en ligne ne serait que du bruit (et un coup de la limite du serveur).
+ */
+fun proposerRechercheEnLigne(brute: String): Boolean = when (typeRecherche(brute)) {
+    TypeRecherche.EMAIL -> true
+    TypeRecherche.PSEUDO -> brute.trim().startsWith("@")
+    else -> false
 }
 
 /** Identifiant d'une discussion à deux (conversationDirecte) : le même quel que soit celui qui écrit. */

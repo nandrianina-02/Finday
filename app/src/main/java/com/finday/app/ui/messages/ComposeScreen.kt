@@ -37,8 +37,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.animation.AnimatedVisibility
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.ResultatCherche
 import com.finday.app.unichat.ResultatGroupe
+import com.finday.app.unichat.donnees.CarteProfil
 import com.finday.app.unichat.donnees.EtatChiffrement
+import com.finday.app.unichat.donnees.TypeRecherche
+import com.finday.app.unichat.donnees.proposerRechercheEnLigne
+import com.finday.app.unichat.donnees.typeRecherche
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -130,6 +136,16 @@ fun ComposeScreen(to: String?, body: String?) {
     val peutGroupe = plusieurs && joignables.isNotEmpty() && destinataires.size >= 2 && comptesDuGroupe.size == destinataires.size &&
         etatInternet is EtatCompte.Connecte && chiffrement == EtatChiffrement.PRET && autorisee
     var resultats by remember { mutableStateOf<List<Contact>>(emptyList()) }
+    // Recherche d'un compte par e-mail ou nom d'utilisateur : lancée par un geste, jamais à la frappe (limite du serveur).
+    val peutChercher = !plusieurs && proposerRechercheEnLigne(recherche) && etatInternet is EtatCompte.Connecte &&
+        chiffrement == EtatChiffrement.PRET && autorisee
+    var rechercheEnCours by remember { mutableStateOf(false) }
+    var comptesTrouves by remember { mutableStateOf<List<CarteProfil>?>(null) }
+    var erreurRecherche by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(recherche) {
+        comptesTrouves = null
+        erreurRecherche = null
+    }
     // Pièces partagées depuis une autre application ou jointes ici (CDC 7, 8) :
     // la conversation choisie les reprend, ou l'envoi groupé les emporte.
     val pieces by PendingShare.attachments.collectAsStateWithLifecycle()
@@ -159,6 +175,33 @@ fun ComposeScreen(to: String?, body: String?) {
         } else {
             ouvrir(n, champ.text)
         }
+    }
+
+    fun chercherSurFinday() {
+        if (rechercheEnCours || !peutChercher) return
+        val saisie = recherche
+        rechercheEnCours = true
+        comptesTrouves = null
+        erreurRecherche = null
+        scope.launch {
+            val r = c.internet.chercherComptes(saisie)
+            rechercheEnCours = false
+            // La saisie a changé pendant l'attente : ce résultat ne concerne plus l'écran.
+            if (saisie != recherche) return@launch
+            when (r) {
+                is ResultatCherche.Trouves -> comptesTrouves = r.cartes
+                is ResultatCherche.Echec -> {
+                    haptics.reject()
+                    erreurRecherche = r.message
+                }
+            }
+        }
+    }
+
+    /** Un compte déjà joint par son numéro rouvre son fil habituel ; sinon, la discussion Internet à l'adresse interne. */
+    fun ouvrirCompte(carte: CarteProfil) {
+        haptics.tap()
+        ouvrir(c.internet.numerosDe(carte.id).firstOrNull() ?: AdresseInterne.compte(carte.id), champ.text)
     }
 
     LaunchedEffect(Unit) {
@@ -326,7 +369,9 @@ fun ComposeScreen(to: String?, body: String?) {
                             keyboardType = if (clavierNumerique) KeyboardType.Phone else KeyboardType.Text,
                             imeAction = ImeAction.Done,
                         ),
-                        keyboardActions = KeyboardActions(onDone = { saisieNumero?.let { choisir(it) } }),
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (peutChercher) chercherSurFinday() else saisieNumero?.let { choisir(it) }
+                        }),
                         modifier = Modifier.padding(vertical = 12.dp).width(160.dp).focusRequester(focus),
                         decorationBox = { inner ->
                             if (recherche.isEmpty() && destinataires.isEmpty()) {
@@ -360,6 +405,63 @@ fun ComposeScreen(to: String?, body: String?) {
             }
             ListDivider()
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                if (peutChercher) {
+                    item(key = "chercher") {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !rechercheEnCours, onClick = { haptics.tap(); chercherSurFinday() })
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.Search, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.internet_chercher_action), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    recherche.trim(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (rechercheEnCours) FindayLoader(size = 22.dp)
+                        }
+                    }
+                    val trouves = comptesTrouves
+                    if (trouves != null && trouves.isEmpty()) {
+                        item(key = "rien") {
+                            Text(
+                                stringResource(
+                                    if (typeRecherche(recherche) == TypeRecherche.EMAIL) R.string.internet_chercher_rien_email else R.string.internet_chercher_rien_pseudo,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    if (!trouves.isNullOrEmpty()) {
+                        items(trouves, key = { "compte-" + it.id }) { carte ->
+                            SuggestionRow(
+                                Suggestion(carte.nom, AdresseInterne.compte(carte.id), null, null),
+                                sousTitre = carte.pseudo?.let { "@$it" },
+                            ) { ouvrirCompte(carte) }
+                        }
+                    }
+                    erreurRecherche?.let { message ->
+                        item(key = "erreur-recherche") {
+                            Text(
+                                message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    item(key = "separateur-recherche") { ListDivider() }
+                }
                 if (saisieNumero != null) {
                     item(key = "saisie") {
                         SuggestionRow(
@@ -431,7 +533,7 @@ private fun nomDe(numero: String, contacts: List<Contact>?): String =
         ?: PhoneNumbers.pretty(numero)
 
 @Composable
-private fun SuggestionRow(s: Suggestion, showNumber: Boolean = true, onClick: () -> Unit) {
+private fun SuggestionRow(s: Suggestion, showNumber: Boolean = true, sousTitre: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -444,7 +546,9 @@ private fun SuggestionRow(s: Suggestion, showNumber: Boolean = true, onClick: ()
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (showNumber) {
+            if (sousTitre != null) {
+                Text(sousTitre, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            } else if (showNumber) {
                 Text(
                     listOfNotNull(s.label, PhoneNumbers.pretty(s.number)).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,

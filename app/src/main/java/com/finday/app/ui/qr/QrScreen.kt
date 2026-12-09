@@ -84,6 +84,7 @@ import com.finday.app.ui.contacts.BackIcon
 import com.finday.app.ui.contacts.avatarKey
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.Routes
+import com.finday.app.unichat.CompteFinday
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -163,7 +164,11 @@ private fun Scanner() {
 
     lu?.let { texte ->
         val brouillon = remember(texte) { draftFromQr(texte) }
-        if (brouillon == null) {
+        // Le QR d'un compte Finday (Paramètres, messagerie Internet) ouvre la discussion, pas l'éditeur de contact.
+        val compte = remember(texte) { CompteFinday.pseudoDepuisQr(texte) }
+        if (compte != null) {
+            DialogueCompteQr(pseudo = compte, onRescan = { lu = null })
+        } else if (brouillon == null) {
             AlertDialog(
                 onDismissRequest = { lu = null },
                 title = { Text(stringResource(R.string.contact_qr_not_contact)) },
