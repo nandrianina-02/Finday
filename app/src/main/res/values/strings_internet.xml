@@ -220,4 +220,20 @@
         <item quantity="one">%1$d membre</item>
         <item quantity="other">%1$d membres</item>
     </plurals>
+    <string name="internet_repondre">Répondre</string>
+    <string name="internet_modifier">Modifier</string>
+    <string name="internet_supprimer_pour_moi">Supprimer pour moi</string>
+    <string name="internet_supprimer_pour_tous">Supprimer pour tous</string>
+    <string name="internet_supprimer_tous_titre">Supprimer pour tous ?</string>
+    <string name="internet_supprimer_tous_texte">Le message sera remplacé par « Message supprimé » chez tous les participants. Cette action est définitive.</string>
+    <string name="internet_message_supprime">Message supprimé</string>
+    <string name="internet_modifie">modifié</string>
+    <string name="internet_reponse_a">Réponse à %1$s</string>
+    <string name="internet_vous">Vous</string>
+    <string name="internet_citation_fermer">Annuler la réponse</string>
+    <string name="internet_modification_titre">Modification du message</string>
+    <string name="internet_modification_annuler">Annuler la modification</string>
+    <string name="internet_reaction_plus">Autres réactions</string>
+    <string name="internet_reaction_titre">Réagir</string>
+    <string name="internet_action_echec">Action impossible : connexion Internet requise, ou délai de 15 minutes dépassé pour une modification.</string>
 </resources>

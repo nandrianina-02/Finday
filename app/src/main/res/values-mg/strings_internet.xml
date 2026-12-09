@@ -220,4 +220,20 @@
         <item quantity="one">Mpikambana %1$d</item>
         <item quantity="other">Mpikambana %1$d</item>
     </plurals>
+    <string name="internet_repondre">Valiavana</string>
+    <string name="internet_modifier">Ovay</string>
+    <string name="internet_supprimer_pour_moi">Fafao ho ahy</string>
+    <string name="internet_supprimer_pour_tous">Fafao ho an\'ny rehetra</string>
+    <string name="internet_supprimer_tous_titre">Fafana ho an\'ny rehetra ve?</string>
+    <string name="internet_supprimer_tous_texte">Hosoloana “Voafafa ny hafatra” ny hafatra ho an\'ny mpandray anjara rehetra. Tsy azo averina izany.</string>
+    <string name="internet_message_supprime">Voafafa ny hafatra</string>
+    <string name="internet_modifie">novaina</string>
+    <string name="internet_reponse_a">Valiny ho an\'i %1$s</string>
+    <string name="internet_vous">Ianao</string>
+    <string name="internet_citation_fermer">Foano ny valiny</string>
+    <string name="internet_modification_titre">Fanovana ny hafatra</string>
+    <string name="internet_modification_annuler">Foano ny fanovana</string>
+    <string name="internet_reaction_plus">Fihetsiketsehana hafa</string>
+    <string name="internet_reaction_titre">Mamaly</string>
+    <string name="internet_action_echec">Tsy vita ny hetsika : mila fifandraisana Internet, na lany ny 15 minitra ho an\'ny fanovana.</string>
 </resources>

@@ -32,6 +32,14 @@ import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.text.font.FontStyle
+import com.finday.app.unichat.EtatMessageInternet
+import com.finday.app.unichat.MessageInternet
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Share
@@ -177,9 +185,16 @@ internal fun MessageItem(
     /** Terme recherché, et vrai si ce message est le résultat courant. */
     highlight: String? = null,
     current: Boolean = false,
+    /** Message Internet et actions qui lui sont propres (réponse, réaction, modification) ; null pour un SMS ou un MMS. */
+    internet: MessageInternet? = null,
+    gestes: GestesInternet? = null,
+    /** Mis brièvement en évidence quand on arrive depuis une citation. */
+    enEvidence: Boolean = false,
 ) {
     val m = item.message
     val sortant = m.isOutgoing
+    val supprime = internet?.etat == EtatMessageInternet.SUPPRIME
+    val liseret by animateColorAsState(if (enEvidence) MaterialTheme.colorScheme.primary else Color.Transparent, tween(300), label = "liseret")
     val couleurs = FindayTheme.colors
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
@@ -199,7 +214,8 @@ internal fun MessageItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = if (item.olderSame) 2.dp else 8.dp)
-            .revealOnScroll(),
+            .revealOnScroll()
+            .glisserPourRepondre(gestes?.peutRepondre == true && !supprime) { gestes?.onRepondre?.invoke() },
         horizontalAlignment = if (sortant) Alignment.End else Alignment.Start,
     ) {
         // Groupe Internet : le nom de l'auteur précède son premier message d'une série (jamais pour les miens).
@@ -215,7 +231,7 @@ internal fun MessageItem(
             )
         }
         Box {
-            if (asCard && !sortant) {
+            if (asCard && !sortant && internet == null) {
                 val forme = RoundedCornerShape(14.dp)
                 Column(
                     Modifier
@@ -276,14 +292,32 @@ internal fun MessageItem(
                         .clip(forme)
                         .background(fond)
                         .then(if (!sortant && !couleurs.isDark) Modifier.border(0.6.dp, couleurs.serviceCardBorder, forme) else Modifier)
+                        .border(2.dp, liseret, forme)
                         .combinedClickable(onClick = {}, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
+                    val citation = internet?.citation
+                    if (citation != null && gestes != null) {
+                        CitationBloc(
+                            citation = citation,
+                            auteur = gestes.nomDe(citation.de),
+                            couleurTexte = texte,
+                            couleurAccent = if (sortant) texte else scheme.primary,
+                            onClick = { gestes.onAllerA(citation.id) },
+                        )
+                    }
                     m.subject?.let {
                         Text(it, style = MaterialTheme.typography.titleSmall, color = texte)
                     }
                     if (m.mmsPending) MmsPendingRow(m, texte) else MmsParts(m.parts)
-                    if (m.body.isNotBlank()) {
+                    if (supprime) {
+                        Text(
+                            stringResource(R.string.internet_message_supprime),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontStyle = FontStyle.Italic,
+                            color = texte.copy(alpha = 0.7f),
+                        )
+                    } else if (m.body.isNotBlank()) {
                         LinkText(m.body, texte, if (sortant) texte else scheme.primary, MaterialTheme.typography.bodyLarge, onLink, highlight, surlignage)
                     }
                     Row(
@@ -296,6 +330,9 @@ internal fun MessageItem(
                         }
                         if (simLabel != null) {
                             Text(simLabel, style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                        }
+                        if (internet?.modifie == true) {
+                            Text(stringResource(R.string.internet_modifie), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                         }
                         Text(Dates.time(m.date), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                         when {
@@ -327,7 +364,34 @@ internal fun MessageItem(
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (m.body.isNotBlank()) {
+                if (gestes != null && internet != null && !supprime) {
+                    val mienne = internet.reactions.firstOrNull { it.mienne }?.code
+                    if (gestes.peutReagir) {
+                        RangeeChoixReaction(
+                            mienne = mienne,
+                            onChoisir = { code ->
+                                menu = false
+                                haptics.tap()
+                                gestes.onReagir(if (code == mienne) null else code)
+                            },
+                            onAutres = {
+                                menu = false
+                                gestes.onAutresReactions()
+                            },
+                        )
+                    }
+                    if (gestes.peutRepondre) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.internet_repondre)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null) },
+                            onClick = {
+                                menu = false
+                                gestes.onRepondre()
+                            },
+                        )
+                    }
+                }
+                if (m.body.isNotBlank() && !supprime) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.common_copy)) },
                         leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
@@ -345,7 +409,17 @@ internal fun MessageItem(
                         },
                     )
                 }
-                if (onToggleStar != null) {
+                if (gestes != null && !supprime && gestes.peutModifier()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.internet_modifier)) },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                        onClick = {
+                            menu = false
+                            gestes.onModifier()
+                        },
+                    )
+                }
+                if (onToggleStar != null && !supprime) {
                     DropdownMenuItem(
                         text = { Text(stringResource(if (starred) R.string.msg_unstar else R.string.msg_star)) },
                         leadingIcon = { Icon(if (starred) Icons.Outlined.StarOutline else Icons.Rounded.Star, null) },
@@ -358,11 +432,22 @@ internal fun MessageItem(
                 }
                 if (onDelete != null) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.common_delete)) },
+                        text = { Text(stringResource(if (gestes?.onSupprimerPourTous != null && !supprime) R.string.internet_supprimer_pour_moi else R.string.common_delete)) },
                         leadingIcon = { Icon(Icons.Outlined.Delete, null) },
                         onClick = {
                             menu = false
                             onDelete()
+                        },
+                    )
+                }
+                val pourTous = gestes?.onSupprimerPourTous
+                if (pourTous != null && !supprime) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.internet_supprimer_pour_tous)) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteForever, null) },
+                        onClick = {
+                            menu = false
+                            pourTous()
                         },
                     )
                 }
@@ -375,6 +460,16 @@ internal fun MessageItem(
                     },
                 )
             }
+        }
+
+        if (internet != null && gestes != null && internet.reactions.isNotEmpty()) {
+            RangeeReactions(
+                groupes = internet.reactions,
+                onToucher = { g ->
+                    haptics.tap()
+                    gestes.onReagir(if (g.mienne) null else g.code)
+                },
+            )
         }
 
         if (m.box == BoiteMessage.FAILED) {

@@ -38,6 +38,7 @@ import com.finday.app.unichat.donnees.conversationDirecte
 import com.finday.app.unichat.donnees.entier
 import com.finday.app.unichat.donnees.jetonGoogle
 import com.finday.app.unichat.donnees.messageErreur
+import com.finday.app.unichat.donnees.objet
 import com.finday.app.unichat.donnees.normaliserTelephone
 import com.finday.app.unichat.donnees.rechercheValide
 import com.finday.app.unichat.donnees.texte
@@ -68,7 +69,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.coroutines.resume
@@ -156,6 +159,12 @@ data class MessageInternet(
     /** Dates (ms) des accusés de remise et de lecture d'un message sortant ; 0 tant qu'ils ne sont pas arrivés. */
     val remisLe: Long = 0L,
     val luLe: Long = 0L,
+    /** Réactions regroupées par caractère (CDC 14.3 : jamais pour un SMS). */
+    val reactions: List<GroupeReaction> = emptyList(),
+    /** Message auquel celui-ci répond, s'il y en a un. */
+    val citation: CitationInternet? = null,
+    /** Texte modifié par son auteur après l'envoi. */
+    val modifie: Boolean = false,
 )
 
 /** Une discussion de groupe Internet, telle que la liste des conversations la montre. */
@@ -945,6 +954,13 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         return MessageInternet(
             m.texte("id"), m.texte("de"), m.texte("texte"), m.entier("le") ?: 0L, sortant, etat,
             remisLe = m.entier("remisLe") ?: 0L, luLe = m.entier("luLe") ?: 0L,
+            reactions = if (etat == EtatMessageInternet.SUPPRIME) emptyList() else regrouperReactions(
+                m.objet("reactions")?.mapValues { (_, v) -> (v as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content } ?: emptyMap(),
+                moi,
+            ),
+            citation = m.objet("reponseA")?.takeIf { it.texte("id").isNotEmpty() && etat != EtatMessageInternet.SUPPRIME }
+                ?.let { CitationInternet(it.texte("id"), it.texte("de"), it.texte("extrait")) },
+            modifie = (m.entier("modifieLe") ?: 0L) > 0L && etat != EtatMessageInternet.SUPPRIME,
         )
     }
 
@@ -955,11 +971,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * n'a pu être mis en file : texte vide, pas de session, ou clés de
      * l'appareil indisponibles (jamais d'envoi en clair).
      */
-    suspend fun envoyer(utilisateurId: String, texte: String): Boolean {
+    suspend fun envoyer(utilisateurId: String, texte: String, citation: CitationInternet? = null): Boolean {
         if (texte.isBlank() || !connecte() || !_messagerieAutorisee.value) return false
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
-        e.messagerie.envoyer(conversationDirecte(e.moi, utilisateurId), texte)
+        e.messagerie.envoyer(conversationDirecte(e.moi, utilisateurId), texte, citation?.versJson())
         return true
     }
 
@@ -1097,6 +1113,31 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     /** Numéros du répertoire qui mènent à ce compte (un contact peut en avoir deux : double SIM), tels que la découverte les a trouvés. */
     fun numerosDe(utilisateurId: String): List<String> =
         _contacts.value.filterValues { it.utilisateurId == utilisateurId }.keys.sorted()
+
+    private fun CitationInternet.versJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("de", de)
+        put("extrait", extrait)
+    }
+
+    /** Nom d'un compte déjà connu de l'annuaire local (null sinon) : auteur d'une citation. */
+    fun nomConnu(compteId: String): String? = espace.value?.annuaire?.nomPersonne(compteId)
+
+    /** Réagir à un message, ou retirer sa réaction avec null. Faux si l'action n'a pas pu partir (hors connexion). */
+    suspend fun reagir(messageId: String, code: String?): Boolean = espace.value?.messagerie?.reagir(messageId, code) ?: false
+
+    /** Remplace le texte d'un de mes messages, dans le délai de modification. */
+    suspend fun modifierMessage(messageId: String, texte: String): Boolean =
+        espace.value?.messagerie?.modifierTexte(messageId, texte) ?: false
+
+    /** Supprime un de mes messages chez tout le monde ; faux hors connexion, le message reste alors visible. */
+    suspend fun supprimerPourTous(messageId: String): Boolean = espace.value?.messagerie?.supprimerPourTous(messageId) ?: false
+
+    /** Signale « en train d'écrire » au correspondant ou au groupe (la couche d'envoi limite la fréquence). */
+    fun signalerEcriture(utilisateurId: String?, groupeId: String?) {
+        val e = espace.value ?: return
+        conversationDe(e, utilisateurId, groupeId)?.let { e.messagerie.signalerEcriture(it) }
+    }
 
     /** Supprime un message de ce téléphone seulement : le correspondant le garde. */
     fun supprimerMessage(messageId: String) {
@@ -1258,11 +1299,11 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }.flowOn(Dispatchers.IO)
 
     /** Écrit dans un groupe : chiffré pour chaque appareil de chaque membre, même file d'envoi qu'une discussion à deux. */
-    suspend fun envoyerGroupe(groupeId: String, texte: String): Boolean {
+    suspend fun envoyerGroupe(groupeId: String, texte: String, citation: CitationInternet? = null): Boolean {
         if (texte.isBlank() || !connecte() || !_messagerieAutorisee.value) return false
         val e = ouvrirEspace() ?: return false
         if (_chiffrement.value != EtatChiffrement.PRET) return false
-        e.messagerie.envoyer("g:$groupeId", texte)
+        e.messagerie.envoyer("g:$groupeId", texte, citation?.versJson())
         return true
     }
 

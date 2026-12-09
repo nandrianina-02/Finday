@@ -4,7 +4,10 @@ import com.finday.app.R
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.unichat.AdresseInterne
 import com.finday.app.unichat.ContactInternet
+import com.finday.app.unichat.CitationInternet
 import com.finday.app.unichat.EtatCompte
+import com.finday.app.unichat.MessageInternet
+import com.finday.app.unichat.extraitCitation
 import com.finday.app.unichat.donnees.EtatChiffrement
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,7 +34,7 @@ import com.finday.app.data.mms.Attachment
 import com.finday.app.data.mms.MmsRepository
 import com.finday.app.data.mms.PendingShare
 
-internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS, SENT_BY_INTERNET }
+internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS, SENT_BY_INTERNET, ACTION_FAILED }
 
 /**
  * État d'une discussion. Les messages sont chargés par pages de 300 : une
@@ -164,6 +167,101 @@ internal class ConversationViewModel(
         (sms + internet.map { it.versMessage(_thread.value, ci.numero) }).sortedByDescending { it.date }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    // --- Actions propres aux messages Internet : réponse, réaction, modification, suppression (CDC 14.3) ---
+
+    /** Messages Internet par identifiant : réactions, citation et « modifié » que le message affiché ne porte pas. */
+    val details: StateFlow<Map<String, MessageInternet>> = combine(messagesInternet, messagesGroupe) { direct, groupe ->
+        (direct + groupe).associateBy { it.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val _reponse = MutableStateFlow<CitationInternet?>(null)
+
+    /** Message auquel la saisie répond (bandeau au-dessus de la zone d'écriture). */
+    val reponse: StateFlow<CitationInternet?> = _reponse
+
+    private val _edition = MutableStateFlow<MessageInternet?>(null)
+
+    /** Message en cours de modification : la saisie remplace son texte au lieu d'en créer un autre. */
+    val edition: StateFlow<MessageInternet?> = _edition
+
+    private var brouillonAvantEdition = ""
+
+    /** Dernier texte posé par le programme (brouillon, restauration) : il ne vaut pas « en train d'écrire ». */
+    private var texteCharge = ""
+
+    fun repondreA(m: MessageInternet) {
+        annulerModification()
+        _reponse.value = CitationInternet(m.id, m.de, extraitCitation(m.texte))
+    }
+
+    fun annulerReponse() {
+        _reponse.value = null
+    }
+
+    fun commencerModification(m: MessageInternet) {
+        _reponse.value = null
+        if (_edition.value == null) brouillonAvantEdition = text.value
+        _edition.value = m
+        text.value = m.texte
+    }
+
+    /** Quitter la modification rend à la saisie le brouillon qu'elle remplaçait. */
+    fun annulerModification() {
+        if (_edition.value == null) return
+        _edition.value = null
+        texteCharge = brouillonAvantEdition
+        text.value = brouillonAvantEdition
+        brouillonAvantEdition = ""
+    }
+
+    private fun terminerModification(m: MessageInternet, corps: String) {
+        if (corps.isEmpty()) return
+        annulerModification()
+        c.scope.launch {
+            if (!c.internet.modifierMessage(m.id, corps)) _events.emit(ConversationEvent.ACTION_FAILED)
+        }
+    }
+
+    /** Réagir au message, ou retirer sa réaction avec null. */
+    fun reagir(m: MessageInternet, code: String?) {
+        c.scope.launch {
+            if (!c.internet.reagir(m.id, code)) _events.emit(ConversationEvent.ACTION_FAILED)
+        }
+    }
+
+    fun supprimerPourTous(m: MessageInternet) {
+        c.scope.launch {
+            if (!c.internet.supprimerPourTous(m.id)) _events.emit(ConversationEvent.ACTION_FAILED)
+        }
+    }
+
+    /** Nom affiché de l'auteur d'une citation : « Vous » pour moi, sinon le nom connu de l'annuaire. */
+    fun nomAuteur(compteId: String, vous: String, inconnu: String): String = when {
+        compteId == c.internet.monId() -> vous
+        else -> c.internet.nomConnu(compteId)
+            ?: contactInternet.value?.takeIf { it.utilisateurId == compteId }?.nom
+            ?: (if (idGroupe == null) nomInterne.value else null)
+            ?: inconnu
+    }
+
+    /**
+     * Signale « en train d'écrire », seulement dans une discussion Internet : jamais vers un SMS (CDC 14.3).
+     * La couche de messagerie limite elle-même la fréquence des signaux.
+     */
+    private fun signalerEcriture() {
+        val utilisateur = idCompteInterne ?: contactInternet.value?.utilisateurId
+        if (idGroupe == null && (utilisateur == null || !(internetSeul || parInternet.value))) return
+        c.internet.signalerEcriture(utilisateur, idGroupe)
+    }
+
+    init {
+        viewModelScope.launch {
+            text.drop(1).collect { t ->
+                if (t.isNotEmpty() && t != texteCharge && _edition.value == null) signalerEcriture()
+            }
+        }
+    }
+
     val conversation: StateFlow<Conversation?> = combine(c.sms.conversations, _thread) { l, t ->
         if (t <= 0L) null else l?.firstOrNull { it.threadId == t }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -183,6 +281,7 @@ internal class ConversationViewModel(
             if (bodyArg.isNullOrBlank() && text.value.isEmpty()) {
                 c.sms.draft(draftKey())?.let { if (text.value.isEmpty()) text.value = it }
             }
+            texteCharge = text.value
             pret = true
             if (!internetSeul) _addresses.value.singleOrNull()?.let { _blocked.value = c.blocks.isBlocked(it) }
         }
@@ -281,8 +380,14 @@ internal class ConversationViewModel(
         val dest = _addresses.value
         val pieces = _attachments.value
         if (corps.isEmpty() && pieces.isEmpty() || dest.isEmpty()) return
+        _edition.value?.let {
+            terminerModification(it, corps)
+            return
+        }
+        val citation = _reponse.value
+        _reponse.value = null
         if (internetSeul) {
-            envoyerParInternet(corps)
+            envoyerParInternet(corps, citation)
             return
         }
         text.value = ""
@@ -293,7 +398,7 @@ internal class ConversationViewModel(
             // Canal automatique : par Internet quand c'est possible ; en cas
             // d'échec (pas de réseau, serveur injoignable), le SMS prend le relais.
             if (internet != null) {
-                if (c.internet.envoyer(internet.utilisateurId, corps)) return@launch
+                if (c.internet.envoyer(internet.utilisateurId, corps, citation)) return@launch
                 _events.emit(ConversationEvent.SENT_BY_SMS)
             }
             val resultat = if (pieces.isNotEmpty()) c.mms.send(dest, corps, pieces, subscriptionId)
@@ -320,18 +425,19 @@ internal class ConversationViewModel(
      * Envoi d'une conversation sans numéro (compte inconnu, groupe) : Internet seulement. En cas
      * d'échec le texte revient dans la saisie, jamais de SMS de repli vers une adresse qui n'est pas un numéro.
      */
-    private fun envoyerParInternet(corps: String) {
+    private fun envoyerParInternet(corps: String, citation: CitationInternet? = null) {
         if (corps.isEmpty()) return
         text.value = ""
         _attachments.value = emptyList()
         c.scope.launch {
             c.sms.deleteDraft(draftKey())
             val parti = when {
-                idGroupe != null -> c.internet.envoyerGroupe(idGroupe, corps)
-                idCompteInterne != null -> c.internet.envoyer(idCompteInterne, corps)
+                idGroupe != null -> c.internet.envoyerGroupe(idGroupe, corps, citation)
+                idCompteInterne != null -> c.internet.envoyer(idCompteInterne, corps, citation)
                 else -> false
             }
             if (!parti) {
+                if (_reponse.value == null) _reponse.value = citation
                 if (text.value.isEmpty()) text.value = corps
                 _events.emit(ConversationEvent.SEND_FAILED)
             }
@@ -424,7 +530,8 @@ internal class ConversationViewModel(
         // La portée du ViewModel est déjà annulée : on enregistre dans celle de l'application.
         if (pret) {
             val cle = draftKey()
-            val brouillon = text.value
+            // En modification, la saisie porte le texte du message : c'est le brouillon d'avant qu'on garde.
+            val brouillon = if (_edition.value != null) brouillonAvantEdition else text.value
             c.scope.launch { c.sms.saveDraft(cle, brouillon) }
         }
     }
