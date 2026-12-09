@@ -20,6 +20,8 @@ data class Sim(
     val color: Int,
     /** Compte téléphonique Android correspondant, pour choisir la SIM d'un appel. */
     val account: PhoneAccountHandle?,
+    /** Numéro de la ligne quand Android le donne (souvent vide : la carte ne le porte pas toujours). */
+    val number: String = "",
 ) {
     val accountId: String? get() = account?.id
 }
@@ -63,6 +65,8 @@ class SimRepository(private val context: Context) {
                 carrier = info.carrierName?.toString().orEmpty(),
                 color = info.iconTint,
                 account = account,
+                // Refusé sans l'autorisation des numéros de téléphone sur Android 13 et plus : le numéro reste alors vide.
+                number = runCatching { info.number }.getOrNull().orEmpty(),
             )
         }
     }

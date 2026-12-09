@@ -30,6 +30,7 @@
     <string name="internet_link_needed_text">Les messages de ce compte sont chiffrés pour vos autres appareils. Finday peut créer ses propres clés sur ce téléphone, ou être relié à l\'un de ces appareils.</string>
     <string name="internet_preparing">Préparation du chiffrement</string>
     <string name="internet_reachable_title">Contacts joignables par Internet</string>
+    <string name="internet_cle_perdue">La clé de sécurité de ce téléphone a été perdue (verrouillage ou sauvegarde restaurée) : reconnectez-vous pour utiliser de nouveau la messagerie Internet.</string>
     <string name="internet_notifications">Recevoir les messages quand Finday est fermée</string>
     <string name="internet_notifications_hint">Passe par le service de notification de Google, qui ne reçoit aucun contenu de message.</string>
     <string name="internet_logout">Se déconnecter</string>
@@ -128,6 +129,8 @@
     <string name="devices_disconnect_title">Déconnecter cet appareil ?</string>
     <string name="devices_disconnect_text">%1$s ne pourra plus lire vos messages ni envoyer de SMS depuis ce téléphone.</string>
     <string name="devices_error">Liste des appareils indisponible. Vérifiez la connexion.</string>
+    <string name="sync_channel">Synchronisation avec le web</string>
+    <string name="sync_notif_title">Synchronisation avec Finday sur le web</string>
     <string name="web_sent_channel">SMS envoyés depuis le web</string>
     <string name="web_sent_notif_title">SMS envoyé depuis Finday sur le web</string>
     <string name="web_sent_notif_text">À %1$s. Si ce n\'est pas vous, déconnectez le navigateur.</string>

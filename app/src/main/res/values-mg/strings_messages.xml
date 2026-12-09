@@ -67,6 +67,11 @@
     <string name="msg_detail_to">Ho an\'i: %1$s</string>
     <string name="msg_detail_received_at">Voaray ny %1$s</string>
     <string name="msg_detail_sent_at">Nalefa ny %1$s</string>
+    <string name="msg_detail_delivered_at">Tonga ny %1$s</string>
+    <string name="msg_detail_not_delivered">Mbola tsy tonga</string>
+    <string name="msg_detail_read_at">Vakiana ny %1$s</string>
+    <string name="msg_detail_read">Vakiana</string>
+    <string name="msg_detail_not_read">Mbola tsy vakiana</string>
     <string name="msg_detail_type_sms">Karazany: SMS</string>
     <string name="msg_detail_type_mms">Karazany: MMS</string>
     <string name="msg_delete_message_title">Hofafana ve ity hafatra ity?</string>

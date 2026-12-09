@@ -10,6 +10,7 @@ import com.finday.app.app
 import com.finday.app.core.log.Journal
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.block.BlockRepository
+import com.finday.app.sync.MoteurSync
 import com.finday.app.widget.FindayWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -65,6 +66,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     }
                 }
                 FindayWidget.refreshNow(context)
+                // Finday fermée, les observateurs de la synchronisation web ne tournent pas : on la réveille ici.
+                MoteurSync.declencher(context)
             } catch (e: Exception) {
                 if (deverrouille) Journal.error("sms-recu", e)
             } finally {

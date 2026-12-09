@@ -1,7 +1,14 @@
 package com.finday.app.sync
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.os.UserManager
+import androidx.core.app.NotificationCompat
+import androidx.work.ForegroundInfo
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.workDataOf
+import com.finday.app.R
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.Telephony
@@ -21,7 +28,9 @@ import com.finday.app.data.calls.CallLogRepository
 import com.finday.app.data.calls.CallType
 import com.finday.app.data.contacts.ContactsRepository
 import com.finday.app.data.sim.SimRepository
+import com.finday.app.core.system.Perms
 import com.finday.app.data.sms.Box
+import com.finday.app.data.sms.Delivery
 import com.finday.app.data.sms.Message
 import com.finday.app.data.sms.SmsRepository
 import com.finday.app.unichat.EtatCompte
@@ -114,6 +123,7 @@ class MoteurSync(
 ) {
     private val verrou = Mutex()
     private val fichierIndex = File(context.filesDir, "finday_sync_index.json")
+    private val lecteurPhotos = LecteurPhotos(context)
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Empreinte du contenu clair de chaque bloc déjà déposé, par « type/bloc ». */
@@ -442,7 +452,20 @@ class MoteurSync(
             if (liste != null) {
                 types += "contacts"
                 blocs += FormatBlocs.blocsContacts(liste.map { ContactSource(it.name, it.phones.map { p -> p.number }) })
+                // Les vignettes suivent les contacts : même permission, même consentement.
+                types += "photos"
+                blocs += FormatBlocs.blocsPhotos(lecteurPhotos.lire(liste))
             }
+        }
+
+        // Sans l'autorisation de lire l'état du téléphone, la liste serait vide à tort : on ne publie rien.
+        if (Perms.granted(context, Perms.PHONE_STATE)) {
+            sims.refresh()
+            val parDefaut = sims.defaultSmsSubscriptionId()
+            types += "appareil"
+            blocs += FormatBlocs.blocSims(
+                sims.sims.value.map { SimSource(it.slotIndex + 1, it.carrier.ifBlank { it.label }, it.number.ifBlank { null }, it.subscriptionId == parDefaut) },
+            )
         }
         Lecture(blocs, types)
     }
@@ -456,7 +479,14 @@ class MoteurSync(
             Box.DRAFT -> return null
         }
         val sim = sims.bySubscription(m.subscriptionId)?.slotIndex?.plus(1)
-        return MessageSource((if (m.isMms) "m" else "s") + m.id, m.date, etat, m.body, m.isMms, sim)
+        // L'accusé de l'opérateur n'existe que pour un SMS envoyé ; sans rapport, on ne prétend rien (CDC 9).
+        val statut = when {
+            m.isMms || etat != 'e' -> null
+            m.delivery == Delivery.DELIVERED -> 'r'
+            m.delivery == Delivery.FAILED -> 'x'
+            else -> null
+        }
+        return MessageSource((if (m.isMms) "m" else "s") + m.id, m.date, etat, m.body, m.isMms, sim, statut)
     }
 
     // --- Index local ---------------------------------------------------------------------------
@@ -486,6 +516,7 @@ class MoteurSync(
         private const val APPELS_MAX = 20_000
         private const val TRAVAIL = "finday-sync"
         private const val TRAVAIL_SUITE = "finday-sync-suite"
+        private const val TRAVAIL_RAPIDE = "finday-sync-rapide"
 
         /** Passe toutes les six heures, seulement avec réseau ; sans effet tant que la synchronisation n'est pas possible. */
         fun planifier(context: Context) {
@@ -499,6 +530,7 @@ class MoteurSync(
             val wm = WorkManager.getInstance(context)
             wm.cancelUniqueWork(TRAVAIL)
             wm.cancelUniqueWork(TRAVAIL_SUITE)
+            wm.cancelUniqueWork(TRAVAIL_RAPIDE)
         }
 
         /** Réseau requis, et pas de passe quand la batterie est faible : la synchronisation peut attendre. */
@@ -506,6 +538,35 @@ class MoteurSync(
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .setRequiresBatteryNotLow(true)
             .build()
+
+        /** Instant du dernier déclenchement rapide : le travail s'en sert pour savoir si une demande est arrivée pendant sa passe. */
+        @Volatile
+        internal var demandeLe = 0L
+
+        /**
+         * Synchronisation rapide, à appeler quand le téléphone vient de changer
+         * (SMS reçu, envoyé, remis ou échoué, appel terminé, commande du web
+         * exécutée). Elle passe par WorkManager « expedited » et non par les
+         * observateurs de [demarrer], qui ne vivent que tant que l'application
+         * tourne : Finday fermée, le web restait sinon plusieurs heures en retard.
+         *
+         * Les déclenchements rapprochés se fondent en un seul : un travail
+         * unique, `KEEP` pendant qu'il attend ou tourne, et il vérifie en
+         * finissant si une demande est arrivée entre-temps.
+         */
+        fun declencher(context: Context) {
+            val c = context.applicationContext
+            // Rien n'est demandé au système si la synchronisation est éteinte (CDC 17 : consentement).
+            if (!c.app.findayWeb.syncActive.value) return
+            demandeLe = System.currentTimeMillis()
+            val requete = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInputData(workDataOf(SyncWorker.RAPIDE to true))
+                // Quota épuisé : la passe part comme un travail ordinaire plutôt que d'être perdue.
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            WorkManager.getInstance(c).enqueueUniqueWork(TRAVAIL_RAPIDE, ExistingWorkPolicy.KEEP, requete)
+        }
 
         /** Suite d'un envoi initial trop gros pour une passe : une autre dans un quart d'heure. */
         fun planifierSuite(context: Context) {
@@ -521,8 +582,48 @@ class MoteurSync(
 /** Passe périodique en arrière-plan ; sans effet si la synchronisation web n'est pas active. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val r = runCatching { applicationContext.app.sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+        val sync = applicationContext.app.sync
+        var r = ResultatPasse.VIDE
+        if (inputData.getBoolean(RAPIDE, false)) {
+            // Passes successives tant qu'une demande arrive pendant la précédente, trois au plus.
+            for (i in 1..PASSES_RAPIDES_MAX) {
+                // Les accusés d'envoi et de remise suivent le SMS de quelques secondes : cette attente les fond dans la même passe.
+                delay(REGROUPEMENT_RAPIDE)
+                val vue = MoteurSync.demandeLe
+                r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+                if (MoteurSync.demandeLe <= vue) break
+            }
+        } else {
+            r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+        }
+        return fin(r)
+    }
+
+    private fun fin(r: ResultatPasse): Result {
         if (r.reste > 0 && r.envoyes > 0) MoteurSync.planifierSuite(applicationContext)
         return Result.success()
+    }
+
+    /** Avant Android 12, un travail « expedited » tourne comme service de premier plan et doit montrer une notification. */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val c = applicationContext
+        c.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(CANAL, c.getString(R.string.sync_channel), NotificationManager.IMPORTANCE_MIN),
+        )
+        val n = NotificationCompat.Builder(c, CANAL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(c.getString(R.string.sync_notif_title))
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setOngoing(true)
+            .build()
+        return ForegroundInfo(NOTIF_ID, n)
+    }
+
+    companion object {
+        const val RAPIDE = "rapide"
+        private const val PASSES_RAPIDES_MAX = 3
+        private const val REGROUPEMENT_RAPIDE = 6_000L
+        private const val CANAL = "synchro_web"
+        private const val NOTIF_ID = 4300
     }
 }

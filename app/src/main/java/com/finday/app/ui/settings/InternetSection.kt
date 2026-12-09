@@ -101,6 +101,7 @@ internal fun InternetSection() {
     val haptics = rememberHaptics()
     val etat by internet.etat.collectAsStateWithLifecycle()
     val chiffrement by internet.chiffrement.collectAsStateWithLifecycle()
+    val clePerdue by internet.cleSessionPerdue.collectAsStateWithLifecycle()
     val joignables by internet.contactsInternet.collectAsStateWithLifecycle()
     var enCours by remember { mutableStateOf(false) }
     var erreur by remember { mutableStateOf<String?>(null) }
@@ -405,6 +406,14 @@ internal fun InternetSection() {
         when (val e = etat) {
             EtatCompte.Deconnecte -> item {
                 Column {
+                    if (clePerdue) {
+                        Text(
+                            stringResource(R.string.internet_cle_perdue),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
+                    }
                     // Un seul geste : code demandé, lu dans le SMS, nom rempli (ActivationAuto).
                     Connexion(
                         enCours = enCours || activationEnCours,

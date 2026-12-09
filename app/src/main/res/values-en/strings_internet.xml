@@ -30,6 +30,7 @@
     <string name="internet_link_needed_text">Messages for this account are encrypted for your other devices. Finday can create its own keys on this phone, or be linked to one of those devices.</string>
     <string name="internet_preparing">Setting up encryption</string>
     <string name="internet_reachable_title">Contacts reachable over the Internet</string>
+    <string name="internet_cle_perdue">This phone\'s security key was lost (lock screen change or restored backup): sign in again to use Internet messaging.</string>
     <string name="internet_notifications">Receive messages when Finday is closed</string>
     <string name="internet_notifications_hint">Uses Google\'s notification service, which receives no message content.</string>
     <string name="internet_logout">Sign out</string>
@@ -128,6 +129,8 @@
     <string name="devices_disconnect_title">Disconnect this device?</string>
     <string name="devices_disconnect_text">%1$s will no longer be able to read your messages or send SMS from this phone.</string>
     <string name="devices_error">Device list unavailable. Check your connection.</string>
+    <string name="sync_channel">Syncing with the web</string>
+    <string name="sync_notif_title">Syncing with Finday on the web</string>
     <string name="web_sent_channel">SMS sent from the web</string>
     <string name="web_sent_notif_title">SMS sent from Finday on the web</string>
     <string name="web_sent_notif_text">To %1$s. If this was not you, disconnect the browser.</string>

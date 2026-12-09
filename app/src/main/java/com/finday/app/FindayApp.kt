@@ -2,6 +2,7 @@ package com.finday.app
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import android.app.Application
 import android.app.NotificationChannel
@@ -103,6 +104,28 @@ class FindayApp : Application() {
         createChannels()
         publishShortcuts()
         planifierTravaux()
+        attendreDeverrouillage()
+    }
+
+    /**
+     * Processus lancé avant le premier déverrouillage (CDC 19) : le coffre et les préférences
+     * sont illisibles, planifierTravaux n'a rien fait. Au déverrouillage on reprend tout, sans
+     * quoi cette instance resterait sourde (jeton Firebase jamais réinscrit) jusqu'au prochain lancement.
+     */
+    private fun attendreDeverrouillage() {
+        val um = getSystemService(android.os.UserManager::class.java)
+        if (um == null || um.isUserUnlocked) return
+        val recepteur = object : android.content.BroadcastReceiver() {
+            override fun onReceive(contexte: Context, intent: Intent) {
+                runCatching { unregisterReceiver(this) }
+                Journal.event("internet_deverrouillage", "")
+                runCatching { container.internet.reprendre() }
+                planifierTravaux()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, recepteur, android.content.IntentFilter(Intent.ACTION_USER_UNLOCKED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     /**
@@ -137,11 +160,18 @@ class FindayApp : Application() {
                     if (connecte) {
                         // Rapport d'appareil et configuration d'abord : l'agent y lit la version minimale requise.
                         runCatching { container.findayWeb.actualiser() }
-                        // Réinscrit le jeton Firebase (il disparaît avec l'ancienne session) et s'abonne aux annonces.
-                        runCatching { container.internet.reinscrireJeton() }
                         runCatching { container.agent.actualiser() }
                     }
                 }
+        }
+        // Jeton Firebase : le serveur le rattache à la SESSION et l'efface quand elle change. Il est donc
+        // réinscrit dès qu'une session est ouverte, y compris quand l'état était déjà connecté au lancement
+        // du processus (le flux émet sa valeur courante) et pendant les étapes de nom ou de numéro.
+        container.scope.launch {
+            container.internet.etat
+                .map { it !is com.finday.app.unichat.EtatCompte.Deconnecte && it !is com.finday.app.unichat.EtatCompte.CodeEnvoye }
+                .distinctUntilChanged()
+                .collectLatest { ouverte -> if (ouverte) runCatching { container.internet.garantirJeton() } }
         }
         container.sync.demarrer()
         // Messagerie Internet : quels correspondants utilisent Finday ou UniChat. Le

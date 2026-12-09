@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.Base64
 import java.util.Calendar
 
 /** Un bloc dans sa forme claire, avant chiffrement. [priorite] : les plus grandes valeurs partent d'abord. */
@@ -37,11 +38,19 @@ class MessageSource(
     val texte: String,
     val mms: Boolean,
     val sim: Int?,
+    /** Accusé de réception d'un message envoyé : r remis, x non remis ; null tant que l'opérateur n'a rien rapporté. */
+    val statut: Char? = null,
 )
 
 class AppelSource(val id: String, val numero: String, val date: Long, val duree: Long, val genre: Char)
 
 class ContactSource(val nom: String, val numeros: List<String>)
+
+/** Vignette JPEG déjà réduite d'un contact, avec les numéros qui permettront au web de la retrouver. */
+class PhotoSource(val numeros: List<String>, val jpeg: ByteArray)
+
+/** Une SIM du téléphone : [emplacement] à partir de 1, comme le champ `sim` des messages et des commandes. */
+class SimSource(val emplacement: Int, val nom: String, val numero: String?, val parDefaut: Boolean)
 
 /**
  * Contenu des blocs synchronisés vers UniChat web, exactement au format de
@@ -174,6 +183,8 @@ object FormatBlocs {
         put("t", m.texte)
         put("m", m.mms)
         if (m.sim != null) put("sim", m.sim)
+        // Seulement pour un message envoyé : un message reçu n'a pas d'accusé.
+        if (m.statut != null && m.etat == 'e') put("st", m.statut.toString())
     }
 
     /** Les messages d'un mois, du plus récent au plus ancien ; au-delà de la taille permise, `-2`, `-3`… */
@@ -264,6 +275,74 @@ object FormatBlocs {
             // Les noms viennent juste après l'index : ils rendent les autres écrans lisibles.
             BlocClair("contacts", i.toString(), json, Long.MAX_VALUE - 1 - i)
         }
+    }
+
+    // --- Photos de contacts ------------------------------------------------------------------
+
+    /**
+     * Les vignettes sont de petites images (96 px, quelques Kio) : au-delà de
+     * ces bornes, on laisse la photo de côté plutôt que de manger le quota du
+     * compte (20 Mio, partagé avec les messages). 300 photos de 6 Kio pèsent
+     * environ 3 Mio une fois en base64, deux fois (bloc puis chiffrement).
+     */
+    const val PHOTOS_MAX = 300
+    const val PHOTO_OCTETS_MAX = 6_000
+    const val PHOTOS_PAR_BLOC = 30
+
+    /**
+     * Blocs `photos/<i>` : 30 vignettes au plus par bloc, triées par premier
+     * numéro pour que l'ajout d'une photo ne réécrive que les blocs décalés.
+     * Un bloc de 30 photos de 6 Kio pèse environ 250 Kio, sous la limite.
+     */
+    fun blocsPhotos(photos: List<PhotoSource>): List<BlocClair> {
+        val propres = photos
+            .map { p -> PhotoSource(p.numeros.map(::adresseNormalisee).filter { it.isNotEmpty() }.distinct(), p.jpeg) }
+            .filter { it.numeros.isNotEmpty() && it.jpeg.isNotEmpty() && it.jpeg.size <= PHOTO_OCTETS_MAX }
+            .sortedBy { it.numeros.first() }
+            .take(PHOTOS_MAX)
+        return propres.chunked(PHOTOS_PAR_BLOC).mapIndexed { i, lot ->
+            val json = buildJsonObject {
+                put("v", VERSION)
+                put(
+                    "photos",
+                    JsonArray(
+                        lot.map { p ->
+                            buildJsonObject {
+                                put("t", JsonArray(p.numeros.map { JsonPrimitive(it) }))
+                                put("j", Base64.getEncoder().encodeToString(p.jpeg))
+                            }
+                        },
+                    ),
+                )
+            }.toString()
+            // Après les noms : une liste sans vignettes reste lisible.
+            BlocClair("photos", i.toString(), json, Long.MAX_VALUE - 1000 - i)
+        }
+    }
+
+    // --- Appareil ----------------------------------------------------------------------------
+
+    private const val NOM_SIM_MAX = 40
+
+    /** Bloc `appareil/sim` : les SIM, pour que le web propose laquelle envoie le SMS. */
+    fun blocSims(sims: List<SimSource>): BlocClair {
+        val json = buildJsonObject {
+            put("v", VERSION)
+            put(
+                "sims",
+                JsonArray(
+                    sims.sortedBy { it.emplacement }.map { s ->
+                        buildJsonObject {
+                            put("e", s.emplacement)
+                            put("n", s.nom.trim().take(NOM_SIM_MAX))
+                            if (!s.numero.isNullOrBlank()) put("t", adresseNormalisee(s.numero))
+                            if (s.parDefaut) put("p", true)
+                        }
+                    },
+                ),
+            )
+        }.toString()
+        return BlocClair("appareil", "sim", json, Long.MAX_VALUE - 2000)
     }
 
     fun empreinte(json: String): String = versHex(empreinteSha256(texteVersOctets(json))).take(40)

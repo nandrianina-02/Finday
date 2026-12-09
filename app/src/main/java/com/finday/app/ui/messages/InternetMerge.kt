@@ -6,6 +6,7 @@ import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.Box
 import com.finday.app.data.sms.Conversation
 import com.finday.app.data.sms.Delivery
+import com.finday.app.data.sms.EtatConversation
 import com.finday.app.data.sms.Message
 import com.finday.app.R
 import com.finday.app.unichat.AdresseInterne
@@ -43,6 +44,8 @@ internal fun MessageInternet.versMessage(threadId: Long, numero: String, auteurS
     viaInternet = true,
     internetId = id,
     seen = sortant && etat == EtatMessageInternet.LU,
+    deliveredAt = remisLe,
+    readAt = luLe,
     // Dans un groupe, le nom de l'auteur s'affiche au-dessus des messages reçus ; un nom pas encore connu est remplacé par auteurSiGroupe.
     author = if (auteurSiGroupe != null && !sortant) auteur.ifBlank { auteurSiGroupe } else null,
 )
@@ -77,11 +80,7 @@ internal fun conversationsAvecInternet(c: AppContainer): Flow<List<Conversation>
             } else {
                 joints += cle
                 val (ic, _) = trouve
-                if (ic.date > conv.date) {
-                    conv.copy(snippet = ic.dernierTexte, date = ic.date, unread = conv.unread + ic.nonLus)
-                } else {
-                    conv.copy(unread = conv.unread + ic.nonLus)
-                }
+                fusionnerInternet(conv, ic)
             }
         }
         val index = c.contacts.index.value
@@ -165,10 +164,21 @@ private fun conversationInternet(
     spam = false,
     category = Category.PERSONAL,
     isUnknown = inconnu,
-    hasError = false,
+    hasError = ic.dernierEnEchec,
     hasAttachment = false,
     draft = null,
 )
+
+/**
+ * Le message le plus récent, SMS ou Internet, donne l'aperçu, la date et l'état d'échec de la
+ * conversation : un ancien SMS échoué ne doit pas survivre à un message Internet plus récent.
+ */
+internal fun fusionnerInternet(conv: Conversation, ic: ConversationInternet): Conversation {
+    val nonLus = conv.unread + ic.nonLus
+    if (ic.date <= conv.date) return conv.copy(unread = nonLus)
+    val (apercu, date, echec) = EtatConversation.dernier(conv.snippet, conv.date, conv.hasError, ic.dernierTexte, ic.date, ic.dernierEnEchec)
+    return conv.copy(snippet = apercu, date = date, hasError = echec, hasAttachment = false, unread = nonLus)
+}
 
 /**
  * Adresse sous laquelle l'écran des conversations ouvre une discussion Internet

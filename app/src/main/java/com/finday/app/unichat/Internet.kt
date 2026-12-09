@@ -153,6 +153,9 @@ data class MessageInternet(
     val etat: EtatMessageInternet,
     /** Nom de l'auteur, renseigné pour les messages reçus d'un groupe ; vide s'il n'est pas encore connu. */
     val auteur: String = "",
+    /** Dates (ms) des accusés de remise et de lecture d'un message sortant ; 0 tant qu'ils ne sont pas arrivés. */
+    val remisLe: Long = 0L,
+    val luLe: Long = 0L,
 )
 
 /** Une discussion de groupe Internet, telle que la liste des conversations la montre. */
@@ -181,6 +184,8 @@ data class ConversationInternet(
     val date: Long,
     val nonLus: Int,
     val dernierSortant: Boolean,
+    /** Vrai si le dernier message de la discussion, écrit ici, n'a pas pu partir. */
+    val dernierEnEchec: Boolean = false,
     /** Réglages de la discussion, partagés avec mes autres appareils comme sur le web. */
     val epinglee: Boolean = false,
     val archivee: Boolean = false,
@@ -358,6 +363,30 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     // --- Compte ----------------------------------------------------------------------
 
+    /** Vrai quand la clé du Keystore est perdue : la reconnexion est alors la seule issue, et l'écran le dit. */
+    val cleSessionPerdue: StateFlow<Boolean> by lazy { session.clePerdue }
+
+    /**
+     * Au démarrage, au déverrouillage et à chaque retour au premier plan : le coffre est relu
+     * (il a pu être illisible avant), l'état enregistré rétabli, le compte relu s'il manquait et
+     * le jeton Firebase réinscrit au plus une fois par heure. Ne déconnecte jamais.
+     */
+    fun reprendre() {
+        // Hors du fil principal : une lecture du coffre en difficulté réessaie plusieurs fois.
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                session.relire()
+                if (_etat.value is EtatCompte.Deconnecte && connecte()) {
+                    _etat.value = etatEnregistre()
+                    if (_telephones.value.isEmpty()) _telephones.value = telephonesEnregistres()
+                }
+            }
+            if (!connecte()) return@launch
+            if (_etat.value is EtatCompte.Deconnecte) runCatching { restaurer() }
+            if (System.currentTimeMillis() - derniereInscription > INTERVALLE_INSCRIPTION) garantirJeton()
+        }
+    }
+
     /** Vrai si cet appareil détient un jeton de session (sans appel réseau). */
     fun connecte(): Boolean = runCatching { session.etat.value is EtatSession.Connecte }.getOrDefault(false)
 
@@ -434,15 +463,21 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      */
     private suspend fun finirConnexion() {
         try {
-            val moi = session.connecte { reseau.api.moi() }.getOrThrow()
-            ranger(moi)
+            var moi: Result<Moi> = session.connecte { reseau.api.moi() }
+            // Une coupure brève ne doit pas laisser une session ouverte sans compte lu.
+            repeat(REPRISES_PROFIL) {
+                if (moi.isSuccess || moi.exceptionOrNull() is ErreurServeur) return@repeat
+                delay(DELAI_REPRISE_PROFIL)
+                moi = session.connecte { reseau.api.moi() }
+            }
+            ranger(moi.getOrThrow())
             ouvrirEspace()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // La session est ouverte, mais le compte n'a pas pu être lu : repartir
-            // d'une session propre vaut mieux qu'un état à moitié connecté.
-            session.oublier()
+            // La session, elle, est valable : on ne l'oublie pas (une nouvelle connexion en créerait une
+            // seconde, orpheline). Le compte sera lu au prochain démarrage (reprendre).
+            Journal.event("internet_connexion", "profil_non_lu_" + e.javaClass.simpleName)
             throw e
         }
     }
@@ -740,7 +775,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         }
         val ouvert = espace.value
         // Fermeture de la session d'abord : le temps réel s'arrête et plus rien n'écrit dans la base.
-        session.oublier()
+        session.oublier("compte_supprime")
         ouvert?.base?.close()
         if (id != null) {
             withContext(Dispatchers.IO) {
@@ -879,6 +914,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 date = d.dernier.entier("le") ?: 0L,
                 nonLus = d.nonLus,
                 dernierSortant = d.dernier.texte("de") == e.moi,
+                dernierEnEchec = dernier?.let { it.sortant && it.etat == EtatMessageInternet.ECHEC } == true,
                 epinglee = d.epinglee,
                 archivee = d.archivee,
                 muette = d.muette,
@@ -906,7 +942,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                 else -> EtatMessageInternet.ENVOYE
             }
         }
-        return MessageInternet(m.texte("id"), m.texte("de"), m.texte("texte"), m.entier("le") ?: 0L, sortant, etat)
+        return MessageInternet(
+            m.texte("id"), m.texte("de"), m.texte("texte"), m.entier("le") ?: 0L, sortant, etat,
+            remisLe = m.entier("remisLe") ?: 0L, luLe = m.entier("luLe") ?: 0L,
+        )
     }
 
     /**
@@ -1381,6 +1420,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      */
     fun demarrer() {
         premierPlan = true
+        reprendre()
         if (!connecte()) return
         val ouvert = espace.value
         if (ouvert == null) {
@@ -1432,13 +1472,26 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * se déconnecte. Rend les messages arrivés pendant cette synchronisation.
      */
     suspend fun synchroniser(): List<MessageRecu> = verrouSynchro.withLock {
-        if (!connecte()) return@withLock emptyList()
-        val e = ouvrirEspace() ?: return@withLock emptyList()
+        // Le processus vient peut-être d'être lancé par Firebase : le coffre est relu avant tout.
+        session.relire()
+        if (!connecte()) {
+            Journal.event("internet_synchro", "sans_compte")
+            return@withLock emptyList()
+        }
+        val e = ouvrirEspace()
+        if (e == null) {
+            Journal.event("internet_synchro", "espace_indisponible")
+            return@withLock emptyList()
+        }
         if (_chiffrement.value == EtatChiffrement.INDISPONIBLE) preparerEspace(e)
         // Sans clés, accuser réception du journal ferait perdre des messages illisibles ici.
-        if (_chiffrement.value != EtatChiffrement.PRET) return@withLock emptyList()
+        if (_chiffrement.value != EtatChiffrement.PRET) {
+            Journal.event("internet_synchro", "cles_indisponibles")
+            return@withLock emptyList()
+        }
         val avant = e.base.nonLus(e.moi).map { it.texte("id") }.toSet()
-        e.messagerie.synchroniser()
+        val fini = e.messagerie.synchroniser()
+        Journal.event("internet_synchro", if (fini) "faite" else "echec_delai")
         e.base.nonLus(e.moi)
             .filter { it.texte("id") !in avant && !it.vrai("indechiffrable") && it.texte("type").let { t -> t.isEmpty() || t == "texte" } }
             // Discussion en sourdine : le message est rangé, mais aucune notification ne part.
@@ -1506,8 +1559,12 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             .onFailure { Journal.event("internet_annonces", it.javaClass.simpleName) }
     }
 
-    /** Vrai si l'utilisateur a demandé les notifications : onNewToken n'envoie rien sinon. */
-    fun notificationsActivees(): Boolean = runCatching { prefs.getBoolean(CLE_NOTIFICATIONS, false) }.getOrDefault(false)
+    /**
+     * Réglage « Recevoir les messages quand Finday est fermée ». Activé par défaut : avoir
+     * connecté un compte Internet vaut acceptation de la messagerie Internet, et sans lui rien
+     * n'arrive application fermée. Seul un choix explicite le coupe, et il reste coupé.
+     */
+    fun notificationsActivees(): Boolean = runCatching { prefs.getBoolean(CLE_NOTIFICATIONS, true) }.getOrDefault(false)
 
     /**
      * À chaque connexion du compte et à chaque démarrage : le serveur rattache
@@ -1516,15 +1573,40 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      * sans réinscription, Finday fermée ne recevait plus ni message ni appel.
      * Idempotent côté serveur.
      */
-    suspend fun reinscrireJeton() {
-        if (!connecte() || !notificationsActivees()) return
-        runCatching {
+    suspend fun reinscrireJeton(): Boolean {
+        if (!connecte() || !notificationsActivees()) return false
+        val inscrit = try {
             val messagerie = FirebaseMessaging.getInstance()
             messagerie.isAutoInitEnabled = true
             val jeton = messagerie.token.attendre()
             session.connecte { reseau.api.enregistrerJetonFcm(JetonFcm(jeton)) }.getOrThrow()
-        }.onFailure { Journal.event("internet_notifications", "reinscription_" + it.javaClass.simpleName) }
+            Journal.event("internet_jeton", "inscrit")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_jeton", "echec_" + e.javaClass.simpleName)
+            false
+        }
+        if (inscrit) derniereInscription = System.currentTimeMillis()
         abonnerAnnonces()
+        return inscrit
+    }
+
+    @Volatile
+    private var derniereInscription = 0L
+
+    /**
+     * Inscrit le jeton avec quelques reprises espacées : le réseau d'un téléphone qui vient de
+     * démarrer ou de se réveiller n'est pas toujours prêt, et un seul essai laisserait Finday
+     * sourde jusqu'au prochain lancement.
+     */
+    suspend fun garantirJeton() {
+        for (attente in DELAIS_REPRISE_JETON) {
+            if (reinscrireJeton() || !connecte() || !notificationsActivees()) return
+            delay(attente)
+        }
+        reinscrireJeton()
     }
 
     /** Jeton renouvelé par Firebase : le serveur doit connaître le nouveau. */
@@ -1540,6 +1622,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     /** Au démarrage de l'application : le compte relu et l'espace ouvert, si une session existe. */
     private suspend fun restaurer() {
+        session.relire()
         if (!connecte()) return
         ouvrirEspace()
         // Le nom ou le nom d'utilisateur ont pu changer ailleurs : relecture discrète, sans bloquer.
@@ -1646,6 +1729,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val CLE_SANS_NUMERO = "compte_sans_numero"
         const val CLE_DECOUVERTE = "decouverte"
         const val CLE_NOTIFICATIONS = "notifications"
+        const val REPRISES_PROFIL = 2
+        const val INTERVALLE_INSCRIPTION = 3_600_000L
+        const val DELAI_REPRISE_PROFIL = 2_000L
+        val DELAIS_REPRISE_JETON = longArrayOf(5_000L, 20_000L, 60_000L)
         const val SUJET_ANNONCES = "finday-annonces"
         const val MEMBRES_MAX = 40
         const val NOM_GROUPE_MAX = 100

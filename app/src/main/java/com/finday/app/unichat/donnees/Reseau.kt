@@ -37,11 +37,11 @@ val JsonUniChat = Json {
  */
 class IntercepteurJeton(private val stockage: StockageJeton) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val jeton = stockage.lire()
-        val requete = if (jeton != null) {
-            chain.request().newBuilder().header("Authorization", "Bearer $jeton").build()
-        } else {
-            chain.request()
+        val requete = when (val lecture = stockage.lecture()) {
+            is LectureJeton.Present -> chain.request().newBuilder().header("Authorization", "Bearer ${lecture.jeton}").build()
+            // Envoyer la requête sans jeton donnerait un 401 trompeur : mieux vaut un échec réseau, sans conséquence sur la session.
+            LectureJeton.Illisible, LectureJeton.Perdu -> throw IOException("Jeton de session momentanément illisible")
+            LectureJeton.Absent -> chain.request()
         }
         val reponse = chain.proceed(requete)
         reponse.header("X-UniChat-Jeton")?.let(stockage::ecrire)

@@ -69,6 +69,11 @@
     <string name="msg_detail_to">À : %1$s</string>
     <string name="msg_detail_received_at">Reçu le %1$s</string>
     <string name="msg_detail_sent_at">Envoyé le %1$s</string>
+    <string name="msg_detail_delivered_at">Remis le %1$s</string>
+    <string name="msg_detail_not_delivered">Pas encore remis</string>
+    <string name="msg_detail_read_at">Lu le %1$s</string>
+    <string name="msg_detail_read">Lu</string>
+    <string name="msg_detail_not_read">Pas encore lu</string>
     <string name="msg_detail_type_sms">Type : SMS</string>
     <string name="msg_detail_type_mms">Type : MMS</string>
     <string name="msg_delete_message_title">Supprimer ce message ?</string>
