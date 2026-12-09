@@ -278,13 +278,14 @@
     <string name="internet_essai_aide">Mandefa fampandrenesana andrana amin\'ity finday ity amin\'ny alalan\'i Google, toy ny hafatra tonga rehefa mikatona i Finday.</string>
     <string name="internet_essai_en_cours">Alefa ny andrana…</string>
     <string name="internet_essai_envoye">Neken\'i Google ny fandefasana. Tokony ho tonga ao anatin\'ny segondra vitsy ny fampandrenesana « Fampandrenesana Finday ». Raha tsy tonga izy dia ny finday no mitazona azy.</string>
-    <string name="internet_essai_batterie">Mitsitsy bateria amin\'i Finday ity finday ity, ka mety hanemotra na hanakana ny fampandrenesana rehefa mikatona i Finday. Ao amin\'ny lisitra, safidio i Finday dia « Aza atao optimize ». Amin\'ny Samsung, esory koa i Finday amin\'ny rindranasa matory (Bateria, Fetran\'ny fampiasana ao ambadika).</string>
+    <string name="internet_essai_batterie">Mba tsy hisy hanemotra ny famohazana, avelao hiasa ao ambadika i Finday. Amin\'ny Tecno, Infinix, Xiaomi na Oppo, avelao koa hiainga ho azy izy ao amin\'ny fikirana ny rindranasa.</string>
     <string name="internet_essai_projet">Mandefa amin\'ny lakilen\'ny tetikasa Firebase « %1$s » ny mpizara, nefa an\'ny tetikasa « %2$s » i Finday. Lavin\'i Google àry ny fampandrenesana rehetra. Tsy maintsy soloina lakilen\'ny tetikasa « %2$s » ny lakile FCM_COMPTE_SERVICE an\'ny mpizara.</string>
     <string name="internet_essai_refuse">Nolavin\'i Google ny fandefasana (%1$s). Tsy ho tonga ny fampandrenesana raha mbola misy io fandavana io.</string>
     <string name="internet_essai_aucun">Tsy mahalala fitaovana hofohazina ho an\'ity kaonty ity ny mpizara. Mivoaha dia midira indray amin\'ny kaonty Internet, avy eo andramo indray.</string>
     <string name="internet_essai_android">Maty ao amin\'ny fikirana Android ny fampandrenesan\'i Finday : tsy misy hiseho raha mbola maty izy ireo.</string>
     <string name="internet_essai_serveur_sans_cle">Mbola tsy manana lakile Firebase ny mpizara : tsy afaka mandefa fampandrenesana izy.</string>
     <string name="internet_essai_ouvrir_reglage">Sokafy ny fikirana</string>
+    <string name="internet_essai_autoriser">Avelao</string>
     <string name="internet_essai_notif_titre">Fampandrenesana Finday</string>
     <string name="internet_essai_notif_texte">Tonga tsara amin\'ity finday ity ny fampandrenesana.</string>
 </resources>

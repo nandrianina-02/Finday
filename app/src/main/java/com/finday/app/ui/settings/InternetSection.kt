@@ -296,8 +296,8 @@ internal fun InternetSection() {
         }
         // Économie de batterie ou notifications coupées : le réglage d'Android qui lève le blocage, en un geste.
         val reglage = when {
-            d is DiagnosticNotifications.Envoye && d.economieBatterie ->
-                android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            // Fenêtre « Autoriser » en un appui (version directe), liste des réglages (version Play).
+            d is DiagnosticNotifications.Envoye && d.economieBatterie -> com.finday.app.core.system.ArrierePlan.intention(context)
             d is DiagnosticNotifications.CoupeesDansAndroid ->
                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -312,7 +312,17 @@ internal fun InternetSection() {
                     TextButton(onClick = {
                         runCatching { context.startActivity(reglage) }
                         diagnostic = null
-                    }) { Text(stringResource(R.string.internet_essai_ouvrir_reglage)) }
+                    }) {
+                        Text(
+                            stringResource(
+                                if (d is DiagnosticNotifications.Envoye && com.finday.app.BuildConfig.DEMANDE_ARRIERE_PLAN) {
+                                    R.string.internet_essai_autoriser
+                                } else {
+                                    R.string.internet_essai_ouvrir_reglage
+                                },
+                            ),
+                        )
+                    }
                 } else {
                     TextButton(onClick = { diagnostic = null }) { Text(stringResource(android.R.string.ok)) }
                 }

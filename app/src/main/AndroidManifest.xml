@@ -31,6 +31,9 @@
          uniquement si l'utilisateur l'active (désactivé par défaut). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Fenêtre « Autoriser » le fonctionnement en arrière-plan : réveil des messages et
+         appels Internet Finday fermée. Retirée de la version Google Play (src/play). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Lecture d'un QR code de contact. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Appels voix par Internet : le micro est demandé au premier appel, avec une explication.

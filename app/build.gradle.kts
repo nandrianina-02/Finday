@@ -49,10 +49,13 @@ android {
         create("direct") {
             dimension = "distribution"
             buildConfigField("boolean", "MISE_A_JOUR_INTEGREE", "true")
+            // Fenêtre système « Autoriser » pour le fonctionnement en arrière-plan (core/system/ArrierePlan.kt).
+            buildConfigField("boolean", "DEMANDE_ARRIERE_PLAN", "true")
         }
         create("play") {
             dimension = "distribution"
             buildConfigField("boolean", "MISE_A_JOUR_INTEGREE", "false")
+            buildConfigField("boolean", "DEMANDE_ARRIERE_PLAN", "false")
         }
     }
 

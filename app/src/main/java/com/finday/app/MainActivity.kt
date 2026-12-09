@@ -86,6 +86,7 @@ class MainActivity : FragmentActivity() {
                         onDeepLinkHandled = { deepLinks.value = null },
                     )
                     com.finday.app.core.ui.RoleHelpHost()
+                    com.finday.app.core.system.ArrierePlanHost(actif = !locked && settings.onboardingDone)
                     androidx.compose.animation.AnimatedVisibility(locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(220))) {
                         LockScreen(onUnlocked = { verrouille.value = false })
                     }
