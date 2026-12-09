@@ -39,9 +39,10 @@ class FindayMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         when (message.data["type"]) {
-            "message" -> messageRecu()
+            // Une exception ici tuerait le processus de réception : le réveil est consigné et rien de plus.
+            "message" -> runCatching { messageRecu() }.onFailure { Journal.event("internet_reveil", "echec_" + it.javaClass.simpleName) }
             // Offre d'appel Internet : la synchronisation la livre au gestionnaire d'appels, qui sonne.
-            "appel" -> appelRecu()
+            "appel" -> runCatching { appelRecu() }.onFailure { Journal.event("internet_reveil", "echec_appel_" + it.javaClass.simpleName) }
             // Annonce de l'équipe : l'agent la lit sur le serveur (le message poussé ne contient aucun texte).
             "finday_annonce" -> runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { applicationContext.app.agent.actualiser() } } }
             // Commande du web (SMS à envoyer) : lue, déchiffrée et exécutée ici, sur l'appareil.

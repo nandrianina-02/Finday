@@ -27,8 +27,13 @@ class EspaceCompte(
     val annuaire = Annuaire(reseau.api, base)
     val messagerie = Messagerie(
         reseau.client, serveur, cles, Dechiffreur(cles, trousseau, moi), Chiffreur(reseau.api, cles, trousseau, moi), annuaire, base, moi, portee,
-        surSessionFermee = { session.oublier() },
-        sessionValide = { session.connecte { reseau.api.moi() }.isSuccess },
+        // Atteint seulement quand la vérification a déjà confirmé la fin de la session.
+        surSessionFermee = { if (session.etat.value is EtatSession.Connecte) session.oublier("temps_reel") },
+        // Faux seulement si le serveur confirme que la session est finie : une coupure réseau ne la ferme pas.
+        sessionValide = {
+            session.connecte { reseau.api.moi() }
+            session.etat.value is EtatSession.Connecte
+        },
     ).also { it.rafraichirGroupes = { annuaire.rafraichirGroupes() } }
 
     private val _chiffrement = MutableStateFlow(EtatChiffrement.PREPARATION)
@@ -44,7 +49,7 @@ class EspaceCompte(
         val etat = try {
             cles.preparer()
         } catch (e: ErreurServeur) {
-            if (e.statut == 401) session.oublier()
+            session.apresRefus(e)
             EtatChiffrement.INDISPONIBLE
         }
         _chiffrement.value = etat

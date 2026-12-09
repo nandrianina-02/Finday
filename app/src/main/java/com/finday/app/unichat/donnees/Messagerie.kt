@@ -1,5 +1,6 @@
 package com.finday.app.unichat.donnees
 
+import com.finday.app.core.log.Journal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -55,7 +56,7 @@ private const val DELAI_MODIFICATION = 15 * 60 * 1000L
 private const val DUREE_ECRIT = 5000L
 /** Rechiffrements après un refus « appareils » : au-delà, la liste ne se stabilise pas. */
 private const val TENTATIVES_MAX = 2
-private val RANG = mapOf("echec" to -1, "attente" to 0, "envoye" to 1, "remis" to 2, "lu" to 3)
+private val RANG = RANG_ETAT
 
 /**
  * Le temps réel, porté d'apps/web/src/lib/messagerie.ts. À la réception,
@@ -192,10 +193,9 @@ class Messagerie(
         ping?.cancel()
         if (arretee) return
         _connexion.value = EtatConnexion.HORS_LIGNE
-        if (code == FERMETURE_SESSION) {
-            surSessionFermee()
-            return
-        }
+        // Un code 4001 n'efface rien : la reconnexion ci-dessous vérifie la session, et seule une
+        // confirmation du serveur (Session.apresRefus) la ferme.
+        if (code == FERMETURE_SESSION) Journal.event("internet_temps_reel", "fermeture_session")
         val delai = min(30_000L, 1000L shl min(tentative, 5)) + (0..500).random()
         tentative += 1
         reconnexion?.cancel()
@@ -662,8 +662,9 @@ class Messagerie(
                     val msg = base.message(id) ?: continue
                     // Seuls mes messages de cette discussion peuvent changer d'état.
                     if (msg.texte("de") != moi || msg.texte("conversation") != e.texte("conversation")) continue
-                    val actuel = msg.texteOuNul("etat")
-                    if ((RANG[etat] ?: 0) > (RANG[actuel] ?: 0)) base.ecrireMessage(msg.avec("etat", etat))
+                    // Le serveur date l'accusé (« le ») : remise et lecture gardent leur date pour l'écran de détails.
+                    val maj = appliquerAccuse(msg, etat, e.entier("le") ?: System.currentTimeMillis())
+                    if (maj != msg) base.ecrireMessage(maj)
                 }
             }
             "lu" -> {

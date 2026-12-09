@@ -30,6 +30,7 @@
     <string name="internet_link_needed_text">Voaaro ho an\'ny fitaovanao hafa ny hafatry ity kaonty ity. Afaka mamorona ny fanalahidiny manokana eto amin\'ity findaina ity i Finday, na mifandray amin\'ny iray amin\'ireo fitaovana ireo.</string>
     <string name="internet_preparing">Manomana ny fiarovana</string>
     <string name="internet_reachable_title">Mpifandray azo ifandraisana amin\'ny Internet</string>
+    <string name="internet_cle_perdue">Very ny fanalahidin\'ny fiarovana amin\'ity findainao ity: midira indray raha hampiasa ny hafatra Internet.</string>
     <string name="internet_notifications">Handray hafatra rehefa mikatona i Finday</string>
     <string name="internet_notifications_hint">Mampiasa ny serivisy fampandrenesan\'i Google, izay tsy mahazo votoatin\'ny hafatra.</string>
     <string name="internet_logout">Hivoaka</string>
