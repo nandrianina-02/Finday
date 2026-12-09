@@ -28,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.NotificationsActive
+import com.finday.app.unichat.DiagnosticNotifications
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
@@ -116,6 +118,9 @@ internal fun InternetSection() {
     // Suppression du compte : le serveur exige la recopie du nom d'utilisateur.
     var suppressionOuverte by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf(internet.notificationsActivees()) }
+    // Réveil d'essai : son résultat s'affiche dans un dialogue, une cause par cas.
+    var essaiEnCours by remember { mutableStateOf(false) }
+    var diagnostic by remember { mutableStateOf<DiagnosticNotifications?>(null) }
     val syncActive by c.findayWeb.syncActive.collectAsStateWithLifecycle()
     val configFinday by c.findayWeb.config.collectAsStateWithLifecycle()
     val derniereSync by c.findayWeb.derniereSync.collectAsStateWithLifecycle()
@@ -276,6 +281,47 @@ internal fun InternetSection() {
             confirmLabel = stringResource(R.string.internet_logout),
             onConfirm = { scope.launch { internet.deconnecter() } },
             onDismiss = { confirmeDeconnexion = false },
+        )
+    }
+
+    diagnostic?.let { d ->
+        val texte = when (d) {
+            is DiagnosticNotifications.Envoye -> stringResource(R.string.internet_essai_envoye) +
+                if (d.economieBatterie) "\n\n" + stringResource(R.string.internet_essai_batterie) else ""
+            is DiagnosticNotifications.ProjetDifferent -> stringResource(R.string.internet_essai_projet, d.serveur, d.application)
+            is DiagnosticNotifications.Refuse -> stringResource(R.string.internet_essai_refuse, d.code)
+            DiagnosticNotifications.AucunAppareil -> stringResource(R.string.internet_essai_aucun)
+            DiagnosticNotifications.CoupeesDansAndroid -> stringResource(R.string.internet_essai_android)
+            is DiagnosticNotifications.Echec -> d.message
+        }
+        // Économie de batterie ou notifications coupées : le réglage d'Android qui lève le blocage, en un geste.
+        val reglage = when {
+            d is DiagnosticNotifications.Envoye && d.economieBatterie ->
+                android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            d is DiagnosticNotifications.CoupeesDansAndroid ->
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            else -> null
+        }
+        AlertDialog(
+            onDismissRequest = { diagnostic = null },
+            title = { Text(stringResource(R.string.internet_essai_titre), modifier = Modifier.semantics { heading() }) },
+            text = { Text(texte, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                if (reglage != null) {
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(reglage) }
+                        diagnostic = null
+                    }) { Text(stringResource(R.string.internet_essai_ouvrir_reglage)) }
+                } else {
+                    TextButton(onClick = { diagnostic = null }) { Text(stringResource(android.R.string.ok)) }
+                }
+            },
+            dismissButton = if (reglage != null) {
+                { TextButton(onClick = { diagnostic = null }) { Text(stringResource(android.R.string.cancel)) } }
+            } else {
+                null
+            },
         )
     }
 
@@ -686,6 +732,23 @@ internal fun InternetSection() {
                             scope.launch { if (v) internet.activerNotifications() else internet.desactiverNotifications() }
                         },
                     )
+                }
+                if (notifications) {
+                    item {
+                        SettingRow(
+                            title = stringResource(R.string.internet_essai_titre),
+                            subtitle = stringResource(if (essaiEnCours) R.string.internet_essai_en_cours else R.string.internet_essai_aide),
+                            icon = Icons.Outlined.NotificationsActive,
+                            enabled = !essaiEnCours,
+                            onClick = {
+                                essaiEnCours = true
+                                scope.launch {
+                                    diagnostic = internet.essayerNotifications()
+                                    essaiEnCours = false
+                                }
+                            },
+                        )
+                    }
                 }
                 item {
                     val reglages by c.prefs.settings.collectAsStateWithLifecycle(com.finday.app.core.prefs.Settings())

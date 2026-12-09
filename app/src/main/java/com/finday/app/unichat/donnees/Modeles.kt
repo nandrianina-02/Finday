@@ -173,6 +173,14 @@ data class ReponseDecouverte(val trouves: List<Decouvert>)
 @Serializable
 data class JetonFcm(val jeton: String)
 
+/** Résultat du réveil d'essai pour un appareil (POST api/push/fcm/essai) : le code du refus de Google, jamais le jeton. */
+@Serializable
+data class ResultatAppareilEssai(val accepte: Boolean, val erreur: String? = null)
+
+/** Réponse du réveil d'essai : projet Firebase de la clé du serveur, appareils joints et résultat de chacun. */
+@Serializable
+data class EssaiReveil(val projet: String, val appareils: Int, val resultats: List<ResultatAppareilEssai>)
+
 // --- Connexion Google, numéro du profil, liaison d'appareil (packages/shared) -----------------
 
 @Serializable

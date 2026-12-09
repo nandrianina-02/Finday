@@ -259,6 +259,9 @@ interface UniChatApi {
     suspend fun enregistrerJetonFcm(@Body jeton: JetonFcm)
 
     /** Le serveur répond 204 : un corps DELETE passe par la méthode HTTP dédiée ci-dessous. */
+    @POST("api/push/fcm/essai")
+    suspend fun essayerReveil(): EssaiReveil
+
     @HTTP(method = "DELETE", path = "api/push/fcm", hasBody = true)
     suspend fun retirerJetonFcm(@Body jeton: JetonFcm)
 }

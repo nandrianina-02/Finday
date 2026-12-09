@@ -128,6 +128,21 @@ sealed interface Resultat {
     data class Echec(val message: String, val code: String? = null) : Resultat
 }
 
+/**
+ * Résultat du bouton « Tester les notifications ». Il sépare les causes qui se ressemblent
+ * toutes du côté de l'utilisateur (rien n'arrive) : refus de Google, clé du serveur d'un
+ * autre projet Firebase, notifications coupées dans Android, ou téléphone qui retient le réveil.
+ */
+sealed interface DiagnosticNotifications {
+    /** Google a accepté : la notification d'essai doit arriver ; sinon c'est le téléphone qui la retient. */
+    data class Envoye(val economieBatterie: Boolean) : DiagnosticNotifications
+    data class ProjetDifferent(val serveur: String, val application: String) : DiagnosticNotifications
+    data class Refuse(val code: String) : DiagnosticNotifications
+    data object AucunAppareil : DiagnosticNotifications
+    data object CoupeesDansAndroid : DiagnosticNotifications
+    data class Echec(val message: String) : DiagnosticNotifications
+}
+
 /** Résultat de [Internet.chercherComptes] : les comptes trouvés (liste vide si rien ne correspond), ou un message déjà en langue de l'interface. */
 sealed interface ResultatCherche {
     data class Trouves(val cartes: List<com.finday.app.unichat.donnees.CarteProfil>) : ResultatCherche
@@ -1701,6 +1716,46 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         } catch (e: Exception) {
             Journal.error("internet_notifications", e)
             Resultat.Echec(contexte.getString(R.string.internet_notifications_indisponibles), (e as? ErreurServeur)?.code)
+        }
+    }
+
+    /**
+     * Réveil d'essai : réinscrit le jeton, demande au serveur d'envoyer un réveil par Google à
+     * chaque appareil du compte et compare le projet Firebase de la clé du serveur au nôtre.
+     * C'est le seul moyen de voir un refus de Google : le réveil réel n'a personne à qui le dire.
+     */
+    suspend fun essayerNotifications(): DiagnosticNotifications {
+        if (!connecte()) return DiagnosticNotifications.Echec(contexte.getString(R.string.internet_non_connecte))
+        if (!androidx.core.app.NotificationManagerCompat.from(contexte).areNotificationsEnabled()) {
+            return DiagnosticNotifications.CoupeesDansAndroid
+        }
+        val activation = activerNotifications()
+        if (activation is Resultat.Echec) return DiagnosticNotifications.Echec(activation.message)
+        return try {
+            val essai = session.connecte { reseau.api.essayerReveil() }.getOrThrow()
+            val notreProjet = com.google.firebase.FirebaseApp.getInstance().options.projectId.orEmpty()
+            Journal.event("internet_essai", "${essai.appareils}_${essai.resultats.count { it.accepte }}")
+            when {
+                notreProjet.isNotEmpty() && essai.projet != notreProjet ->
+                    DiagnosticNotifications.ProjetDifferent(essai.projet, notreProjet)
+                essai.appareils == 0 -> DiagnosticNotifications.AucunAppareil
+                essai.resultats.any { it.accepte } -> {
+                    val energie = contexte.getSystemService(android.os.PowerManager::class.java)
+                    val optimise = energie?.isIgnoringBatteryOptimizations(contexte.packageName) == false
+                    DiagnosticNotifications.Envoye(optimise)
+                }
+                else -> DiagnosticNotifications.Refuse(essai.resultats.firstNotNullOfOrNull { it.erreur } ?: "INCONNU")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_essai", "echec_" + e.javaClass.simpleName)
+            val message = if ((e as? ErreurServeur)?.code == "notifications_indisponibles") {
+                contexte.getString(R.string.internet_essai_serveur_sans_cle)
+            } else {
+                contexte.getString(R.string.internet_erreur_reessayer)
+            }
+            DiagnosticNotifications.Echec(message)
         }
     }
 

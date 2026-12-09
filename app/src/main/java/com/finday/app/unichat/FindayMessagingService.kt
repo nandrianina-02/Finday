@@ -43,6 +43,8 @@ class FindayMessagingService : FirebaseMessagingService() {
             "message" -> runCatching { messageRecu() }.onFailure { Journal.event("internet_reveil", "echec_" + it.javaClass.simpleName) }
             // Offre d'appel Internet : la synchronisation la livre au gestionnaire d'appels, qui sonne.
             "appel" -> runCatching { appelRecu() }.onFailure { Journal.event("internet_reveil", "echec_appel_" + it.javaClass.simpleName) }
+            // Réveil d'essai demandé depuis les réglages : affiché même Finday ouverte, c'est son seul objet.
+            "essai" -> runCatching { essaiRecu() }
             // Annonce de l'équipe : l'agent la lit sur le serveur (le message poussé ne contient aucun texte).
             "finday_annonce" -> runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { applicationContext.app.agent.actualiser() } } }
             // Commande du web (SMS à envoyer) : lue, déchiffrée et exécutée ici, sur l'appareil.
@@ -72,6 +74,21 @@ class FindayMessagingService : FirebaseMessagingService() {
         Journal.event("internet_reveil", "appel")
         // Le gestionnaire d'appels est créé avec le conteneur : il est déjà branché quand l'offre arrive.
         runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { runCatching { c.internet.synchroniser() } } }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun essaiRecu() {
+        Journal.event("internet_reveil", "essai")
+        if (!peutNotifier()) return
+        val notification = NotificationCompat.Builder(this, Channels.MESSAGES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
+            .setContentTitle(getString(R.string.internet_essai_notif_titre))
+            .setContentText(getString(R.string.internet_essai_notif_texte))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(this).notify(ID_ESSAI, notification)
     }
 
     private fun peutNotifier(): Boolean =
@@ -195,5 +212,8 @@ class FindayMessagingService : FirebaseMessagingService() {
     private companion object {
         const val DELAI_SYNCHRO = 15_000L
         const val DELAI_JETON = 10_000L
+
+        /** Hors des plages de NotificationIds et des notifications par discussion (2 000 000 et plus). */
+        const val ID_ESSAI = 1_999_999
     }
 }

@@ -274,4 +274,17 @@
     <string name="internet_reaction_plus">More reactions</string>
     <string name="internet_reaction_titre">React</string>
     <string name="internet_action_echec">Action failed: an Internet connection is required, or the 15-minute edit window has passed.</string>
+    <string name="internet_essai_titre">Test notifications</string>
+    <string name="internet_essai_aide">Sends a test notification to this phone through Google, as for a message received while Finday is closed.</string>
+    <string name="internet_essai_en_cours">Sending the test…</string>
+    <string name="internet_essai_envoye">Google accepted the request. A \"Finday notifications\" notification should arrive within a few seconds. If it does not, the phone is holding it back.</string>
+    <string name="internet_essai_batterie">This phone saves battery on Finday, which can delay or block notifications while Finday is closed. In the list, choose Finday then \"Don't optimise\". On Samsung, also remove Finday from sleeping apps (Battery, Background usage limits).</string>
+    <string name="internet_essai_projet">The server sends with a key from Firebase project \"%1$s\", while Finday belongs to project \"%2$s\". Google therefore refuses every notification. The server's FCM_COMPTE_SERVICE key must be replaced with a key from project \"%2$s\".</string>
+    <string name="internet_essai_refuse">Google refused the request (%1$s). Notifications cannot arrive while this lasts.</string>
+    <string name="internet_essai_aucun">The server knows no device to wake for this account. Sign the Internet account out and back in, then try again.</string>
+    <string name="internet_essai_android">Finday notifications are turned off in Android settings: nothing can be shown while they stay off.</string>
+    <string name="internet_essai_serveur_sans_cle">The server has no Firebase key yet: it cannot send any notification.</string>
+    <string name="internet_essai_ouvrir_reglage">Open setting</string>
+    <string name="internet_essai_notif_titre">Finday notifications</string>
+    <string name="internet_essai_notif_texte">Notifications reach this phone.</string>
 </resources>
