@@ -135,15 +135,18 @@ private fun Modifier.illustration(fond: ChatBackground, teinte: Color, fort: Boo
             val pas = 34.dp.toPx()
             val amplitude = 6.dp.toPx()
             val onde = 120.dp.toPx()
+            // Lues avant buildList : à l'intérieur, « size » serait la taille de la liste.
+            val largeur = size.width
+            val hauteur = size.height
             val chemins = buildList {
                 var y = pas / 2
                 var rang = 0
-                while (y < size.height + amplitude) {
+                while (y < hauteur + amplitude) {
                     val dephasage = if (rang % 2 == 0) 0f else onde / 2
                     val p = Path()
                     var x = 0f
                     p.moveTo(0f, y + amplitude * sin((x + dephasage) / onde * 2f * PI.toFloat()))
-                    while (x < size.width) {
+                    while (x < largeur) {
                         x += 4.dp.toPx()
                         p.lineTo(x, y + amplitude * sin((x + dephasage) / onde * 2f * PI.toFloat()))
                     }
