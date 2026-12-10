@@ -42,17 +42,20 @@ data class ChatStyle(
     val dim: Float = DIM_DEFAULT,
     val strongPattern: Boolean = false,
     val textScale: Float? = null,
+    /** Flou de la photo de fond, en dp : une photo chargée de détails gêne moins la lecture. */
+    val blur: Float = 0f,
 ) {
-    // Les deux premiers champs gardent la place du premier format enregistré.
+    // Les deux premiers champs gardent la place du premier format enregistré ; les nouveaux s'ajoutent à la fin.
     fun encode(): String = listOf(
         bubble?.key.orEmpty(), background.key, received?.key.orEmpty(), photo,
-        dim.toString(), if (strongPattern) "1" else "0", textScale?.toString().orEmpty(),
+        dim.toString(), if (strongPattern) "1" else "0", textScale?.toString().orEmpty(), blur.toString(),
     ).joinToString("|")
 
     companion object {
         const val DIM_DEFAULT = 0.4f
         val DIM_RANGE = 0.2f..0.8f
         val TEXT_RANGE = 0.8f..1.8f
+        val BLUR_RANGE = 0f..24f
 
         private fun accent(key: String?) = Accent.entries.firstOrNull { it.key == key }
 
@@ -66,6 +69,7 @@ data class ChatStyle(
                 dim = p.getOrNull(4)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(DIM_RANGE) ?: DIM_DEFAULT,
                 strongPattern = p.getOrNull(5) == "1",
                 textScale = p.getOrNull(6)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(TEXT_RANGE),
+                blur = p.getOrNull(7)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(BLUR_RANGE) ?: 0f,
             )
         }
     }

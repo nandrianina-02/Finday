@@ -17,6 +17,15 @@ class ChatStyleTest {
     }
 
     @Test
+    fun flouLuEtBorne() {
+        val style = ChatStyle(background = ChatBackground.PHOTO, photo = "en-ligne-11.jpg", blur = 12f)
+        assertEquals(style, ChatStyle.decode(style.encode()))
+        // Style écrit avant l'arrivée du flou : photo nette.
+        assertEquals(0f, ChatStyle.decode("|photo||a.jpg|0.4|0|").blur)
+        assertEquals(24f, ChatStyle.decode("|photo||a.jpg|0.4|0||99").blur)
+    }
+
+    @Test
     fun chaqueFondRevientTelQuel() {
         // Une clé en double ferait ouvrir une discussion sur le mauvais fond.
         assertEquals(ChatBackground.entries.size, ChatBackground.entries.map { it.key }.toSet().size)

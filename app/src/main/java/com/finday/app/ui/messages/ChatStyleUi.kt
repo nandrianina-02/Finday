@@ -2,7 +2,6 @@ package com.finday.app.ui.messages
 
 import com.finday.app.core.prefs.Settings
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -84,6 +83,12 @@ import com.finday.app.core.theme.ChatColors
 import com.finday.app.core.theme.ChatStyle
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.theme.SectionLabelStyle
+import android.os.Build
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.blur
+import coil.request.ImageRequest
 
 /** Fond dessiné par l'application : aucune image à embarquer (CDC 19). */
 @Composable
@@ -250,11 +255,16 @@ internal fun ChatBackdrop(style: ChatStyle, modifier: Modifier = Modifier) {
     Box(modifier.chatBackground(style)) {
         if (style.background == ChatBackground.PHOTO && style.photo.isNotEmpty()) {
             // Photo absente (restauration sur un autre téléphone) : fond uni.
+            // Fondu à l'arrivée : la photo ne surgit pas d'un coup sur le fond uni.
+            val requete = remember(style.photo) {
+                ImageRequest.Builder(context).data(ChatPhotos.file(context, style.photo)).crossfade(250).build()
+            }
             AsyncImage(
-                model = ChatPhotos.file(context, style.photo),
+                model = requete,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
+                // Sans effet avant Android 12 : le réglage n'y est pas proposé.
+                modifier = Modifier.matchParentSize().then(if (style.blur > 0f) Modifier.blur(style.blur.dp) else Modifier),
             )
             // Le voile suit le thème : il éclaircit en clair et assombrit en sombre.
             Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface.copy(alpha = style.dim)))
@@ -279,11 +289,14 @@ private fun ChatBackground.label(): Int = when (this) {
 }
 
 /** Vignette d'un fond : aperçu au format d'un écran, nom dessous, filet d'accent si choisi. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Vignette(
     nom: String,
     choisie: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    libelleAppuiLong: String? = null,
     contenu: @Composable BoxScope.() -> Unit,
 ) {
     val forme = RoundedCornerShape(10.dp)
@@ -294,7 +307,7 @@ private fun Vignette(
                 .clip(forme)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(if (choisie) 2.dp else 0.6.dp, if (choisie) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, forme)
-                .clickable(onClick = onClick)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = libelleAppuiLong)
                 .semantics(mergeDescendants = true) {
                     contentDescription = nom
                     selected = choisie
@@ -326,6 +339,10 @@ private fun FondsEnLigneSection(style: ChatStyle, onChoisir: (String) -> Unit) {
     var echec by remember { mutableStateOf(false) }
     // Relu après chaque téléchargement : la pastille « sur le téléphone » suit.
     var presents by remember { mutableStateOf(FondsEnLigne.CATALOGUE.filter { FondsEnLigne.present(context, it) }.map { it.id }.toSet()) }
+    val haptics = rememberHaptics()
+    val texteUtilisee = stringResource(R.string.msg_style_en_ligne_utilisee)
+    val texteRetiree = stringResource(R.string.msg_style_en_ligne_retiree)
+    val libelleRetirer = stringResource(R.string.msg_style_en_ligne_retirer)
     Text(
         stringResource(R.string.msg_style_en_ligne_aide),
         style = MaterialTheme.typography.bodySmall,
@@ -345,6 +362,18 @@ private fun FondsEnLigneSection(style: ChatStyle, onChoisir: (String) -> Unit) {
     ) {
         FondsEnLigne.CATALOGUE.forEach { fond ->
             val fichier = FondsEnLigne.nomFichier(fond)
+            val retirer: () -> Unit = {
+                haptics.longPress()
+                scope.launch {
+                    if (fichier in context.app.prefs.usedChatPhotos()) {
+                        Toast.makeText(context, texteUtilisee, Toast.LENGTH_SHORT).show()
+                    } else {
+                        FondsEnLigne.retirer(context, fond)
+                        presents = presents - fond.id
+                        Toast.makeText(context, texteRetiree, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             Vignette(
                 nom = fond.nom,
                 choisie = style.background == ChatBackground.PHOTO && style.photo == fichier,
@@ -367,6 +396,10 @@ private fun FondsEnLigneSection(style: ChatStyle, onChoisir: (String) -> Unit) {
                         }
                     }
                 },
+                // Appui long sur une photo déjà téléchargée : la retirer pour libérer la place,
+                // sauf si une discussion s'en sert encore (elle retomberait sur un fond uni).
+                onLongClick = retirer.takeIf { fond.id in presents && enCours == null },
+                libelleAppuiLong = if (fond.id in presents) libelleRetirer else null,
             ) {
                 AsyncImage(
                     model = if (fond.id in presents) ChatPhotos.file(context, fichier) else FondsEnLigne.miniature(fond),
@@ -453,6 +486,7 @@ internal fun ChatStyleSheet(
     }
     // Valeurs suivies pendant le glissement, enregistrées au relâchement.
     var voile by remember(style.dim) { mutableFloatStateOf(style.dim) }
+    var flou by remember(style.blur) { mutableFloatStateOf(style.blur) }
     val reglages by remember { context.app.prefs.settings }.collectAsStateWithLifecycle(Settings())
     val commune = reglages.conversationZoom
     var taille by remember(style.textScale, commune) { mutableFloatStateOf(style.textScale ?: commune) }
@@ -470,8 +504,8 @@ internal fun ChatStyleSheet(
             ChatColors(style.bubble, style.received) {
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)) {
                     // Le voile suit le curseur sans relancer le fondu à chaque pas.
-                    Crossfade(style.copy(dim = ChatStyle.DIM_DEFAULT), Modifier.matchParentSize(), tween(220), label = "apercu") {
-                        ChatBackdrop(it.copy(dim = voile), Modifier.fillMaxSize())
+                    Crossfade(style.copy(dim = ChatStyle.DIM_DEFAULT, blur = 0f), Modifier.matchParentSize(), tween(220), label = "apercu") {
+                        ChatBackdrop(it.copy(dim = voile, blur = flou), Modifier.fillMaxSize())
                     }
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val couleurs = FindayTheme.colors
@@ -516,6 +550,18 @@ internal fun ChatStyleSheet(
                     valueRange = ChatStyle.DIM_RANGE,
                     modifier = Modifier.semantics { contentDescription = libelle },
                 )
+                // Android ne sait flouter une image qu'à partir de la version 12.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val libelleFlou = stringResource(R.string.msg_style_flou)
+                    Text(libelleFlou, style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = flou,
+                        onValueChange = { flou = it },
+                        onValueChangeFinished = { onChange(style.copy(blur = flou)) },
+                        valueRange = ChatStyle.BLUR_RANGE,
+                        modifier = Modifier.semantics { contentDescription = libelleFlou },
+                    )
+                }
             }
             if (echec) {
                 Text(stringResource(R.string.msg_style_photo_failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

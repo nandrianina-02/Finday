@@ -215,9 +215,13 @@
     <string name="msg_style_losanges">Diamonds</string>
     <string name="msg_style_illustrations">Illustrations</string>
     <string name="msg_style_en_ligne">Photos to download</string>
-    <string name="msg_style_en_ligne_aide">About 150 KB per photo, downloaded once then available offline.</string>
+    <string name="msg_style_en_ligne_aide">About 150 KB per photo, downloaded once then available offline. Long press to remove it from the phone.</string>
     <string name="msg_style_en_ligne_afficher">Show photos</string>
     <string name="msg_style_en_ligne_echec">Download failed. Check the connection.</string>
+    <string name="msg_style_flou">Photo blur</string>
+    <string name="msg_style_en_ligne_retirer">Remove from phone</string>
+    <string name="msg_style_en_ligne_retiree">Photo removed from the phone</string>
+    <string name="msg_style_en_ligne_utilisee">This photo is still used as a chat background</string>
     <string name="msg_style_photo">Photo</string>
     <string name="msg_style_photo_change">Choose another photo</string>
     <string name="msg_style_photo_failed">This image could not be read</string>

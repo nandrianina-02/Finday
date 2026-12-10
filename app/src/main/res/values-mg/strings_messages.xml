@@ -215,9 +215,13 @@
     <string name="msg_style_losanges">Rombo</string>
     <string name="msg_style_illustrations">Sary voasoritra</string>
     <string name="msg_style_en_ligne">Sary halaina</string>
-    <string name="msg_style_en_ligne_aide">Eo amin\'ny 150 Ko isaky ny sary, alaina indray mandeha dia azo ampiasaina na tsy misy fifandraisana.</string>
+    <string name="msg_style_en_ligne_aide">Eo amin\'ny 150 Ko isaky ny sary, alaina indray mandeha dia azo ampiasaina na tsy misy fifandraisana. Tsindrio ela raha hanesorana azy amin\'ny finday.</string>
     <string name="msg_style_en_ligne_afficher">Asehoy ny sary</string>
     <string name="msg_style_en_ligne_echec">Tsy nety ny fakana. Hamarino ny fifandraisana.</string>
+    <string name="msg_style_flou">Fanamorohana ny sary</string>
+    <string name="msg_style_en_ligne_retirer">Esorina amin\'ny finday</string>
+    <string name="msg_style_en_ligne_retiree">Voaesotra tamin\'ny finday ny sary</string>
+    <string name="msg_style_en_ligne_utilisee">Mbola ampiasaina ho ambadika resaka ity sary ity</string>
     <string name="msg_style_photo">Sary</string>
     <string name="msg_style_photo_change">Hisafidy sary hafa</string>
     <string name="msg_style_photo_failed">Tsy voavaky ity sary ity</string>

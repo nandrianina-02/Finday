@@ -62,6 +62,12 @@ object FondsEnLigne {
     fun present(context: Context, f: FondEnLigne): Boolean =
         ChatPhotos.file(context, nomFichier(f)).let { it.exists() && it.length() > 0 }
 
+    /** Retire la photo du téléphone ; elle reste proposée et se retélécharge au besoin. */
+    suspend fun retirer(context: Context, f: FondEnLigne) = withContext(Dispatchers.IO) {
+        ChatPhotos.file(context, nomFichier(f)).delete()
+        Unit
+    }
+
     /**
      * Télécharge la photo et la range parmi les photos de fond. Nom du fichier, ou
      * null en cas d'échec (hors connexion, réponse illisible). L'image est décodée
