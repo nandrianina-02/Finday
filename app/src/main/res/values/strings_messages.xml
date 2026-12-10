@@ -211,6 +211,17 @@
     <string name="msg_style_reset">Revenir au style commun</string>
     <string name="msg_style_color_received">Couleur des bulles reçues</string>
     <string name="msg_style_neutral">Neutre</string>
+    <string name="msg_style_vagues">Vagues</string>
+    <string name="msg_style_collines">Collines</string>
+    <string name="msg_style_ondes">Ondes</string>
+    <string name="msg_style_carreaux">Carreaux</string>
+    <string name="msg_style_etoiles">Constellation</string>
+    <string name="msg_style_losanges">Losanges</string>
+    <string name="msg_style_illustrations">Illustrations</string>
+    <string name="msg_style_en_ligne">Photos à télécharger</string>
+    <string name="msg_style_en_ligne_aide">Environ 150 Ko par photo, téléchargée une seule fois puis disponible hors connexion.</string>
+    <string name="msg_style_en_ligne_afficher">Afficher les photos</string>
+    <string name="msg_style_en_ligne_echec">Téléchargement impossible. Vérifiez la connexion.</string>
     <string name="msg_style_photo">Photo</string>
     <string name="msg_style_photo_change">Choisir une autre photo</string>
     <string name="msg_style_photo_failed">Cette image n\'a pas pu être lue</string>

@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 import com.finday.app.R
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.util.Dates
+import com.finday.app.core.util.Emojis
 import com.finday.app.core.util.LinkSpan
 import com.finday.app.core.util.Links
 import com.finday.app.core.util.Otp
@@ -286,7 +287,39 @@ internal fun MessageItem(
                 }
                 val fond = if (sortant) couleurs.bubbleSent else couleurs.bubbleReceived
                 val texte = if (sortant) couleurs.onBubbleSent else couleurs.onBubbleReceived
-                Column(
+                // Message fait seulement d'émojis, sans pièce jointe ni citation : en grand, sans bulle.
+                val enGrand = remember(m.body) { Emojis.enGrand(m.body) }
+                    ?.takeIf { !supprime && m.subject == null && m.parts.isEmpty() && !m.mmsPending && internet?.citation == null }
+                if (enGrand != null) {
+                    EmojisEnGrand(
+                        texte = m.body.trim(),
+                        nombre = enGrand,
+                        cle = m.key,
+                        liseret = liseret,
+                        onLongClick = ouvrirMenu,
+                        libelleOptions = libelleOptions,
+                        meta = {
+                            if (starred) {
+                                Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = couleurs.bubbleMeta, modifier = Modifier.size(13.dp))
+                            }
+                            if (simLabel != null) {
+                                Text(simLabel, style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                            }
+                            Text(Dates.time(m.date), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                            when {
+                                m.box == BoiteMessage.SENDING -> Icon(
+                                    Icons.Rounded.Schedule,
+                                    stringResource(R.string.msg_status_sending),
+                                    tint = couleurs.bubbleMeta,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                m.seen -> Text(stringResource(R.string.msg_status_seen), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                                m.delivery == Delivery.DELIVERED -> Text(stringResource(R.string.msg_status_delivered), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
+                                m.delivery == Delivery.FAILED -> Text(stringResource(R.string.msg_status_not_delivered), style = MaterialTheme.typography.labelSmall, color = scheme.error)
+                            }
+                        },
+                    )
+                } else Column(
                     Modifier
                         .widthIn(max = largeurMax)
                         .clip(forme)

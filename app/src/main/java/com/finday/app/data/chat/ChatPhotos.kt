@@ -67,10 +67,15 @@ object ChatPhotos {
         return Bitmap.createBitmap(image, 0, 0, image.width, image.height, Matrix().apply { postRotate(angle) }, true)
     }
 
-    /** Efface les copies qu'aucun style n'utilise plus ; les toutes récentes sont épargnées. */
+    /**
+     * Efface les copies qu'aucun style n'utilise plus ; les toutes récentes sont épargnées,
+     * ainsi que les fonds téléchargés ([FondsEnLigne]) : ils resservent sans connexion.
+     */
     suspend fun prune(context: Context, used: Set<String>) = withContext(Dispatchers.IO) {
         val limite = System.currentTimeMillis() - 60_000
-        dossier(context).listFiles()?.filter { it.name !in used && it.lastModified() < limite }?.forEach { it.delete() }
+        dossier(context).listFiles()
+            ?.filter { it.name !in used && it.lastModified() < limite && !it.name.startsWith(FondsEnLigne.PREFIXE) }
+            ?.forEach { it.delete() }
         Unit
     }
 }

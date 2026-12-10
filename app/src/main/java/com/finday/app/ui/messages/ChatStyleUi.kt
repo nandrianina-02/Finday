@@ -1,6 +1,27 @@
 package com.finday.app.ui.messages
 
 import com.finday.app.core.prefs.Settings
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
+import com.finday.app.core.ui.FindayLoader
+import com.finday.app.data.chat.FondsEnLigne
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
 import com.finday.app.app
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -97,6 +118,125 @@ internal fun Modifier.chatBackground(style: ChatStyle): Modifier {
                 x += pas
             }
         }
+        else -> illustration(style.background, teinte, style.strongPattern)
+    }
+}
+
+/**
+ * Illustrations dessinées à la teinte des bulles. Les tracés sont calculés une fois
+ * par taille (drawWithCache) : le fond ne se recalcule pas pendant le défilement.
+ * Intensités basses : le fond accompagne la lecture, il ne la gêne pas.
+ */
+private fun Modifier.illustration(fond: ChatBackground, teinte: Color, fort: Boolean): Modifier = drawWithCache {
+    val k = if (fort) 1.9f else 1f
+    val trait = 1.dp.toPx()
+    when (fond) {
+        ChatBackground.VAGUES -> {
+            val pas = 34.dp.toPx()
+            val amplitude = 6.dp.toPx()
+            val onde = 120.dp.toPx()
+            val chemins = buildList {
+                var y = pas / 2
+                var rang = 0
+                while (y < size.height + amplitude) {
+                    val dephasage = if (rang % 2 == 0) 0f else onde / 2
+                    val p = Path()
+                    var x = 0f
+                    p.moveTo(0f, y + amplitude * sin((x + dephasage) / onde * 2f * PI.toFloat()))
+                    while (x < size.width) {
+                        x += 4.dp.toPx()
+                        p.lineTo(x, y + amplitude * sin((x + dephasage) / onde * 2f * PI.toFloat()))
+                    }
+                    add(p)
+                    y += pas
+                    rang++
+                }
+            }
+            onDrawBehind { chemins.forEach { drawPath(it, teinte.copy(alpha = 0.10f * k), style = Stroke(trait * 1.2f)) } }
+        }
+        ChatBackground.COLLINES -> {
+            // Trois plans de collines en bas de l'écran, du plus clair au plus marqué, et un soleil voilé.
+            val w = size.width
+            val h = size.height
+            fun colline(base: Float, creux: Float, sommet: Float) = Path().apply {
+                moveTo(0f, h * base)
+                cubicTo(w * 0.25f, h * sommet, w * 0.45f, h * creux, w * 0.7f, h * (sommet + 0.03f))
+                cubicTo(w * 0.85f, h * (sommet + 0.06f), w * 0.95f, h * base, w, h * (base - 0.02f))
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            val plans = listOf(
+                colline(0.66f, 0.70f, 0.58f) to 0.05f,
+                colline(0.76f, 0.74f, 0.68f) to 0.07f,
+                colline(0.86f, 0.88f, 0.80f) to 0.09f,
+            )
+            onDrawBehind {
+                drawCircle(teinte.copy(alpha = 0.06f * k), radius = w * 0.14f, center = Offset(w * 0.78f, h * 0.2f))
+                plans.forEach { (p, a) -> drawPath(p, teinte.copy(alpha = a * k)) }
+            }
+        }
+        ChatBackground.ONDES -> {
+            // Cercles concentriques partant de deux coins, comme les courbes d'une carte.
+            val pas = 26.dp.toPx()
+            val diagonale = sqrt(size.width * size.width + size.height * size.height)
+            val centres = listOf(Offset(size.width * 0.9f, size.height * 0.12f), Offset(size.width * 0.05f, size.height * 0.92f))
+            onDrawBehind {
+                centres.forEachIndexed { i, c ->
+                    var r = pas
+                    val limite = if (i == 0) diagonale * 0.6f else diagonale * 0.4f
+                    while (r < limite) {
+                        drawCircle(teinte.copy(alpha = 0.09f * k), radius = r, center = c, style = Stroke(trait))
+                        r += pas
+                    }
+                }
+            }
+        }
+        ChatBackground.CARREAUX -> {
+            val pas = 24.dp.toPx()
+            onDrawBehind {
+                val couleur = teinte.copy(alpha = 0.07f * k)
+                var x = pas
+                while (x < size.width) {
+                    drawLine(couleur, Offset(x, 0f), Offset(x, size.height), strokeWidth = trait)
+                    x += pas
+                }
+                var y = pas
+                while (y < size.height) {
+                    drawLine(couleur, Offset(0f, y), Offset(size.width, y), strokeWidth = trait)
+                    y += pas
+                }
+            }
+        }
+        ChatBackground.ETOILES -> {
+            // Points semés d'après une graine fixe : le même ciel à chaque ouverture.
+            val hasard = Random(7)
+            val nombre = (size.width * size.height / (58.dp.toPx() * 58.dp.toPx())).toInt().coerceIn(12, 400)
+            val etoiles = List(nombre) {
+                Triple(Offset(hasard.nextFloat() * size.width, hasard.nextFloat() * size.height), 0.8f + hasard.nextFloat() * 1.6f, 0.08f + hasard.nextFloat() * 0.16f)
+            }
+            // Quelques constellations : chaque cinquième étoile reliée à sa voisine la plus proche.
+            val liens = etoiles.filterIndexed { i, _ -> i % 5 == 0 }.mapNotNull { (a, _, _) ->
+                etoiles.map { it.first }.filter { it != a }.minByOrNull { (it - a).getDistanceSquared() }?.let { a to it }
+            }
+            onDrawBehind {
+                liens.forEach { (a, b) -> drawLine(teinte.copy(alpha = 0.06f * k), a, b, strokeWidth = trait * 0.8f) }
+                etoiles.forEach { (c, r, a) -> drawCircle(teinte.copy(alpha = (a * k).coerceAtMost(1f)), radius = r.dp.toPx(), center = c) }
+            }
+        }
+        ChatBackground.LOSANGES -> {
+            val pas = 32.dp.toPx()
+            onDrawBehind {
+                val couleur = teinte.copy(alpha = 0.07f * k)
+                var x = -size.height
+                while (x < size.width + size.height) {
+                    drawLine(couleur, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = trait)
+                    drawLine(couleur, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = trait)
+                    x += pas
+                }
+            }
+        }
+        else -> onDrawBehind { }
     }
 }
 
@@ -127,6 +267,128 @@ private fun ChatBackground.label(): Int = when (this) {
     ChatBackground.POINTS -> R.string.msg_style_dots
     ChatBackground.LIGNES -> R.string.msg_style_lines
     ChatBackground.PHOTO -> R.string.msg_style_photo
+    ChatBackground.VAGUES -> R.string.msg_style_vagues
+    ChatBackground.COLLINES -> R.string.msg_style_collines
+    ChatBackground.ONDES -> R.string.msg_style_ondes
+    ChatBackground.CARREAUX -> R.string.msg_style_carreaux
+    ChatBackground.ETOILES -> R.string.msg_style_etoiles
+    ChatBackground.LOSANGES -> R.string.msg_style_losanges
+}
+
+/** Vignette d'un fond : aperçu au format d'un écran, nom dessous, filet d'accent si choisi. */
+@Composable
+private fun Vignette(
+    nom: String,
+    choisie: Boolean,
+    onClick: () -> Unit,
+    contenu: @Composable BoxScope.() -> Unit,
+) {
+    val forme = RoundedCornerShape(10.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
+        Box(
+            Modifier
+                .size(width = 64.dp, height = 104.dp)
+                .clip(forme)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(if (choisie) 2.dp else 0.6.dp, if (choisie) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, forme)
+                .clickable(onClick = onClick)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = nom
+                    selected = choisie
+                },
+            contentAlignment = Alignment.Center,
+        ) { contenu() }
+        Text(
+            nom,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (choisie) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/**
+ * Fonds en ligne : photos à télécharger, montrées seulement à la demande (les
+ * vignettes coûtent des données). Une photo téléchargée devient une photo de fond
+ * comme celles de la galerie, et reste sur le téléphone pour les fois suivantes.
+ */
+@Composable
+private fun FondsEnLigneSection(style: ChatStyle, onChoisir: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var ouverte by remember { mutableStateOf(false) }
+    var enCours by remember { mutableStateOf<Int?>(null) }
+    var echec by remember { mutableStateOf(false) }
+    // Relu après chaque téléchargement : la pastille « sur le téléphone » suit.
+    var presents by remember { mutableStateOf(FondsEnLigne.CATALOGUE.filter { FondsEnLigne.present(context, it) }.map { it.id }.toSet()) }
+    Text(
+        stringResource(R.string.msg_style_en_ligne_aide),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!ouverte) {
+        TextButton(onClick = { ouverte = true }) {
+            Icon(Icons.Outlined.CloudDownload, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.msg_style_en_ligne_afficher))
+        }
+        return
+    }
+    Row(
+        Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FondsEnLigne.CATALOGUE.forEach { fond ->
+            val fichier = FondsEnLigne.nomFichier(fond)
+            Vignette(
+                nom = fond.nom,
+                choisie = style.background == ChatBackground.PHOTO && style.photo == fichier,
+                onClick = clic@{
+                    if (enCours != null) return@clic
+                    if (fond.id in presents) {
+                        onChoisir(fichier)
+                        return@clic
+                    }
+                    enCours = fond.id
+                    echec = false
+                    scope.launch {
+                        val nom = FondsEnLigne.telecharger(context, fond)
+                        enCours = null
+                        if (nom == null) {
+                            echec = true
+                        } else {
+                            presents = presents + fond.id
+                            onChoisir(nom)
+                        }
+                    }
+                },
+            ) {
+                AsyncImage(
+                    model = if (fond.id in presents) ChatPhotos.file(context, fichier) else FondsEnLigne.miniature(fond),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                when {
+                    enCours == fond.id -> Box(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center,
+                    ) { FindayLoader(size = 22.dp) }
+                    fond.id !in presents -> Icon(
+                        Icons.Outlined.CloudDownload,
+                        null,
+                        tint = Color.White,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+    if (echec) {
+        Text(stringResource(R.string.msg_style_en_ligne_echec), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 /** Choix « aucune couleur » suivi des pastilles du réglage d'Apparence. */
@@ -230,7 +492,7 @@ internal fun ChatStyleSheet(
 
             SheetLabel(stringResource(R.string.msg_style_background))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChatBackground.entries.forEach { fond ->
+                ChatBackground.entries.filter { !it.illustration }.forEach { fond ->
                     FilterChip(
                         selected = style.background == fond,
                         onClick = {
@@ -255,7 +517,25 @@ internal fun ChatStyleSheet(
             if (echec) {
                 Text(stringResource(R.string.msg_style_photo_failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
-            if (style.background == ChatBackground.POINTS || style.background == ChatBackground.LIGNES) {
+
+            // Illustrations dessinées sur le téléphone, prêtes sans téléchargement.
+            SheetLabel(stringResource(R.string.msg_style_illustrations))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChatBackground.entries.filter { it.illustration }.forEach { fond ->
+                    Vignette(
+                        nom = stringResource(fond.label()),
+                        choisie = style.background == fond,
+                        onClick = { choix(style.copy(background = fond)) },
+                    ) {
+                        Box(Modifier.fillMaxSize().chatBackground(style.copy(background = fond)))
+                    }
+                }
+            }
+
+            SheetLabel(stringResource(R.string.msg_style_en_ligne))
+            FondsEnLigneSection(style) { fichier -> choix(actuel.copy(background = ChatBackground.PHOTO, photo = fichier)) }
+
+            if (style.background.motif) {
                 SheetLabel(stringResource(R.string.msg_style_pattern))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(false to R.string.msg_style_pattern_soft, true to R.string.msg_style_pattern_medium).forEach { (fort, nom) ->

@@ -1,10 +1,28 @@
 package com.finday.app.core.theme
 
-/** Fond de l'espace de discussion. */
-enum class ChatBackground(val key: String) {
-    UNI("uni"), TEINTE("teinte"), DEGRADE("degrade"), POINTS("points"), LIGNES("lignes"), PHOTO("photo");
+/**
+ * Fond de l'espace de discussion. [illustration] : dessin plus élaboré, proposé
+ * en vignettes plutôt qu'en puce. [motif] : dessin dont l'intensité se règle
+ * (« Léger » ou « Moyen »). Tous sont dessinés par l'application, à la teinte
+ * des bulles : aucune image embarquée (CDC 19), et ils suivent le thème sombre.
+ */
+enum class ChatBackground(val key: String, val illustration: Boolean = false, val motif: Boolean = false) {
+    UNI("uni"),
+    TEINTE("teinte"),
+    DEGRADE("degrade"),
+    POINTS("points", motif = true),
+    LIGNES("lignes", motif = true),
+    PHOTO("photo"),
+    VAGUES("vagues", illustration = true, motif = true),
+    COLLINES("collines", illustration = true, motif = true),
+    ONDES("ondes", illustration = true, motif = true),
+    CARREAUX("carreaux", illustration = true, motif = true),
+    ETOILES("etoiles", illustration = true, motif = true),
+    LOSANGES("losanges", illustration = true, motif = true),
+    ;
 
     companion object {
+        // Une clé inconnue (style écrit par une version plus récente) retombe sur le fond uni.
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: UNI
     }
 }
