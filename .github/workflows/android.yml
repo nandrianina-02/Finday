@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.11.1"
 
@@ -47,7 +47,7 @@ jobs:
 
       - name: Rapport des tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: rapport-tests
           path: app/build/reports/tests/
@@ -64,7 +64,7 @@ jobs:
           ls -l app/build/outputs/apk/direct/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Version optimisée
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: finday-apk-optimisee
           path: app/build/outputs/apk/direct/release/*.apk
@@ -73,14 +73,14 @@ jobs:
       # Paquet AAB attendu par Google Play (docs/PLAY_STORE.md). Signé ici avec
       # la clé de test : pour le Play Store, il faudra la clé d'importation.
       - name: Paquet pour Google Play
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: finday-aab
           path: app/build/outputs/bundle/playRelease/*.aab
           if-no-files-found: error
 
       - name: Version de test
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: finday-test-apk
           path: app/build/outputs/apk/direct/debug/*.apk
@@ -103,7 +103,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.11.1"
 
@@ -117,7 +117,7 @@ jobs:
 
       - name: Cache de l'appareil virtuel
         id: avd-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.android/avd/*
@@ -162,7 +162,7 @@ jobs:
 
       - name: Rapport des tests sur émulateur
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: rapport-tests-emulateur
           path: |
@@ -182,12 +182,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: finday-test-apk
           path: apk-test
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: finday-apk-optimisee
           path: apk-optimisee
@@ -239,7 +239,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.11.1"
 
@@ -270,7 +270,7 @@ jobs:
           ls -l app/build/outputs/apk/direct/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: APK optimisée
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: finday-apk
           path: app/build/outputs/apk/direct/release/*.apk
@@ -278,7 +278,7 @@ jobs:
 
       # Paquet à déposer dans la console Google Play (variante sans mise à jour intégrée).
       - name: Paquet Google Play
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: finday-play-aab
           path: app/build/outputs/bundle/playRelease/*.aab

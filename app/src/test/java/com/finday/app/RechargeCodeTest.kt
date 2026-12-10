@@ -16,6 +16,42 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RechargeCodeTest {
+    @Test
+    fun reponseGardeeSansLeCode() {
+        // Un message d'erreur qui répète le code : masqué, groupé ou non.
+        assertEquals("Le code ••• est invalide.", RechargeCode.reponseSansCode("Le code 12345678901234 est invalide."))
+        assertEquals("Code ••• déjà utilisé", RechargeCode.reponseSansCode("Code 12345 12345 12345 déjà utilisé"))
+        // Montants, soldes, dates et numéros restent lisibles.
+        val succes = "Rechargement de 1 000 Ar reussi. Solde : 12 500 Ar, valable jusqu'au 31/12/2026. Info : 034 12 345 67"
+        assertEquals(succes, RechargeCode.reponseSansCode(succes))
+        assertEquals("", RechargeCode.reponseSansCode("  "))
+    }
+
+    @Test
+    fun lectureDouteuseDemandeUneLectureDePlus() {
+        assertEquals(2, RechargeCode.lecturesExigees(0.95f))
+        assertEquals(2, RechargeCode.lecturesExigees(RechargeCode.CONFIANCE_SURE))
+        assertEquals(3, RechargeCode.lecturesExigees(0.5f))
+        // Deux lectures identiques mais douteuses : rien ne part avant la troisième.
+        val s = StableReading(2)
+        assertNull(s.offer("A", exiger = 3))
+        assertNull(s.offer("A", exiger = 3))
+        assertEquals("A", s.offer("A", exiger = 3))
+        // Lectures sûres : deux suffisent.
+        s.reset()
+        assertNull(s.offer("B", exiger = 2))
+        assertEquals("B", s.offer("B", exiger = 2))
+    }
+
+    @Test
+    fun codeLuAvecSaConfiance() {
+        val cadre = Zone(gauche = 50f, haut = 300f, droite = 650f, bas = 400f)
+        val ligne = LigneLue("01234567890123", 100f, 330f, 600f, 370f, confiance = 0.6f)
+        val lu = RechargeCode.codeLu(listOf(ligne), cadre, Operator.YAS)
+        assertEquals("01234567890123", lu?.code)
+        assertEquals(0.6f, lu?.confiance ?: 0f, 0.0001f)
+    }
+
     // Lignes telles que les rend la lecture, chiffres inventés (jamais un vrai code).
     @Test
     fun candidatsParLigne() {

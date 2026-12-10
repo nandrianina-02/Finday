@@ -186,4 +186,12 @@
     <string name="recharge_offres_titre">Activer une offre Yas avec ce crédit</string>
     <string name="recharge_offre_a_valider">À valider : tapez 1 dans la fenêtre d\'Android</string>
     <string name="recharge_offre_valider">%1$s : dans la fenêtre d\'Android, tapez 1 pour valider ou 0 pour refuser.</string>
+    <string name="recharge_historique_titre">Historique des recharges</string>
+    <string name="recharge_historique_vide_titre">Aucune recharge</string>
+    <string name="recharge_historique_vide_texte">Les recharges faites depuis Finday s\'affichent ici, sans le code de la carte.</string>
+    <string name="recharge_historique_offre">Offre %1$s</string>
+    <string name="recharge_historique_sans_reponse">Réponse affichée dans la fenêtre d\'Android</string>
+    <string name="recharge_historique_effacer">Effacer l\'historique</string>
+    <string name="recharge_historique_effacer_titre">Effacer l\'historique ?</string>
+    <string name="recharge_historique_effacer_texte">Toutes les recharges de la liste seront effacées de ce téléphone. Vos recharges et votre crédit ne changent pas.</string>
 </resources>

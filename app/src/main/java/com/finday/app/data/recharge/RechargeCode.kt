@@ -4,14 +4,30 @@ import com.finday.app.core.util.Operator
 import java.text.Normalizer
 import kotlin.math.abs
 
-/** Ligne de texte lue sur la carte, avec son rectangle en pixels de l'image. */
-data class LigneLue(val texte: String, val gauche: Float, val haut: Float, val droite: Float, val bas: Float) {
+/**
+ * Ligne de texte lue sur la carte, avec son rectangle en pixels de l'image et
+ * la confiance du lecteur (0 à 1).
+ */
+data class LigneLue(
+    val texte: String,
+    val gauche: Float,
+    val haut: Float,
+    val droite: Float,
+    val bas: Float,
+    val confiance: Float = 1f,
+) {
     val centreX: Float get() = (gauche + droite) / 2f
     val centreY: Float get() = (haut + bas) / 2f
 }
 
 /** Une lecture de l'image entière : tout le texte (pour l'opérateur) et ses lignes situées (pour le code). */
 data class LectureCarte(val texte: String, val lignes: List<LigneLue>)
+
+/** Code trouvé dans le cadre, avec la confiance de sa ligne. */
+data class CodeLu(val code: String, val confiance: Float)
+
+/** Ce qu'une recharge a apporté, pour l'historique. */
+enum class TypeRecharge { CREDIT, APPELS, INTERNET, OFFRE }
 
 /** Rectangle en pixels de l'image : le cadre de visée reporté sur l'image analysée. */
 data class Zone(val gauche: Float, val haut: Float, val droite: Float, val bas: Float)
@@ -180,15 +196,37 @@ object RechargeCode {
      * Deux cartes Yas encore attachées portent deux codes : c'est celle qui
      * est dans le cadre qui compte.
      */
-    fun codeVise(lignes: List<LigneLue>, cadre: Zone, op: Operator?): String? {
+    fun codeVise(lignes: List<LigneLue>, cadre: Zone, op: Operator?): String? = codeLu(lignes, cadre, op)?.code
+
+    /** Comme [codeVise], avec la confiance de la ligne d'où vient le code. */
+    fun codeLu(lignes: List<LigneLue>, cadre: Zone, op: Operator?): CodeLu? {
         val attendues = longueursAttendues(op)
         val marge = cadre.bas - cadre.haut
         val milieu = (cadre.haut + cadre.bas) / 2f
         return lignes
             .filter { it.centreX in cadre.gauche..cadre.droite && it.centreY in (cadre.haut - marge)..(cadre.bas + marge) }
             .sortedBy { abs(it.centreY - milieu) }
-            .firstNotNullOfOrNull { candidats(it.texte, attendues).firstOrNull() }
+            .firstNotNullOfOrNull { l -> candidats(l.texte, attendues).firstOrNull()?.let { CodeLu(it, l.confiance) } }
     }
+
+    /**
+     * Confiance à partir de laquelle deux lectures identiques suffisent. En
+     * dessous, le lecteur doute d'au moins un caractère de la ligne : comme
+     * Yas et Orange partent sans confirmation, une troisième lecture identique
+     * est exigée, pour qu'un chiffre mal lu deux fois de suite ne parte pas.
+     */
+    const val CONFIANCE_SURE = 0.8f
+
+    fun lecturesExigees(confiance: Float): Int = if (confiance >= CONFIANCE_SURE) 2 else 3
+
+    /**
+     * Réponse de l'opérateur gardée dans l'historique, sans le code de la carte
+     * (CDC 17) : un message d'erreur peut le répéter. Toute suite d'au moins
+     * douze chiffres (espaces et tirets compris) est masquée ; montants, soldes,
+     * dates et numéros de téléphone sont plus courts et restent lisibles.
+     */
+    fun reponseSansCode(reponse: String): String =
+        reponse.replace(Regex("""\d(?:[ \-]?\d){11,}"""), "•••").trim()
 
     /** Part minimale de pixels de la couleur de marque dans l'image pour la retenir. */
     private const val COULEUR_MIN = 0.12f
@@ -247,18 +285,21 @@ object RechargeCode {
 class StableReading(private val required: Int = 3, private val window: Int = 6) {
     private val recentes = ArrayDeque<String>()
 
-    /** Retourne le code une fois confirmé, sinon null. Une lecture vide est ignorée. */
-    fun offer(code: String?): String? {
+    /**
+     * Retourne le code une fois confirmé, sinon null. Une lecture vide est ignorée.
+     * [exiger] : lectures identiques demandées pour celle-ci (plus quand le lecteur doute).
+     */
+    fun offer(code: String?, exiger: Int = required): String? {
         if (code == null) return null
         recentes.addLast(code)
         if (recentes.size > window) recentes.removeFirst()
         // Le plus sûr : les dernières lectures sont toutes identiques (comportement d'origine).
-        if (recentes.size >= required && recentes.takeLast(required).all { it == code }) return code
+        if (recentes.size >= exiger && recentes.takeLast(exiger).all { it == code }) return code
         // Sinon, assez de lectures identiques parmi les récentes, et nettement devant les autres.
         val comptes = recentes.groupingBy { it }.eachCount()
         val pour = comptes[code] ?: 0
         val contre = comptes.filterKeys { it != code }.values.maxOrNull() ?: 0
-        return if (pour >= required && contre <= pour - 2) code else null
+        return if (pour >= exiger && contre <= pour - 2) code else null
     }
 
     fun reset() = recentes.clear()

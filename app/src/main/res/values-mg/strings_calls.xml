@@ -180,4 +180,12 @@
     <string name="recharge_offres_titre">Hampiasa tolotra Yas amin\'ity crédit ity</string>
     <string name="recharge_offre_a_valider">Hamarinina : tsindrio 1 ao amin\'ny varavarankelin\'i Android</string>
     <string name="recharge_offre_valider">%1$s : ao amin\'ny varavarankelin\'i Android, tsindrio 1 raha manaiky na 0 raha mandà.</string>
+    <string name="recharge_historique_titre">Tantaran\'ny fahana</string>
+    <string name="recharge_historique_vide_titre">Tsy misy fahana</string>
+    <string name="recharge_historique_vide_texte">Eto no miseho ny fahana natao tamin\'i Finday, tsy misy ny kaodin\'ny karatra.</string>
+    <string name="recharge_historique_offre">Tolotra %1$s</string>
+    <string name="recharge_historique_sans_reponse">Valiny naseho tao amin\'ny varavarankelin\'i Android</string>
+    <string name="recharge_historique_effacer">Fafao ny tantara</string>
+    <string name="recharge_historique_effacer_titre">Hofafana ve ny tantara ?</string>
+    <string name="recharge_historique_effacer_texte">Hofafana amin\'ity telefaonina ity ny fahana rehetra ao anaty lisitra. Tsy miova ny fahananao sy ny crédit-nao.</string>
 </resources>

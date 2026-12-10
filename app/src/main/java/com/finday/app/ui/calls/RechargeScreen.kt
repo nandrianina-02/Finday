@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -90,7 +91,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
-import com.finday.app.core.system.Perms
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.PermissionRequest
@@ -99,12 +99,14 @@ import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Operator
 import com.finday.app.core.util.Operators
 import com.finday.app.data.recharge.CardColors
+import com.finday.app.core.db.RechargeJournal
 import com.finday.app.data.recharge.CardReader
 import com.finday.app.data.recharge.OffreYas
 import com.finday.app.core.log.Journal
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.StableReading
+import com.finday.app.data.recharge.TypeRecharge
 import com.finday.app.data.recharge.UsageAirtel
 import com.finday.app.data.recharge.Zone
 import com.finday.app.data.sim.Sim
@@ -123,6 +125,9 @@ private const val CADRE_HAUTEUR = 0.14f
 
 /** Écart minimal entre deux images lues : la lecture suit la caméra sans chauffer le téléphone. */
 private const val INTERVALLE_MS = 100L
+
+/** Recharges gardées dans l'historique : les plus anciennes sont effacées au-delà. */
+private const val HISTORIQUE_MAX = 200
 
 /** Durée d'affichage du code lu avant l'envoi automatique : le temps de le lire des yeux, pas plus. */
 private const val DELAI_VERIF_MS = 1200L
@@ -215,8 +220,32 @@ fun RechargeScreen() {
         else -> ""
     }
 
-    /** [choisi] : format imposé par un choix (Airtel : appels ou Internet), sinon celui des réglages. */
-    fun envoyer(code: String, op: Operator, choisi: String? = null) {
+    /**
+     * Historique des recharges : opérateur, type, date et réponse, jamais le code de la
+     * carte (CDC 17). Écrit dans la portée de l'application : une réponse qui arrive
+     * après la fermeture de l'écran est quand même gardée.
+     */
+    fun noter(op: Operator, type: TypeRecharge, reponse: String?, offre: String = "") {
+        val ligne = RechargeJournal(
+            operateur = op.name,
+            type = type.name,
+            offre = offre,
+            date = System.currentTimeMillis(),
+            reponse = reponse?.let { RechargeCode.reponseSansCode(it) }?.takeIf { it.isNotEmpty() },
+        )
+        c.scope.launch {
+            runCatching {
+                c.db.recharges().inserer(ligne)
+                c.db.recharges().elaguer(HISTORIQUE_MAX)
+            }
+        }
+    }
+
+    /**
+     * [choisi] : format imposé par un choix (Airtel : appels ou Internet) ou tout juste saisi,
+     * sinon celui des réglages. [type] : ce que la recharge apporte, pour l'historique.
+     */
+    fun envoyer(code: String, op: Operator, choisi: String? = null, type: TypeRecharge = TypeRecharge.CREDIT) {
         val modele = choisi ?: format(op)
         if (!RechargeCode.isValidTemplate(modele)) {
             formatPour = code to op
@@ -233,14 +262,20 @@ fun RechargeScreen() {
             haptics.confirm()
             Actions.placeCall(context, ussd, sim?.account)
             etat = Etat.Reponse(code, context.getString(R.string.recharge_call_started), op)
+            noter(op, type, null)
             return
         }
         etat = Etat.Envoi(code, op)
+        // Pas de réponse lisible : la session d'Android affiche la réponse elle-même.
+        val repli = {
+            Actions.placeCall(context, ussd, sim?.account)
+            etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
+            noter(op, type, null)
+        }
         val base = context.getSystemService(TelephonyManager::class.java)
         val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base
         if (tm == null) {
-            Actions.placeCall(context, ussd, sim?.account)
-            etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
+            repli()
             return
         }
         runCatching {
@@ -250,20 +285,16 @@ fun RechargeScreen() {
                     override fun onReceiveUssdResponse(t: TelephonyManager, request: String, response: CharSequence) {
                         haptics.confirm()
                         etat = Etat.Reponse(code, response.toString(), op)
+                        noter(op, type, response.toString())
                     }
 
                     override fun onReceiveUssdResponseFailed(t: TelephonyManager, request: String, failureCode: Int) {
-                        // Pas de réponse lisible : la session d'Android affiche la réponse elle-même.
-                        Actions.placeCall(context, ussd, sim?.account)
-                        etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
+                        repli()
                     }
                 },
                 Handler(Looper.getMainLooper()),
             )
-        }.onFailure {
-            Actions.placeCall(context, ussd, sim?.account)
-            etat = Etat.Reponse(code, context.getString(R.string.recharge_opened_menu), op)
-        }
+        }.onFailure { repli() }
     }
 
     /**
@@ -286,6 +317,7 @@ fun RechargeScreen() {
             } else {
                 context.getString(R.string.recharge_opened_menu)
             }
+            noter(Operator.YAS, TypeRecharge.OFFRE, null, offre.nom)
         }
         val base = context.getSystemService(TelephonyManager::class.java)
         val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base
@@ -303,6 +335,7 @@ fun RechargeScreen() {
                         haptics.confirm()
                         offreEnCours = null
                         reponseOffre = response.toString()
+                        noter(Operator.YAS, TypeRecharge.OFFRE, response.toString(), offre.nom)
                     }
 
                     override fun onReceiveUssdResponseFailed(t: TelephonyManager, request: String, failureCode: Int) {
@@ -333,7 +366,12 @@ fun RechargeScreen() {
     fun envoyerAirtel(code: String, usage: UsageAirtel) {
         haptics.tap()
         Journal.event("scan_recharge", chrono.get().resume(0))
-        envoyer(code, Operator.AIRTEL, if (usage == UsageAirtel.CREDIT) null else usage.modele)
+        val type = when (usage) {
+            UsageAirtel.CREDIT -> TypeRecharge.CREDIT
+            UsageAirtel.APPELS -> TypeRecharge.APPELS
+            UsageAirtel.INTERNET -> TypeRecharge.INTERNET
+        }
+        envoyer(code, Operator.AIRTEL, if (usage == UsageAirtel.CREDIT) null else usage.modele, type)
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -392,9 +430,10 @@ fun RechargeScreen() {
                                         val parTexte = RechargeCode.brandOf(lecture.texte)
                                         val parCouleur = couleurDe(droite)
                                         val marque = RechargeCode.marque(parTexte, parCouleur)
-                                        val lu = RechargeCode.codeVise(lecture.lignes, cadre, marque)
+                                        val lu = RechargeCode.codeLu(lecture.lignes, cadre, marque)
                                         if (lu != null) minuteur.codeVu()
-                                        val code = stable.offer(lu)
+                                        // Lecteur hésitant sur la ligne du code : une lecture identique de plus.
+                                        val code = stable.offer(lu?.code, RechargeCode.lecturesExigees(lu?.confiance ?: 1f))
                                         if (code != null && analyse.compareAndSet(true, false)) {
                                             minuteur.codeConfirme()
                                             val etape = when {
@@ -439,6 +478,12 @@ fun RechargeScreen() {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
+            IconButton(onClick = {
+                haptics.tap()
+                nav.historiqueRecharges()
+            }) {
+                Icon(Icons.Rounded.History, stringResource(R.string.recharge_historique_titre), tint = Color.White)
+            }
             if (camera.granted) {
                 IconButton(onClick = {
                     lampe = !lampe
@@ -627,57 +672,13 @@ fun RechargeScreen() {
                         }
                         formatPour = null
                         // Le réglage vient d'être écrit : on compose directement avec la saisie.
-                        envoyerAvec(context, saisie, code, simPour(op), onEtat = { etat = it }, onReponse = { etat = Etat.Reponse(code, it, op) })
+                        envoyer(code, op, saisie)
                     }
                 }) { Text(stringResource(R.string.recharge_format_save)) }
             },
             dismissButton = { TextButton(onClick = { formatPour = null; reprendre() }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
-}
-
-/** Envoi direct avec un format donné (juste après sa première saisie). */
-@SuppressLint("MissingPermission")
-private fun envoyerAvec(
-    context: android.content.Context,
-    modele: String,
-    code: String,
-    sim: Sim?,
-    onEtat: (Etat) -> Unit,
-    onReponse: (String) -> Unit,
-) {
-    val ussd = RechargeCode.ussd(modele, code)
-    if (!RechargeCode.isUssd(modele)) {
-        Actions.placeCall(context, ussd, sim?.account)
-        onReponse(context.getString(R.string.recharge_call_started))
-        return
-    }
-    onEtat(Etat.Envoi(code, null))
-    val base = context.getSystemService(TelephonyManager::class.java)
-    val tm = if (sim != null) base?.createForSubscriptionId(sim.subscriptionId) else base
-    val repli = {
-        Actions.placeCall(context, ussd, sim?.account)
-        onReponse(context.getString(R.string.recharge_opened_menu))
-    }
-    if (tm == null || !Perms.granted(context, Manifest.permission.CALL_PHONE)) {
-        repli()
-        return
-    }
-    runCatching {
-        tm.sendUssdRequest(
-            ussd,
-            object : TelephonyManager.UssdResponseCallback() {
-                override fun onReceiveUssdResponse(t: TelephonyManager, request: String, response: CharSequence) {
-                    onReponse(response.toString())
-                }
-
-                override fun onReceiveUssdResponseFailed(t: TelephonyManager, request: String, failureCode: Int) {
-                    repli()
-                }
-            },
-            Handler(Looper.getMainLooper()),
-        )
-    }.onFailure { repli() }
 }
 
 /** Code lu, en groupes de quatre chiffres, grand et lisible. */

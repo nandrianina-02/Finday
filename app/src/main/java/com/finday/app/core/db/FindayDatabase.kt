@@ -374,14 +374,50 @@ interface EnregistrementDao {
     suspend fun supprimer(id: Long)
 }
 
+/**
+ * Recharge envoyée depuis Finday : opérateur, ce qui a été rechargé, date et
+ * réponse de l'opérateur. Jamais le code de la carte (CDC 17) : la réponse est
+ * enregistrée après en avoir retiré toute longue suite de chiffres
+ * ([com.finday.app.data.recharge.RechargeCode.reponseSansCode]).
+ */
+@Entity(tableName = "recharge")
+data class RechargeJournal(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Nom de [com.finday.app.core.util.Operator] : YAS, ORANGE ou AIRTEL. */
+    val operateur: String,
+    /** Nom de [com.finday.app.data.recharge.TypeRecharge]. */
+    val type: String,
+    /** Nom de l'offre achetée ; vide pour une recharge par carte. */
+    val offre: String,
+    val date: Long,
+    /** Réponse de l'opérateur ; null quand elle s'est affichée dans la fenêtre d'Android. */
+    val reponse: String? = null,
+)
+
+@Dao
+interface RechargeDao {
+    @Query("SELECT * FROM recharge ORDER BY date DESC")
+    fun observeTout(): Flow<List<RechargeJournal>>
+
+    @Insert
+    suspend fun inserer(value: RechargeJournal): Long
+
+    /** Ne garde que les [garder] plus récentes : un historique, pas une archive. */
+    @Query("DELETE FROM recharge WHERE id NOT IN (SELECT id FROM recharge ORDER BY date DESC LIMIT :garder)")
+    suspend fun elaguer(garder: Int)
+
+    @Query("DELETE FROM recharge")
+    suspend fun toutEffacer()
+}
+
 @Database(
     entities = [
         ThreadMeta::class, Draft::class, SenderCategory::class, QuickReply::class,
         SpamWord::class, LocalBlock::class, SearchEntry::class, ScheduledMessage::class,
         StarredMessage::class, CallReminder::class, AppelInternetJournal::class,
-        Enregistrement::class,
+        Enregistrement::class, RechargeJournal::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class FindayDatabase : RoomDatabase() {
@@ -397,6 +433,7 @@ abstract class FindayDatabase : RoomDatabase() {
     abstract fun callReminders(): CallReminderDao
     abstract fun appelsInternet(): AppelInternetDao
     abstract fun enregistrements(): EnregistrementDao
+    abstract fun recharges(): RechargeDao
 
     companion object {
         fun create(context: Context): FindayDatabase =
@@ -423,7 +460,7 @@ abstract class FindayDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }
@@ -480,5 +517,18 @@ internal const val SQL_CREER_ENREGISTREMENT =
 internal val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(SQL_CREER_ENREGISTREMENT)
+    }
+}
+
+/** Création de la table de l'historique des recharges ; une constante pour que le test la compare à l'entité. */
+internal const val SQL_CREER_RECHARGE =
+    "CREATE TABLE IF NOT EXISTS `recharge` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+        "`operateur` TEXT NOT NULL, `type` TEXT NOT NULL, `offre` TEXT NOT NULL, " +
+        "`date` INTEGER NOT NULL, `reponse` TEXT)"
+
+/** Version 6 : historique des recharges. Les données existantes sont conservées. */
+internal val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(SQL_CREER_RECHARGE)
     }
 }

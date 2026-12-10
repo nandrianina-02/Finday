@@ -43,7 +43,7 @@ class CardReader : Closeable {
         val lignes = resultat.textBlocks.flatMap { bloc ->
             bloc.lines.mapNotNull { ligne ->
                 val b = ligne.boundingBox ?: return@mapNotNull null
-                LigneLue(ligne.text, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
+                LigneLue(ligne.text, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), ligne.confidence)
             }
         }
         LectureCarte(resultat.text, lignes)

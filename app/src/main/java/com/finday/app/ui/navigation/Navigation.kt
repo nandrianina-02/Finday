@@ -115,6 +115,7 @@ object Routes {
     const val SCHEDULED = "scheduled"
     const val MONEY = "money"
     const val RECHARGE = "recharge"
+    const val RECHARGES_HISTORIQUE = "recharges_historique"
     const val STATS = "stats"
     const val STARRED = "starred"
     const val ENREGISTREMENTS = "enregistrements?numero={numero}"
@@ -177,6 +178,7 @@ class Navigator(val controller: NavHostController) {
     fun scheduled() = controller.navigate(Routes.SCHEDULED) { launchSingleTop = true }
     fun money() = controller.navigate(Routes.MONEY) { launchSingleTop = true }
     fun recharge() = controller.navigate(Routes.RECHARGE) { launchSingleTop = true }
+    fun historiqueRecharges() = controller.navigate(Routes.RECHARGES_HISTORIQUE) { launchSingleTop = true }
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
     fun joignables() = controller.navigate(Routes.JOIGNABLES) { launchSingleTop = true }
@@ -508,6 +510,7 @@ fun FindayNavHost(
                 composable(Routes.SCHEDULED) { ScheduledScreen() }
                 composable(Routes.MONEY) { MoneyScreen() }
                 composable(Routes.RECHARGE) { RechargeScreen() }
+                composable(Routes.RECHARGES_HISTORIQUE) { com.finday.app.ui.calls.HistoriqueRechargesScreen() }
                 composable(Routes.STATS) { StatsScreen() }
                 composable(Routes.STARRED) { StarredScreen() }
                 composable(Routes.JOIGNABLES) { com.finday.app.ui.contacts.JoignablesScreen() }
