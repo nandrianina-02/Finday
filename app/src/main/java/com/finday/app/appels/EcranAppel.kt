@@ -95,16 +95,17 @@ fun EcranAppel(onFinish: () -> Unit, repondreAuto: Boolean = false) {
     Surface(color = FindayTheme.colors.callBackground, contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxSize()) {
         val a = appel
         if (a != null) {
+            // Le fondu ne marque que le passage de la sonnerie à l'appel. Les étapes suivantes
+            // (appel, sonne, connexion, en cours) ne changent que le statut et les boutons :
+            // refaire un fondu de tout l'écran, photo et nom compris, faisait clignoter l'écran.
+            val sonne = a.etat == EtatAppel.ENTRANT && !a.accepte
             AnimatedContent(
-                targetState = a.etat to a.accepte,
+                targetState = sonne,
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
                 label = "ecran_appel_internet",
-            ) { (etat, _) ->
+            ) { entrant ->
                 Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                    when {
-                        etat == EtatAppel.ENTRANT && !a.accepte -> Entrant(a, repondreAuto)
-                        else -> EnCours(a.copy(etat = etat))
-                    }
+                    if (entrant) Entrant(a, repondreAuto) else EnCours(a)
                 }
             }
         }

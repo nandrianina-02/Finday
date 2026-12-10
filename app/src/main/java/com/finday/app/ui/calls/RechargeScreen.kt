@@ -16,6 +16,11 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,13 +37,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -52,15 +54,18 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +86,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -91,9 +95,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
+import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.PermissionRequest
+import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Operator
@@ -152,6 +158,7 @@ private sealed interface Etat {
  * appels ou Internet, la personne choisit. Le code n'est ni enregistré ni
  * journalisé (CDC 17).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("MissingPermission")
 @Composable
 fun RechargeScreen() {
@@ -374,9 +381,45 @@ fun RechargeScreen() {
         envoyer(code, Operator.AIRTEL, if (usage == UsageAirtel.CREDIT) null else usage.modele, type)
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Même charpente que les autres écrans : barre du haut sur le cadre, feuille arrondie
+    // portant l'aperçu de la caméra puis, sous un filet, le panneau de l'étape en cours.
+    Scaffold(
+        containerColor = FindayTheme.colors.frame,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.recharge_title), modifier = Modifier.semantics { heading() }) },
+                navigationIcon = {
+                    IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        haptics.tap()
+                        nav.historiqueRecharges()
+                    }) {
+                        Icon(Icons.Rounded.History, stringResource(R.string.recharge_historique_titre))
+                    }
+                    if (camera.granted) {
+                        IconButton(onClick = {
+                            lampe = !lampe
+                            haptics.tap()
+                            cameraActive?.cameraControl?.enableTorch(lampe)
+                        }) {
+                            Icon(
+                                if (lampe) Icons.Rounded.FlashlightOff else Icons.Rounded.FlashlightOn,
+                                stringResource(R.string.recharge_torch),
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
+            )
+        },
+    ) { marges ->
+    SheetBox(Modifier.padding(marges).padding(bottom = 6.dp).fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black)) {
         when {
-            !camera.granted -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            !camera.granted -> Box(Modifier.fillMaxSize().background(FindayTheme.colors.sheet)) {
                 PermissionRequest(
                     icon = Icons.Rounded.PhotoCamera,
                     title = stringResource(R.string.recharge_camera_title),
@@ -387,7 +430,13 @@ fun RechargeScreen() {
             else -> {
                 AndroidView(
                     modifier = Modifier.fillMaxSize().onSizeChanged { tailleVue.set(Size(it.width.toFloat(), it.height.toFloat())) },
-                    factory = { ctx -> PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } },
+                    factory = { ctx ->
+                        PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            // TextureView plutôt que SurfaceView : seule elle suit l'arrondi de la feuille.
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                        }
+                    },
                     update = { vue ->
                         if (vue.tag == null) {
                             vue.tag = true
@@ -463,61 +512,31 @@ fun RechargeScreen() {
                 Viseur(lecture = etat == Etat.Lecture)
             }
         }
+    }
+        HorizontalDivider(thickness = 0.6.dp)
 
-        // Barre du haut : retour, titre, lampe.
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { nav.back() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
-            }
-            Text(
-                stringResource(R.string.recharge_title),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            IconButton(onClick = {
-                haptics.tap()
-                nav.historiqueRecharges()
-            }) {
-                Icon(Icons.Rounded.History, stringResource(R.string.recharge_historique_titre), tint = Color.White)
-            }
-            if (camera.granted) {
-                IconButton(onClick = {
-                    lampe = !lampe
-                    haptics.tap()
-                    cameraActive?.cameraControl?.enableTorch(lampe)
-                }) {
-                    Icon(
-                        if (lampe) Icons.Rounded.FlashlightOff else Icons.Rounded.FlashlightOn,
-                        stringResource(R.string.recharge_torch),
-                        tint = Color.White,
-                    )
-                }
-            }
-        }
-
-        // Panneau du bas : consigne, puis code lu et réponse de l'opérateur.
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-        ) {
+        // Panneau : consigne, puis code lu, choix et réponse de l'opérateur. Un fondu court
+        // accompagne le passage d'une étape à l'autre, au lieu d'un changement d'un coup ;
+        // à l'intérieur d'une étape (réponse d'une offre), rien ne rejoue.
+        AnimatedContent(
+            targetState = etat,
+            contentKey = { it::class },
+            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+            label = "etape_recharge",
+            modifier = Modifier.fillMaxWidth(),
+        ) { e ->
             Column(
-                Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
-                when (val e = etat) {
+                when (e) {
                     Etat.Lecture -> {
-                        Text(stringResource(R.string.recharge_hint), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.recharge_hint), style = MaterialTheme.typography.bodyLarge)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             stringResource(R.string.recharge_privacy),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
                         )
                     }
                     is Etat.Verif -> {
@@ -526,7 +545,6 @@ fun RechargeScreen() {
                         Text(
                             stringResource(R.string.recharge_verify, e.operateur.label),
                             style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
                         )
                     }
                     is Etat.Choix -> {
@@ -591,6 +609,8 @@ fun RechargeScreen() {
                 }
             }
         }
+    }
+    }
     }
 
     // Code affiché un instant, puis envoi automatique. Quitter l'écran annule la tâche : rien ne part.
@@ -686,10 +706,11 @@ fun RechargeScreen() {
 private fun CodeAffiche(code: String) {
     Text(stringResource(R.string.recharge_found), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     Text(
-        code.chunked(4).joinToString(" "),
+        // Groupes de cinq pour un code Airtel (15 chiffres), comme imprimés sur la carte : la
+        // comparaison des yeux est immédiate. Groupes de quatre sinon.
+        code.chunked(if (code.length == 15) 5 else 4).joinToString(" "),
         style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", letterSpacing = 1.sp),
         fontWeight = FontWeight.SemiBold,
-        textAlign = TextAlign.Center,
     )
 }
 
@@ -699,6 +720,9 @@ private fun Viseur(lecture: Boolean) {
     val t = rememberInfiniteTransition(label = "viseur")
     val p = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "balayage")
     val accent = MaterialTheme.colorScheme.primary
+    // Code trouvé : le cadre passe à la couleur d'accent en fondu court, en même temps
+    // que la vibration de confirmation, au lieu de changer d'un coup.
+    val couleurCadre by animateColorAsState(if (lecture) Color.White else accent, tween(200), label = "cadre")
     Canvas(Modifier.fillMaxSize()) {
         val l = size.width * CADRE_GAUCHE
         val h = size.height * CADRE_HAUT
@@ -710,7 +734,7 @@ private fun Viseur(lecture: Boolean) {
         drawRect(voile, Offset(0f, h), Size(l, ht))
         drawRect(voile, Offset(l + w, h), Size(size.width - l - w, ht))
         drawRoundRect(
-            color = if (lecture) Color.White else accent,
+            color = couleurCadre,
             topLeft = Offset(l, h),
             size = Size(w, ht),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f, 18f),
