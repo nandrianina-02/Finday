@@ -110,6 +110,17 @@ import com.finday.app.core.ui.rememberCallLauncher
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.core.util.UssdMenus
+import com.finday.app.core.util.CurseurSaisie
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextLayoutResult
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.sim.Sim
 import com.finday.app.ui.navigation.LocalNavigator
@@ -256,6 +267,24 @@ fun DialerScreen(number: String?) {
     val permAppel = rememberPermissionState(arrayOf(android.Manifest.permission.CALL_PHONE))
 
     var saisie by rememberSaveable { mutableStateOf(number?.let { PhoneNumbers.sanitizeDialString(it) }.orEmpty()) }
+    // Curseur dans la saisie : null = en fin de saisie, il suit la frappe. Un toucher
+    // sur le numéro le place pour corriger un chiffre au milieu.
+    var curseur by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun position() = (curseur ?: saisie.length).coerceIn(0, saisie.length)
+    fun inserer(texte: String) {
+        val (nouvelle, p) = CurseurSaisie.inserer(saisie, position(), texte, MAX_SAISIE)
+        saisie = nouvelle
+        if (curseur != null) curseur = p
+    }
+    fun effacer() {
+        val (nouvelle, p) = CurseurSaisie.effacer(saisie, position())
+        saisie = nouvelle
+        if (curseur != null) curseur = p
+    }
+    fun remplacer(texte: String) {
+        saisie = texte
+        curseur = null
+    }
     var ussd by remember { mutableStateOf<UssdState?>(null) }
     var ussdCode by remember { mutableStateOf("") }
     var ussdSim by remember { mutableStateOf<Sim?>(null) }
@@ -296,7 +325,7 @@ fun DialerScreen(number: String?) {
         if (audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
             toneOf(c[0])?.let { t -> runCatching { tonalites?.startTone(t, 120) } }
         }
-        if (saisie.length < 40) saisie += c
+        inserer(c)
     }
 
     /**
@@ -317,15 +346,23 @@ fun DialerScreen(number: String?) {
             menuSysteme(code, sim)
             return
         }
-        ussd = UssdState.Running
-        sendUssd(context, code, sim) { etat ->
-            // Pas de réponse lisible : c'est presque toujours un menu, que le
-            // système sait afficher. On l'ouvre au lieu d'afficher une erreur.
-            if (etat is UssdState.Failure && etat.message == R.string.call_ussd_failed) {
+        scope.launch {
+            // Code qui attend une confirmation (achat d'offre Yas, ou code appris) :
+            // fenêtre du système directement, sinon le choix « 1 / 0 » n'arrive jamais.
+            if (UssdMenus.parSysteme(code, container.prefs.ussdMenus())) {
                 menuSysteme(code, sim)
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.call_ussd_opened_menu)) }
-            } else {
-                ussd = etat
+                return@launch
+            }
+            ussd = UssdState.Running
+            sendUssd(context, code, sim) { etat ->
+                // Pas de réponse lisible : c'est presque toujours un menu, que le
+                // système sait afficher. On l'ouvre au lieu d'afficher une erreur.
+                if (etat is UssdState.Failure && etat.message == R.string.call_ussd_failed) {
+                    menuSysteme(code, sim)
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.call_ussd_opened_menu)) }
+                } else {
+                    ussd = etat
+                }
             }
         }
     }
@@ -356,7 +393,7 @@ fun DialerScreen(number: String?) {
         val n = saisie.trim()
         if (n.isEmpty()) {
             // Comme sur les claviers usuels : un appui sur Appeler à vide rappelle le dernier numéro composé.
-            recents.firstOrNull()?.let { saisie = it.number }
+            recents.firstOrNull()?.let { remplacer(it.number) }
             return
         }
         if (isSingleShotUssd(n)) {
@@ -392,7 +429,7 @@ fun DialerScreen(number: String?) {
                     if (clipboard.hasText()) {
                         IconButton(onClick = {
                             val colle = clipboard.getText()?.text?.let { PhoneNumbers.sanitizeDialString(it) }.orEmpty()
-                            if (colle.isNotEmpty()) saisie = (saisie + colle).take(40)
+                            if (colle.isNotEmpty()) inserer(colle)
                         }) { Icon(Icons.Rounded.ContentPaste, stringResource(R.string.call_dial_paste)) }
                     }
                 },
@@ -415,7 +452,7 @@ fun DialerScreen(number: String?) {
                             ) {
                                 mobileMoneyFor(simsPresentes).forEach { (nom, code) ->
                                     AssistChip(
-                                        onClick = { haptic.tap(); saisie = code; composer() },
+                                        onClick = { haptic.tap(); remplacer(code); composer() },
                                         label = { Text(nom + "  " + code) },
                                         leadingIcon = { Icon(Icons.Rounded.AccountBalanceWallet, null, Modifier.size(18.dp)) },
                                     )
@@ -438,7 +475,7 @@ fun DialerScreen(number: String?) {
                                 subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + quand else quand,
                                 leading = { Avatar(e.name, e.number, e.photoUri, size = 40.dp) },
                                 modifier = Modifier.animateItem().revealOnScroll(),
-                                onClick = { haptic.tap(); saisie = PhoneNumbers.sanitizeDialString(e.number) },
+                                onClick = { haptic.tap(); remplacer(PhoneNumbers.sanitizeDialString(e.number)) },
                                 trailing = {
                                     CallTypeIcon(e.type, Modifier.size(18.dp))
                                     IconButton(onClick = { haptic.tap(); appelerAvecSim(e.number) }) {
@@ -475,15 +512,27 @@ fun DialerScreen(number: String?) {
                     saisie.length <= 15 -> 28.sp
                     else -> 22.sp
                 }
-                Text(
-                    if (saisie.isEmpty()) stringResource(R.string.call_dial_hint) else PhoneNumbers.pretty(saisie),
-                    style = TextStyle(fontSize = taille, fontFeatureSettings = "tnum", fontWeight = FontWeight.Normal),
-                    color = if (saisie.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                )
+                if (saisie.isEmpty()) {
+                    Text(
+                        stringResource(R.string.call_dial_hint),
+                        style = TextStyle(fontSize = taille, fontFeatureSettings = "tnum", fontWeight = FontWeight.Normal),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    )
+                } else {
+                    SaisieAvecCurseur(
+                        saisie = saisie,
+                        curseur = curseur,
+                        style = TextStyle(fontSize = taille, fontFeatureSettings = "tnum", fontWeight = FontWeight.Normal),
+                        onPlacer = { p ->
+                            haptic.tap()
+                            curseur = p.takeIf { it < saisie.length }
+                        },
+                    )
+                }
                 // Nom du contact et opérateur du numéro saisi (« Yas », « Orange »…).
                 Row(Modifier.heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -527,7 +576,7 @@ fun DialerScreen(number: String?) {
                                 letters = lettres,
                                 onClick = { taper(chiffre) },
                                 onLongClick = when (chiffre) {
-                                    "0" -> { { haptic.longPress(); if (saisie.length < 40) saisie += "+" } }
+                                    "0" -> { { haptic.longPress(); inserer("+") } }
                                     "1" -> { { haptic.longPress(); messagerieVocale() } }
                                     else -> null
                                 },
@@ -591,11 +640,11 @@ fun DialerScreen(number: String?) {
                                 .combinedClickable(
                                     onClick = {
                                         haptic.tap()
-                                        saisie = saisie.dropLast(1)
+                                        effacer()
                                     },
                                     onLongClick = {
                                         haptic.longPress()
-                                        saisie = ""
+                                        remplacer("")
                                     },
                                 )
                                 .padding(16.dp),
@@ -624,7 +673,10 @@ fun DialerScreen(number: String?) {
             onCopy = { t -> Actions.copy(context, t, sensitive = true) },
             onInteractive = {
                 ussd = null
-                Actions.placeCall(context, ussdCode, ussdSim?.account)
+                val code = ussdCode
+                // Il fallait répondre à ce code : la prochaine fois, fenêtre du système d'emblée.
+                container.scope.launch { container.prefs.retenirUssdMenu(code) }
+                Actions.placeCall(context, code, ussdSim?.account)
             },
             onDismiss = {
                 ussd = null
@@ -632,6 +684,62 @@ fun DialerScreen(number: String?) {
             },
         )
     }
+}
+
+private const val MAX_SAISIE = 40
+
+/**
+ * Numéro tapé, avec un curseur clignotant. Un toucher place le curseur à
+ * l'endroit visé : le chiffre suivant s'y insère, l'effacement retire celui
+ * qui le précède. Sans toucher, le curseur reste en fin de saisie.
+ */
+@Composable
+private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, onPlacer: (Int) -> Unit) {
+    val affiche = CurseurSaisie.affichage(saisie, PhoneNumbers.pretty(saisie))
+    val position = CurseurSaisie.versAffichage(affiche, (curseur ?: saisie.length).coerceIn(0, saisie.length))
+    var mise by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val couleurCurseur = MaterialTheme.colorScheme.primary
+    // Clignotement franc, comme un champ de saisie : visible une demi-seconde, éteint une demi-seconde.
+    val clignote = rememberInfiniteTransition(label = "curseur")
+    val visible by clignote.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = 1000
+                1f at 0
+                1f at 499
+                0f at 500
+                0f at 999
+            },
+        ),
+        label = "clignotement",
+    )
+    Text(
+        affiche,
+        style = style,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        textAlign = TextAlign.Center,
+        onTextLayout = { mise = it },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .pointerInput(affiche) {
+                detectTapGestures { o ->
+                    val m = mise ?: return@detectTapGestures
+                    onPlacer(CurseurSaisie.versBrut(affiche, m.getOffsetForPosition(o)))
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                val m = mise ?: return@drawWithContent
+                if (visible < 0.5f) return@drawWithContent
+                val r = m.getCursorRect(position.coerceIn(0, affiche.length))
+                val x = r.left + 1.dp.toPx()
+                drawLine(couleurCurseur, Offset(x, r.top + 3.dp.toPx()), Offset(x, r.bottom - 3.dp.toPx()), strokeWidth = 2.dp.toPx())
+            },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

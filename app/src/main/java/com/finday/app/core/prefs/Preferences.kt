@@ -15,6 +15,7 @@ import com.finday.app.core.enregistrement.ModeAuto
 import com.finday.app.core.theme.Accent
 import com.finday.app.core.theme.ChatStyle
 import com.finday.app.core.theme.ThemeMode
+import com.finday.app.core.util.UssdMenus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -277,6 +278,27 @@ class Preferences(private val context: Context) {
             val id = k.name.removePrefix("chat_style_").takeIf { k.name.startsWith("chat_style_") }?.toLongOrNull()
             if (id != null && v is String) id to v else null
         }.toMap()
+
+    private val ussdMenus = stringPreferencesKey("ussd_menus")
+
+    /**
+     * Codes USSD qui ouvrent un menu à valider (« 1 pour confirmer ») : Android ne
+     * laisse pas une application y répondre, ils passent par la fenêtre du système.
+     */
+    suspend fun ussdMenus(): Set<String> =
+        context.dataStore.data.first()[ussdMenus]?.split('|')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    /**
+     * Retient un code menant à un menu. Jamais un code portant un numéro de carte
+     * ou un code secret (CDC 17) : seuls les codes de service courts sont gardés.
+     */
+    suspend fun retenirUssdMenu(code: String) {
+        if (!UssdMenus.retenable(code)) return
+        context.dataStore.edit { p ->
+            val actuels = p[ussdMenus]?.split('|')?.filter { it.isNotEmpty() }.orEmpty()
+            p[ussdMenus] = (actuels - code + code).takeLast(UssdMenus.MAX).joinToString("|")
+        }
+    }
 
     /** Photos de fond encore utilisées par un style. */
     suspend fun usedChatPhotos(): Set<String> = context.dataStore.data.first().asMap()
