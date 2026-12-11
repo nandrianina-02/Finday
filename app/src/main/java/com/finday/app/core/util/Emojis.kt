@@ -38,11 +38,17 @@ object Emojis {
      * entre 1 et [MAX_EN_GRAND] ; sinon null. Un caractère d'une autre nature,
      * même un seul, rend le message ordinaire.
      */
-    fun enGrand(texte: String): Int? {
+    fun enGrand(texte: String): Int? = decouper(texte)?.size
+
+    /**
+     * Émojis de [texte], un par élément (une famille ou un drapeau compte pour un),
+     * si le message n'est fait que de 1 à [MAX_EN_GRAND] émojis ; sinon null.
+     */
+    fun decouper(texte: String): List<String>? {
         val points = texte.trim().codePoints().toArray()
         if (points.isEmpty()) return null
+        val emojis = ArrayList<String>(MAX_EN_GRAND)
         var i = 0
-        var nombre = 0
         while (i < points.size) {
             val c = points[i]
             if (Character.isWhitespace(c)) {
@@ -50,12 +56,64 @@ object Emojis {
                 continue
             }
             val fin = finEmoji(points, i) ?: return null
-            nombre++
-            if (nombre > MAX_EN_GRAND) return null
+            if (emojis.size == MAX_EN_GRAND) return null
+            emojis += String(points, i, fin - i)
             i = fin
         }
-        return nombre.takeIf { it > 0 }
+        return emojis.takeIf { it.isNotEmpty() }
     }
+
+    /**
+     * Noms possibles de l'animation Noto d'un émoji (points de code en hexadécimal
+     * joints par « _ »). Le catalogue de Google nomme certains émojis avec le
+     * sélecteur VS16 et d'autres sans : on essaie les deux, dans cet ordre.
+     */
+    fun codesNoto(emoji: String): List<String> {
+        val points = emoji.codePoints().toArray()
+        val complet = points.joinToString("_") { Integer.toHexString(it) }
+        val sansVs16 = points.filter { it != VS16 }.joinToString("_") { Integer.toHexString(it) }
+        return listOf(complet, sansVs16).filter { it.isNotEmpty() }.distinct()
+    }
+
+    /**
+     * Famille d'un émoji, qui décide de son animation de repli : un cœur bat, une
+     * main salue, une flamme vacille. Seul le premier point de code compte, ce
+     * qui range un cœur coloré ou une main teintée avec leur forme de base.
+     */
+    fun famille(emoji: String): FamilleEmoji {
+        val c = emoji.codePointAt(0)
+        return when {
+            // Le coeur brisé est rangé avec les larmes avant la plage des coeurs qui le contient.
+            c in LARMES -> FamilleEmoji.LARMES
+            c in COEURS || c in 0x1F493..0x1F49F || c in 0x1FA75..0x1FA77 -> FamilleEmoji.COEUR
+            c in RIRES -> FamilleEmoji.RIRE
+            c in COLERE -> FamilleEmoji.FEU
+            c in MAINS || c in 0x1F446..0x1F44F || c in 0x1FAF0..0x1FAF8 -> FamilleEmoji.MAIN
+            c in FETE -> FamilleEmoji.FETE
+            c in 0x1F600..0x1F64F || c in 0x1F910..0x1F92F || c in 0x1F970..0x1F97F ||
+                c in 0x1FAE0..0x1FAE8 || c == 0x1F9D0 || c == 0x263A -> FamilleEmoji.VISAGE
+            c in 0x1F400..0x1F43F || c in 0x1F980..0x1F9AE || c == 0x1F54A -> FamilleEmoji.ANIMAL
+            else -> FamilleEmoji.AUTRE
+        }
+    }
+
+    private val COEURS = setOf(
+        0x2764, 0x2763, 0x1F9E1, 0x1F90D, 0x1F90E, 0x1F5A4, 0x1F48C, 0x1F48B,
+        0x1F60D, 0x1F618, 0x1F970, 0x1F63B, 0x1F498,
+    )
+    private val RIRES = setOf(0x1F602, 0x1F923, 0x1F606, 0x1F605, 0x1F604, 0x1F601, 0x1F639, 0x1F638)
+    private val LARMES = setOf(
+        0x1F622, 0x1F62D, 0x1F625, 0x1F61E, 0x1F614, 0x1F97A, 0x1F63F, 0x1F629, 0x1F62B, 0x1F613, 0x1F494,
+    )
+    private val COLERE = setOf(0x1F525, 0x1F4A5, 0x26A1, 0x1F4A2, 0x1F621, 0x1F620, 0x1F92C, 0x1F92F)
+    private val MAINS = setOf(
+        0x1F64C, 0x1F64F, 0x1F91D, 0x1F590, 0x270A, 0x270B, 0x270C, 0x1F918, 0x1F919, 0x1F91E,
+        0x1F91F, 0x1F4AA, 0x261D, 0x1F596, 0x1F932,
+    )
+    private val FETE = setOf(
+        0x1F389, 0x1F38A, 0x1F381, 0x1F382, 0x1F388, 0x1F973, 0x2728, 0x2B50, 0x1F31F, 0x1F4AB,
+        0x1F386, 0x1F387, 0x1F3C6, 0x1F947, 0x1F680,
+    )
 
     /** Indice qui suit l'émoji commençant en [debut], ou null si ce n'est pas un émoji. */
     private fun finEmoji(p: IntArray, debut: Int): Int? {
@@ -85,3 +143,6 @@ object Emojis {
         return j
     }
 }
+
+/** Famille d'émoji : chacune a son animation de repli (voir PosesEmoji). */
+enum class FamilleEmoji { COEUR, RIRE, LARMES, FEU, MAIN, FETE, VISAGE, ANIMAL, AUTRE }

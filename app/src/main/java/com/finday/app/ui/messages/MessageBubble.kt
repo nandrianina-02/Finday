@@ -315,12 +315,11 @@ internal fun MessageItem(
                 val fond = if (sortant) couleurs.bubbleSent else couleurs.bubbleReceived
                 val texte = if (sortant) couleurs.onBubbleSent else couleurs.onBubbleReceived
                 // Message fait seulement d'émojis, sans pièce jointe ni citation : en grand, sans bulle.
-                val enGrand = remember(m.body) { Emojis.enGrand(m.body) }
+                val enGrand = remember(m.body) { Emojis.decouper(m.body) }
                     ?.takeIf { !supprime && m.subject == null && m.parts.isEmpty() && !m.mmsPending && internet?.citation == null }
                 if (enGrand != null) {
                     EmojisEnGrand(
-                        texte = m.body.trim(),
-                        nombre = enGrand,
+                        emojis = enGrand,
                         cle = m.key,
                         liseret = liseret,
                         onLongClick = ouvrirMenu,

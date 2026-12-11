@@ -372,4 +372,6 @@
     <string name="set_update_install_ready">Installer la version téléchargée</string>
     <string name="set_sons_discussion">Sons dans les discussions</string>
     <string name="set_sons_discussion_text">Un son court à l\'envoi d\'un message et à l\'arrivée d\'un message dans la discussion ouverte</string>
+    <string name="set_about_credits">Crédits</string>
+    <string name="set_about_credits_text">Émojis animés : Noto Emoji Animation, Google, licence CC BY 4.0. Fonds en ligne : Lorem Picsum, photos Unsplash.</string>
 </resources>

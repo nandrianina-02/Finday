@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
@@ -180,6 +181,14 @@ internal fun AboutSection() {
                 subtitle = stringResource(R.string.chg_hint),
                 icon = Icons.Outlined.History,
                 onClick = { nav.settings(SettingsSections.CHANGELOG) },
+            )
+        }
+        item {
+            // Attribution exigée par la licence CC BY 4.0 des animations Noto.
+            SettingRow(
+                title = stringResource(R.string.set_about_credits),
+                subtitle = stringResource(R.string.set_about_credits_text),
+                icon = Icons.Outlined.EmojiEmotions,
             )
         }
         item { ListDivider() }

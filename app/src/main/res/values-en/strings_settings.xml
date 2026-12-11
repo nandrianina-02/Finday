@@ -352,4 +352,6 @@
     <string name="set_update_install_ready">Install the downloaded version</string>
     <string name="set_sons_discussion">Sounds in conversations</string>
     <string name="set_sons_discussion_text">A short sound when a message is sent and when one arrives in the open conversation</string>
+    <string name="set_about_credits">Credits</string>
+    <string name="set_about_credits_text">Animated emoji: Noto Emoji Animation, Google, CC BY 4.0 licence. Online backgrounds: Lorem Picsum, Unsplash photos.</string>
 </resources>

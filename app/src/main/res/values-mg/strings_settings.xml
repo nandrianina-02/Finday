@@ -352,4 +352,6 @@
     <string name="set_update_install_ready">Apetraho ilay dikan-teny efa nalaina</string>
     <string name="set_sons_discussion">Feo amin\'ny resaka</string>
     <string name="set_sons_discussion_text">Feo fohy rehefa alefa ny hafatra sy rehefa tonga ny hafatra ao anaty resaka misokatra</string>
+    <string name="set_about_credits">Fisaorana</string>
+    <string name="set_about_credits_text">Emoji mihetsika : Noto Emoji Animation, Google, fahazoan-dalana CC BY 4.0. Sary ambadika an-tserasera : Lorem Picsum, sary Unsplash.</string>
 </resources>
