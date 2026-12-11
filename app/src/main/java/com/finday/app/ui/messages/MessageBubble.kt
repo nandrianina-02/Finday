@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -523,12 +524,15 @@ internal fun MessageItem(
         }
 
         if (internet != null && gestes != null && internet.reactions.isNotEmpty()) {
+            // À cheval sur le bas de la bulle, côté de l'expéditeur : la réaction se lit comme
+            // attachée au message, pas comme une ligne de plus.
             RangeeReactions(
                 groupes = internet.reactions,
                 onToucher = { g ->
                     haptics.tap()
                     gestes.onReagir(if (g.mienne) null else g.code)
                 },
+                modifier = Modifier.offset(y = (-8).dp).padding(horizontal = 10.dp),
             )
         }
 

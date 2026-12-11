@@ -302,4 +302,6 @@
     <string name="agent_supprimer_texte">Finday messages will be removed from this phone. Future announcements will still arrive.</string>
     <string name="agent_vide_titre">No messages from Finday</string>
     <string name="agent_vide_texte">Finday news, updates and announcements will appear here.</string>
+    <string name="internet_notif_reaction">Reacted %1$s to “%2$s”</string>
+    <string name="internet_notif_reaction_sans_texte">Reacted %1$s to your message</string>
 </resources>

@@ -39,6 +39,12 @@ enum class EtatConnexion { HORS_LIGNE, CONNEXION, CONNECTE }
 /** En ligne, ou vu pour la dernière fois (null : la personne ne le montre pas). */
 data class Presence(val enLigne: Boolean, val vuLe: Long?)
 
+/** Réaction d'une autre personne à l'un de mes messages : de quoi bâtir une notification. */
+data class ReactionRecue(val conversation: String, val par: String, val message: String, val code: String, val texteMessage: String)
+
+/** Réactions gardées en attente de notification ; au-delà, les plus anciennes sont oubliées. */
+private const val MAX_REACTIONS_RETENUES = 50
+
 /**
  * Fin des messages en clair (FIN_DU_CLAIR, packages/shared) : un contenu en
  * clair daté d'après ne vient d'aucun appareil, le serveur refuse ces
@@ -427,14 +433,19 @@ class Messagerie(
      * message, vers les mêmes appareils. Faux si elle n'a pas pu partir :
      * l'appelant défait alors ce qu'il avait affiché.
      */
-    private suspend fun agir(conversation: String, contenu: JsonObject, urgence: String? = null): Boolean {
+    private suspend fun agir(conversation: String, contenu: JsonObject, urgence: String? = null, reveil: Boolean = false): Boolean {
         if (_connexion.value != EtatConnexion.CONNECTE) return false
         val id = UUID.randomUUID().toString()
         suspend fun partir(imposes: List<String>?): Boolean {
             val destination = destination(conversation, imposes)
             val chiffree = cles.verrou.withLock { chiffreur.chiffrer(destination, id, "action", contenu) }
-            // Indice de réveil en clair : le serveur sonne les téléphones fermés. Le contenu reste chiffré.
-            val enveloppe = if (urgence == null) chiffree else JsonObject(chiffree + ("urgence" to JsonPrimitive(urgence)))
+            // Indices de réveil en clair : le serveur sonne les téléphones fermés (urgence) ou
+            // réveille Finday sans rien annoncer (reveil, pour une réaction). Le contenu reste chiffré.
+            val enveloppe = when {
+                urgence != null -> JsonObject(chiffree + ("urgence" to JsonPrimitive(urgence)))
+                reveil -> JsonObject(chiffree + ("reveil" to JsonPrimitive(true)))
+                else -> chiffree
+            }
             envois.putIfAbsent(id, Envoi(0) { partir(it) })
             return brut(m = enveloppe)
         }
@@ -460,7 +471,8 @@ class Messagerie(
         if (_connexion.value != EtatConnexion.CONNECTE || msg.vrai("supprime")) return false
         val avant = msg.objet("reactions") ?: JsonObject(emptyMap())
         modifier(id) { it.avec("reactions", avant.avec(moi, code)) }
-        val ok = agir(msg.texte("conversation"), action("reaction", id) { avec("code", code?.let { JsonPrimitive(it) } ?: JsonNull) })
+        // Une réaction posée (pas retirée) réveille Finday chez l'auteur, qui en sera notifié.
+        val ok = agir(msg.texte("conversation"), action("reaction", id) { avec("code", code?.let { JsonPrimitive(it) } ?: JsonNull) }, reveil = code != null)
         if (!ok) modifier(id) { it.avec("reactions", avant) }
         return ok
     }
@@ -627,6 +639,12 @@ class Messagerie(
     /** Rafraîchit les noms des groupes (événement de groupe reçu) ; branché par le conteneur. */
     var rafraichirGroupes: (suspend () -> Unit)? = null
 
+    /** Réactions d'autres personnes à mes messages, en attente d'être notifiées. */
+    private val reactionsRecues = java.util.concurrent.ConcurrentLinkedQueue<ReactionRecue>()
+
+    /** Vide et rend les réactions retenues (synchronisation en arrière-plan). */
+    fun prendreReactions(): List<ReactionRecue> = generateSequence { reactionsRecues.poll() }.toList()
+
     private fun appliquerUne(e: JsonObject, groupesAChanger: MutableSet<String>) {
         when (e.texte("type")) {
             "message" -> {
@@ -676,11 +694,15 @@ class Messagerie(
             "reaction" -> {
                 val msg = base.message(e.texte("message")) ?: return
                 if (msg.texte("conversation") != e.texte("conversation") || msg.vrai("supprime")) return
-                val reactions = (msg.objet("reactions") ?: JsonObject(emptyMap())).let { r ->
-                    val code = e.texteOuNul("code")
-                    if (code != null) r.avec(e.texte("par"), code) else r.avec(e.texte("par"), null)
+                val par = e.texte("par")
+                val code = e.texteOuNul("code")
+                val avant = msg.objet("reactions") ?: JsonObject(emptyMap())
+                // Quelqu'un d'autre réagit à l'un de mes messages : retenu pour la notification.
+                if (code != null && par != moi && msg.texte("de") == moi && avant.texteOuNul(par) != code) {
+                    reactionsRecues.add(ReactionRecue(msg.texte("conversation"), par, msg.texte("id"), code, msg.texte("texte")))
+                    while (reactionsRecues.size > MAX_REACTIONS_RETENUES) reactionsRecues.poll()
                 }
-                base.ecrireMessage(msg.avec("reactions", reactions))
+                base.ecrireMessage(msg.avec("reactions", avant.avec(par, code)))
             }
             "suppression" -> {
                 val msg = base.message(e.texte("message")) ?: return

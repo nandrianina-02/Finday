@@ -1684,12 +1684,31 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             return@withLock emptyList()
         }
         val avant = e.base.nonLus(e.moi).map { it.texte("id") }.toSet()
+        // Réactions vues en temps réel, déjà sous les yeux : seules celles de cette synchronisation comptent.
+        e.messagerie.prendreReactions()
         val fini = e.messagerie.synchroniser()
         derniereSynchroComplete = fini
         Journal.event("internet_synchro", if (fini) "faite" else "echec_delai")
         // Clés prises sans vérification pour aller vite : la vérification se fait maintenant, la notification partie.
         if (verificationDue && !premierPlan) scope.launch { runCatching { preparerEspace(e) } }
-        e.base.nonLus(e.moi)
+        // Réactions à mes messages : une ligne « a réagi … à … » dans la notification de la discussion.
+        val reactions = e.messagerie.prendreReactions()
+            .filterNot { e.base.muette(it.conversation) }
+            .distinctBy { it.message to it.par }
+            .map { r ->
+                val groupe = r.conversation.takeIf { it.startsWith("g:") }?.removePrefix("g:")
+                val extrait = r.texteMessage.replace('\n', ' ').trim().let { if (it.length > 60) it.take(59).trimEnd() + "…" else it }
+                val texte = if (extrait.isEmpty()) {
+                    contexte.getString(R.string.internet_notif_reaction_sans_texte, ReactionsAffichees.caractere(r.code))
+                } else {
+                    contexte.getString(R.string.internet_notif_reaction, ReactionsAffichees.caractere(r.code), extrait)
+                }
+                MessageRecu(
+                    "reaction:${r.message}:${r.par}", r.par, e.annuaire.nomPersonne(r.par) ?: "", texte, System.currentTimeMillis(),
+                    groupeId = groupe, nomGroupe = groupe?.let { e.annuaire.nomGroupe(it) }.orEmpty(),
+                )
+            }
+        reactions + e.base.nonLus(e.moi)
             .filter { it.texte("id") !in avant && !it.vrai("indechiffrable") && it.texte("type").let { t -> t.isEmpty() || t == "texte" } }
             // Discussion en sourdine : le message est rangé, mais aucune notification ne part.
             .filterNot { e.base.muette(it.texte("conversation")) }

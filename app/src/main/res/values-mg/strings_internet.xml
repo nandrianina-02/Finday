@@ -302,4 +302,6 @@
     <string name="agent_supprimer_texte">Hofafana amin\'ity finday ity ny hafatr\'i Finday. Mbola ho tonga ihany ireo filazana manaraka.</string>
     <string name="agent_vide_titre">Tsy misy hafatra avy amin\'i Finday</string>
     <string name="agent_vide_texte">Eto no hiseho ny vaovao, fanavaozana ary filazan\'i Finday.</string>
+    <string name="internet_notif_reaction">Nametraka %1$s tamin\'ny « %2$s »</string>
+    <string name="internet_notif_reaction_sans_texte">Nametraka %1$s tamin\'ny hafatrao</string>
 </resources>

@@ -2,6 +2,11 @@ package com.finday.app.ui.messages
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.finday.app.core.theme.FindayTheme
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -206,11 +211,22 @@ internal fun CitationBloc(
 internal fun RangeeReactions(groupes: List<GroupeReaction>, onToucher: (GroupeReaction) -> Unit, modifier: Modifier = Modifier) {
     if (groupes.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.padding(top = 3.dp).animateContentSize(tween(180)), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val feuille = FindayTheme.colors.sheet
+    Row(modifier.animateContentSize(tween(180)), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         groupes.forEach { g ->
             val forme = RoundedCornerShape(12.dp)
+            // Petite entrée à l'arrivée d'une réaction ; une fois posée, elle ne bouge plus.
+            val echelle = remember(g.code) { Animatable(0.5f) }
+            LaunchedEffect(g.code) { echelle.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium)) }
             Row(
                 Modifier
+                    .graphicsLayer {
+                        scaleX = echelle.value
+                        scaleY = echelle.value
+                    }
+                    // Liseré à la couleur de la feuille : la pastille se détache de la bulle qu'elle chevauche.
+                    .border(2.dp, feuille, forme)
+                    .padding(2.dp)
                     .clip(forme)
                     .background(if (g.mienne) scheme.primaryContainer else scheme.surfaceContainerHigh)
                     .border(0.8.dp, if (g.mienne) scheme.primary else scheme.outlineVariant, forme)

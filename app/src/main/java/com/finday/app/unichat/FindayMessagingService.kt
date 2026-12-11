@@ -41,6 +41,8 @@ class FindayMessagingService : FirebaseMessagingService() {
         when (message.data["type"]) {
             // Une exception ici tuerait le processus de réception : le réveil est consigné et rien de plus.
             "message" -> runCatching { messageRecu(message.data) }.onFailure { Journal.event("internet_reveil", "echec_" + it.javaClass.simpleName) }
+            // Action marquée pour réveiller (réaction) : rien à annoncer d'avance, la synchronisation dira s'il y a lieu.
+            "action" -> runCatching { actionRecue() }.onFailure { Journal.event("internet_reveil", "echec_action_" + it.javaClass.simpleName) }
             // Offre d'appel Internet : la synchronisation la livre au gestionnaire d'appels, qui sonne.
             "appel" -> runCatching { appelRecu() }.onFailure { Journal.event("internet_reveil", "echec_appel_" + it.javaClass.simpleName) }
             // Réveil d'essai demandé depuis les réglages : affiché même Finday ouverte, c'est son seul objet.
@@ -82,6 +84,16 @@ class FindayMessagingService : FirebaseMessagingService() {
         if (annonce && cleAttente != null && !couverte && recus != null && internet.derniereSynchroComplete) {
             NotificationManagerCompat.from(this).cancel(identifiant(cleAttente))
         }
+    }
+
+    /** Réveil pour une action (réaction à l'un de mes messages) : synchronisation, puis notification s'il y a lieu. */
+    private fun actionRecue() {
+        val internet = applicationContext.app.internet
+        // Au premier plan, la réaction s'affiche déjà sur le message.
+        if (internet.auPremierPlan) return
+        Journal.event("internet_reveil", "action")
+        val recus = runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { internet.synchroniser(rapide = true) } }
+        if (!recus.isNullOrEmpty()) notifier(recus)
     }
 
     /** Clé d'une discussion pour les notifications : le groupe, ou l'expéditeur d'un message direct. */

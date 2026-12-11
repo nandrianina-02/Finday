@@ -303,4 +303,6 @@
     <string name="agent_supprimer_texte">Les messages de Finday seront effacés de ce téléphone. Les prochaines annonces arriveront normalement.</string>
     <string name="agent_vide_titre">Aucun message de Finday</string>
     <string name="agent_vide_texte">Les nouveautés, mises à jour et annonces de Finday s\'afficheront ici.</string>
+    <string name="internet_notif_reaction">A réagi %1$s à « %2$s »</string>
+    <string name="internet_notif_reaction_sans_texte">A réagi %1$s à votre message</string>
 </resources>
