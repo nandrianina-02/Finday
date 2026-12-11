@@ -718,7 +718,10 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
     var doigt by remember { mutableStateOf<Offset?>(null) }
     // Abscisse affichée du curseur : elle glisse vers sa place au lieu de sauter.
     val xCurseur = remember { Animatable(Float.NaN) }
-    val cible = mise?.takeIf { affiche.isNotEmpty() || position == 0 }?.getCursorRect(position.coerceIn(0, affiche.length))
+    // `mise` date de la mise en page précédente : son texte peut être plus court que
+    // `affiche` (2e chiffre tapé), donc la position se borne à SON texte.
+    val cible = mise?.takeIf { affiche.isNotEmpty() || position == 0 }
+        ?.let { it.getCursorRect(position.coerceIn(0, it.layoutInput.text.length)) }
     LaunchedEffect(cible?.left, doigt == null) {
         val c = cible ?: return@LaunchedEffect
         if (doigt != null) return@LaunchedEffect
@@ -809,7 +812,7 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
                     return@drawWithContent
                 }
                 if (visible < 0.5f) return@drawWithContent
-                val r = m.getCursorRect(position.coerceIn(0, affiche.length))
+                val r = m.getCursorRect(position.coerceIn(0, m.layoutInput.text.length))
                 val x = (if (xCurseur.value.isNaN()) r.left else xCurseur.value) + 1.dp.toPx()
                 drawLine(couleurCurseur, Offset(x, r.top + 3.dp.toPx()), Offset(x, r.bottom - 3.dp.toPx()), strokeWidth = epaisseur)
             },
