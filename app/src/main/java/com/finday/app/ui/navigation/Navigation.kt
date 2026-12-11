@@ -124,6 +124,8 @@ object Routes {
     const val AGENT = "agent"
     const val GROUP_INFO = "group_info/{id}"
     const val JOIGNABLES = "joignables"
+    const val APPELS_INTERNET = "appels_internet/{id}?nom={nom}"
+    const val PHOTO_APPEL = "photo_appel?cle={cle}&nom={nom}"
 
     val tabs = listOf(MESSAGES, CALLS, CONTACTS, SETTINGS)
 }
@@ -182,6 +184,10 @@ class Navigator(val controller: NavHostController) {
     fun stats() = controller.navigate(Routes.STATS) { launchSingleTop = true }
     fun starred() = controller.navigate(Routes.STARRED) { launchSingleTop = true }
     fun joignables() = controller.navigate(Routes.JOIGNABLES) { launchSingleTop = true }
+    /** Historique des appels Internet avec un compte : date, durée, données échangées. */
+    fun appelsInternet(utilisateurId: String, nom: String) = controller.navigate("appels_internet/${enc(utilisateurId)}?nom=${enc(nom)}")
+    /** Photo d'appel en plein écran : réglage général sans clé, ou celui d'un correspondant (tel:… ou net:…). */
+    fun photoAppel(cle: String? = null, nom: String? = null) = controller.navigate("photo_appel?cle=${enc(cle)}&nom=${enc(nom)}")
     /** Enregistrements d'appel ; avec un numéro, seulement ceux de ce correspondant. */
     fun enregistrements(numero: String? = null) = controller.navigate("enregistrements?numero=${enc(numero)}") { launchSingleTop = true }
     fun agent() = controller.navigate(Routes.AGENT) { launchSingleTop = true }
@@ -514,6 +520,30 @@ fun FindayNavHost(
                 composable(Routes.STATS) { StatsScreen() }
                 composable(Routes.STARRED) { StarredScreen() }
                 composable(Routes.JOIGNABLES) { com.finday.app.ui.contacts.JoignablesScreen() }
+                composable(
+                    Routes.APPELS_INTERNET,
+                    arguments = listOf(
+                        navArgument("id") { type = NavType.StringType },
+                        navArgument("nom") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { e ->
+                    com.finday.app.ui.calls.AppelsInternetScreen(
+                        utilisateurId = e.arguments?.getString("id").orEmpty(),
+                        nom = e.arguments?.getString("nom").orEmpty(),
+                    )
+                }
+                composable(
+                    Routes.PHOTO_APPEL,
+                    arguments = listOf(
+                        navArgument("cle") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("nom") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { e ->
+                    com.finday.app.ui.calls.PhotoAppelScreen(
+                        cle = e.arguments?.getString("cle")?.takeIf { it.isNotEmpty() },
+                        nom = e.arguments?.getString("nom")?.takeIf { it.isNotEmpty() },
+                    )
+                }
                 composable(
                     Routes.ENREGISTREMENTS,
                     arguments = listOf(navArgument("numero") { type = NavType.StringType; defaultValue = "" }),

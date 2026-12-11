@@ -69,6 +69,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.enregistrement.Enregistreur
+import com.finday.app.core.appel.FondPhotoAppel
+import com.finday.app.core.appel.HaloRespirant
+import com.finday.app.core.appel.OndesAppel
+import com.finday.app.core.appel.PhotosAppel
+import com.finday.app.core.appel.rememberPhotoAppel
+import com.finday.app.core.appel.sautAppel
+import com.finday.app.ui.calls.rememberContactFor
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Avatar
 import com.finday.app.ui.enregistrements.BoutonEnregistrement
@@ -104,7 +111,8 @@ fun EcranAppel(onFinish: () -> Unit, repondreAuto: Boolean = false) {
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
                 label = "ecran_appel_internet",
             ) { entrant ->
-                Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                // L'écran entrant pose lui-même les marges système : sa photo va jusqu'aux bords.
+                Box(Modifier.fillMaxSize().then(if (entrant) Modifier else Modifier.statusBarsPadding().navigationBarsPadding())) {
                     if (entrant) Entrant(a, repondreAuto) else EnCours(a)
                 }
             }
@@ -113,21 +121,46 @@ fun EcranAppel(onFinish: () -> Unit, repondreAuto: Boolean = false) {
 }
 
 @Composable
-private fun Entete(a: AppelInternet, statut: String, extra: @Composable () -> Unit = {}) {
+private fun Entete(
+    a: AppelInternet,
+    statut: String,
+    /** Photo plein écran derrière : texte blanc, et la photo remplace l'avatar rond. */
+    surPhoto: Boolean = false,
+    /** Photo du contact pour l'avatar rond, quand le compte a un numéro connu. */
+    photoContact: String? = null,
+    /** Ondes autour de l'avatar pendant que l'appel sonne. */
+    ondes: Boolean = false,
+    extra: @Composable () -> Unit = {},
+) {
+    val secondaire = if (surPhoto) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(statut, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(statut, style = MaterialTheme.typography.bodyLarge, color = secondaire)
         Spacer(Modifier.height(24.dp))
-        Avatar(name = a.nom, key = a.utilisateurId, size = 112.dp)
-        Spacer(Modifier.height(18.dp))
-        Text(a.nom, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (!surPhoto) {
+            Box(contentAlignment = Alignment.Center) {
+                if (ondes) OndesAppel(MaterialTheme.colorScheme.primary, 212.dp, 56.dp)
+                Avatar(name = a.nom, key = a.utilisateurId, photoUri = photoContact, size = 112.dp)
+            }
+            Spacer(Modifier.height(18.dp))
+        } else {
+            Spacer(Modifier.height(56.dp))
+        }
+        Text(
+            a.nom,
+            style = MaterialTheme.typography.headlineMedium,
+            color = if (surPhoto) Color.White else Color.Unspecified,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            Icon(Icons.Rounded.Lock, null, tint = secondaire, modifier = Modifier.size(14.dp))
             Spacer(Modifier.size(6.dp))
             Text(
                 stringResource(R.string.appel_chiffre),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaire,
             )
         }
         extra()
@@ -231,13 +264,22 @@ private fun SelecteurSortie(a: AppelInternet, fond: Color, contenu: Color) {
 }
 
 @Composable
-private fun Action(icone: ImageVector, libelle: String, fond: Color, contenu: Color, taille: Dp = 72.dp, onClick: () -> Unit) {
+private fun Action(
+    icone: ImageVector,
+    libelle: String,
+    fond: Color,
+    contenu: Color,
+    taille: Dp = 72.dp,
+    /** Couleur du libellé ; null : couleur secondaire du thème (blanc sur une photo plein écran). */
+    couleurLibelle: Color? = null,
+    onClick: () -> Unit,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(onClick = onClick, shape = CircleShape, color = fond, contentColor = contenu, modifier = Modifier.size(taille)) {
             Box(contentAlignment = Alignment.Center) { Icon(icone, contentDescription = libelle, modifier = Modifier.size(taille * 0.42f)) }
         }
         Spacer(Modifier.height(8.dp))
-        Text(libelle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics { })
+        Text(libelle, style = MaterialTheme.typography.labelMedium, color = couleurLibelle ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -259,14 +301,31 @@ private fun Entrant(a: AppelInternet, repondreAuto: Boolean) {
             Toast.makeText(context, R.string.appel_micro_refuse, Toast.LENGTH_LONG).show()
         }
     }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Photo plein écran : réglage du compte Internet, sinon du numéro qu'on lui connaît, sinon réglage général.
+    val numero = remember(a.utilisateurId) {
+        runCatching { context.app.internet.contactsInternet.value.values.firstOrNull { it.utilisateurId == a.utilisateurId }?.numero }.getOrNull()
+    }
+    val contact = rememberContactFor(numero)
+    val photo = rememberPhotoAppel(listOf(PhotosAppel.cleInternet(a.utilisateurId), PhotosAppel.cleTelephone(numero)), contact?.photoUri)
+    if (photo != null) FondPhotoAppel(photo)
+    val libelles = if (photo != null) Color.White else null
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(56.dp))
-        Entete(a, stringResource(R.string.appel_entrant))
+        Entete(a, stringResource(R.string.appel_entrant), surPhoto = photo != null, photoContact = contact?.photoUri, ondes = true)
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_refuser), FindayTheme.colors.callDecline, Color.White) { gestionnaire.refuser() }
-            Action(Icons.Rounded.Call, stringResource(R.string.appel_accepter), FindayTheme.colors.callAccept, Color.White) {
-                if (microAccorde(context)) gestionnaire.accepter() else explication = true
+            Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_refuser), FindayTheme.colors.callDecline, Color.White, couleurLibelle = libelles) {
+                gestionnaire.refuser()
+            }
+            Box(contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                    HaloRespirant(FindayTheme.colors.callAccept, 120.dp)
+                }
+                Box(Modifier.sautAppel()) {
+                    Action(Icons.Rounded.Call, stringResource(R.string.appel_accepter), FindayTheme.colors.callAccept, Color.White, couleurLibelle = libelles) {
+                        if (microAccorde(context)) gestionnaire.accepter() else explication = true
+                    }
+                }
             }
         }
         Spacer(Modifier.height(48.dp))
@@ -296,12 +355,15 @@ private fun EnCours(a: AppelInternet) {
         a.etat == EtatAppel.EN_COURS && a.reconnexion -> stringResource(R.string.appel_reconnexion)
         a.etat == EtatAppel.EN_COURS && (a.enAttente || a.attenteDistante) -> stringResource(R.string.appel_attente)
         a.etat == EtatAppel.EN_COURS && a.connecteLe != null -> Dates.chrono(((maintenant - a.connecteLe) / 1000).coerceAtLeast(0))
+        // Aucun téléphone du correspondant n'a encore sonné : on le dit, l'appel continue d'essayer.
+        a.etat == EtatAppel.SORTANT && a.pasEncoreJoignable -> stringResource(R.string.appel_pas_encore_joignable)
         a.etat == EtatAppel.SORTANT -> stringResource(R.string.appel_sortant)
         a.etat == EtatAppel.SONNE -> stringResource(R.string.appel_sonne)
         a.etat == EtatAppel.ENTRANT -> stringResource(R.string.appel_connexion)
         a.etat == EtatAppel.TERMINE -> stringResource(R.string.appel_termine)
         a.etat == EtatAppel.REFUSE -> stringResource(R.string.appel_refuse)
         a.etat == EtatAppel.OCCUPE -> stringResource(R.string.appel_occupe)
+        a.etat == EtatAppel.INJOIGNABLE -> stringResource(R.string.appel_injoignable)
         else -> stringResource(R.string.appel_echec)
     }
     val actif = !a.etat.termine
@@ -318,6 +380,15 @@ private fun EnCours(a: AppelInternet) {
         Entete(a, statut) {
             if (actif && a.etat == EtatAppel.EN_COURS && a.code != null) CodeVerification(a.code)
             if (a.etat.termine && a.connecteLe != null) Bilan(a)
+            if (a.etat == EtatAppel.INJOIGNABLE || (a.etat == EtatAppel.SORTANT && a.pasEncoreJoignable)) {
+                Text(
+                    stringResource(R.string.appel_injoignable_aide),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
         }
         if (a.etat == EtatAppel.EN_COURS && (actif || enregistre)) {
             Spacer(Modifier.height(16.dp))

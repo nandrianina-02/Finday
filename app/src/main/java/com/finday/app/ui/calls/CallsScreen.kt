@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -55,8 +56,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import com.finday.app.core.ui.Actions
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
@@ -120,6 +119,8 @@ import com.finday.app.core.ui.rememberCallLauncher
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.unichat.AdresseInterne
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.Wifi
 import com.finday.app.appels.IssueAppel
 import com.finday.app.appels.fusionnerParDate
@@ -156,10 +157,19 @@ private enum class TypeFilter(val label: Int) {
 }
 
 /** Type d'appel du journal GSM le plus proche de l'issue d'un appel Internet, pour le filtre et le pictogramme. */
-private fun typeDe(e: AppelInternetJournal): CallType = when (IssueAppel.depuis(e.issue)) {
+internal fun typeDe(e: AppelInternetJournal): CallType = when (IssueAppel.depuis(e.issue)) {
     IssueAppel.MANQUE -> CallType.MISSED
     IssueAppel.REFUSE -> CallType.REJECTED
     else -> if (e.sortant) CallType.OUTGOING else CallType.INCOMING
+}
+
+/** Libellé de l'issue d'un appel Internet : manqué, refusé, échec, injoignable, entrant ou sortant. */
+internal fun libelleIssueInternet(e: AppelInternetJournal): Int = when (IssueAppel.depuis(e.issue)) {
+    IssueAppel.MANQUE -> R.string.call_type_missed
+    IssueAppel.REFUSE -> R.string.call_type_rejected
+    IssueAppel.ECHEC -> R.string.call_internet_echec
+    IssueAppel.INJOIGNABLE -> R.string.call_internet_injoignable
+    IssueAppel.TERMINE -> if (e.sortant) R.string.call_type_outgoing else R.string.call_type_incoming
 }
 
 /** Ce que l'onglet Appels affiche : un groupe d'appels GSM, ou un appel Internet. */
@@ -216,7 +226,7 @@ fun CallsScreen() {
     var periode by rememberSaveable { mutableStateOf(Period.ALL) }
     var selection by remember { mutableStateOf(setOf<Long>()) }
     // Appel dont le volet d'actions est déplié ; un seul à la fois, comme un accordéon.
-    var ouvert by rememberSaveable { mutableStateOf<Long?>(null) }
+    var ouvert by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmer by remember { mutableStateOf(false) }
     var surlignes by remember { mutableStateOf(setOf<Long>()) }
     val haptics = rememberHaptics()
@@ -247,6 +257,8 @@ fun CallsScreen() {
     // Appels voix par Internet : le système ne les connaît pas, ils se mêlent aux appels GSM par date.
     val internets by remember { container.db.appelsInternet().observe(500) }.collectAsStateWithLifecycle(emptyList())
     val rappelerInternet = rememberAppelInternet()
+    // Numéros connus des comptes Internet : fiche, message, rappel et copie pour leurs appels.
+    val joignables by container.internet.contactsInternet.collectAsStateWithLifecycle()
     var surlignesInternet by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(internets) {
         val nouveaux = internets.filter { it.nouveau }.map { it.id }
@@ -503,13 +515,61 @@ fun CallsScreen() {
                     items(lignes, key = { it.key }, contentType = { if (it is Ligne.Jour) 0 else 1 }) { l ->
                         when (l) {
                             is Ligne.Jour -> SectionHeader(l.label, Modifier.animateItem().revealOnScroll())
-                            is Ligne.Internet -> InternetRow(
-                                e = l.e,
-                                highlighted = l.e.id in surlignesInternet,
-                                modifier = Modifier.animateItem().revealOnScroll(),
-                                // Un toucher rappelle par Internet ; la sélection (suppression) ne concerne que le journal GSM.
-                                onClick = { if (selection.isEmpty()) rappelerInternet(l.e.utilisateurId, l.e.nom) },
-                            )
+                            is Ligne.Internet -> {
+                                val e = l.e
+                                val numero = remember(joignables, e.utilisateurId) {
+                                    joignables.filterValues { it.utilisateurId == e.utilisateurId }.keys.minOrNull()
+                                }
+                                val contact = numero?.let { index.find(it) }
+                                val rappelerParInternet = { haptics.tap(); rappelerInternet(e.utilisateurId, e.nom) }
+                                InternetRow(
+                                    e = e,
+                                    highlighted = e.id in surlignesInternet,
+                                    modifier = Modifier.animateItem().revealOnScroll(),
+                                    // Comme un appel GSM : le toucher déplie les actions ; la sélection ne concerne que le journal GSM.
+                                    onClick = {
+                                        if (selection.isEmpty()) {
+                                            haptics.tap()
+                                            ouvert = if (ouvert == l.key) null else l.key
+                                        }
+                                    },
+                                    ouvert = ouvert == l.key && selection.isEmpty(),
+                                    actions = ActionsAppel(
+                                        appeler = rappelerParInternet,
+                                        liste = listOfNotNull(
+                                            ActionVolet(Icons.Rounded.Wifi, stringResource(R.string.call_action_appel_internet), rappelerParInternet),
+                                            ActionVolet(Icons.Rounded.Sms, stringResource(R.string.common_message)) {
+                                                navigator.conversationWith(numero ?: AdresseInterne.compte(e.utilisateurId))
+                                            },
+                                            ActionVolet(Icons.Rounded.History, stringResource(R.string.call_action_historique)) {
+                                                navigator.appelsInternet(e.utilisateurId, contact?.name ?: e.nom)
+                                            },
+                                            when {
+                                                contact != null -> ActionVolet(Icons.Rounded.Person, stringResource(R.string.call_action_fiche)) { navigator.contact(contact.id) }
+                                                numero != null -> ActionVolet(Icons.Rounded.PersonAdd, stringResource(R.string.call_action_ajouter)) {
+                                                    navigator.editContact(number = numero)
+                                                }
+                                                else -> null
+                                            },
+                                            numero?.let { n ->
+                                                ActionVolet(Icons.Rounded.Call, stringResource(R.string.call_action_appel_telephone)) { haptics.tap(); appeler(n) }
+                                            },
+                                            numero?.let { n ->
+                                                ActionVolet(Icons.Rounded.AlarmAdd, stringResource(R.string.call_action_rappel)) {
+                                                    haptics.tap()
+                                                    aRappeler = n to (contact?.name ?: e.nom)
+                                                }
+                                            },
+                                            numero?.let { n ->
+                                                ActionVolet(Icons.Rounded.ContentCopy, stringResource(R.string.common_copy)) {
+                                                    Actions.copy(context, n)
+                                                    scope.launch { snackbar.showSnackbar(context.getString(R.string.call_numero_copie)) }
+                                                }
+                                            },
+                                        ),
+                                    ),
+                                )
+                            }
                             is Ligne.Groupe -> {
                                 val g = l.g
                                 val choisi = g.first.id in selection
@@ -524,7 +584,7 @@ fun CallsScreen() {
                                             selection.isNotEmpty() -> selection = if (choisi) selection - g.first.id else selection + g.first.id
                                             !g.first.isHidden -> {
                                                 haptics.tap()
-                                                ouvert = if (ouvert == g.first.id) null else g.first.id
+                                                ouvert = if (ouvert == l.key) null else l.key
                                             }
                                         }
                                     },
@@ -533,22 +593,32 @@ fun CallsScreen() {
                                         ouvert = null
                                         selection = if (choisi) selection - g.first.id else selection + g.first.id
                                     },
-                                    ouvert = ouvert == g.first.id,
+                                    ouvert = ouvert == l.key,
                                     actions = if (g.first.isHidden) null else {
                                         val numero = g.first.number
                                         val nom = g.first.name ?: PhoneNumbers.pretty(numero)
                                         val contact = index.find(numero)
+                                        val rappelerNumero = { haptics.tap(); appeler(numero) }
                                         ActionsAppel(
-                                            appeler = { haptics.tap(); appeler(numero) },
-                                            message = { navigator.conversationWith(numero) },
-                                            historique = { navigator.callDetails(numero) },
-                                            fiche = contact?.let { c -> { navigator.contact(c.id) } },
-                                            ajouter = if (contact == null) ({ navigator.editContact(number = numero) }) else null,
-                                            rappel = { haptics.tap(); aRappeler = numero to nom },
-                                            copier = {
-                                                Actions.copy(context, numero)
-                                                scope.launch { snackbar.showSnackbar(context.getString(R.string.call_numero_copie)) }
-                                            },
+                                            appeler = rappelerNumero,
+                                            liste = listOf(
+                                                ActionVolet(Icons.Rounded.Call, stringResource(R.string.common_call), rappelerNumero),
+                                                ActionVolet(Icons.Rounded.Sms, stringResource(R.string.common_message)) { navigator.conversationWith(numero) },
+                                                ActionVolet(Icons.Rounded.History, stringResource(R.string.call_action_historique)) { navigator.callDetails(numero) },
+                                                if (contact != null) {
+                                                    ActionVolet(Icons.Rounded.Person, stringResource(R.string.call_action_fiche)) { navigator.contact(contact.id) }
+                                                } else {
+                                                    ActionVolet(Icons.Rounded.PersonAdd, stringResource(R.string.call_action_ajouter)) { navigator.editContact(number = numero) }
+                                                },
+                                                ActionVolet(Icons.Rounded.AlarmAdd, stringResource(R.string.call_action_rappel)) {
+                                                    haptics.tap()
+                                                    aRappeler = numero to nom
+                                                },
+                                                ActionVolet(Icons.Rounded.ContentCopy, stringResource(R.string.common_copy)) {
+                                                    Actions.copy(context, numero)
+                                                    scope.launch { snackbar.showSnackbar(context.getString(R.string.call_numero_copie)) }
+                                                },
+                                            ),
                                         )
                                     },
                                     onAvatar = g.first.photoUri?.takeIf { selection.isEmpty() }?.let { uri ->
@@ -640,18 +710,19 @@ private fun Filtres(filtre: TypeFilter, onFiltre: (TypeFilter) -> Unit, periode:
  * avec la mention « Internet » et un pictogramme Wi-Fi pour le distinguer.
  */
 @Composable
-private fun InternetRow(e: AppelInternetJournal, highlighted: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun InternetRow(
+    e: AppelInternetJournal,
+    highlighted: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    /** Volet d'actions déplié sous la ligne. */
+    ouvert: Boolean,
+    actions: ActionsAppel,
+) {
     val issue = IssueAppel.depuis(e.issue)
     val manque = issue == IssueAppel.MANQUE || issue == IssueAppel.REFUSE
     val type = typeDe(e)
-    val libelle = stringResource(
-        when (issue) {
-            IssueAppel.MANQUE -> R.string.call_type_missed
-            IssueAppel.REFUSE -> R.string.call_type_rejected
-            IssueAppel.ECHEC -> R.string.call_internet_echec
-            IssueAppel.TERMINE -> if (e.sortant) R.string.call_type_outgoing else R.string.call_type_incoming
-        },
-    )
+    val libelle = stringResource(libelleIssueInternet(e))
     val details = listOfNotNull(
         libelle,
         stringResource(R.string.call_internet_mention),
@@ -663,7 +734,10 @@ private fun InternetRow(e: AppelInternetJournal, highlighted: Boolean, modifier:
             Modifier
                 .fillMaxWidth()
                 .background(FindayTheme.colors.sheet)
-                .clickable(onClickLabel = stringResource(R.string.call_internet_rappeler), onClick = onClick)
+                .clickable(
+                    onClickLabel = stringResource(if (ouvert) R.string.call_actions_masquer else R.string.call_actions_afficher),
+                    onClick = onClick,
+                )
                 .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -691,36 +765,44 @@ private fun InternetRow(e: AppelInternetJournal, highlighted: Boolean, modifier:
                     )
                 }
             }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            // Rappel direct par Internet ; le pictogramme Wi-Fi distingue la ligne d'un appel GSM.
+            IconButton(onClick = actions.appeler) {
                 Icon(
                     Icons.Rounded.Wifi,
-                    contentDescription = stringResource(R.string.call_internet_mention),
+                    contentDescription = stringResource(R.string.call_internet_rappeler),
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
+        }
+        AnimatedVisibility(
+            visible = ouvert,
+            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+        ) {
+            VoletAppel(actions)
         }
         ListDivider(inset = true)
     }
 }
 
-/** Actions du volet déplié sous un appel. Null : action absente (numéro masqué, contact inconnu…). */
-private class ActionsAppel(
-    val appeler: () -> Unit,
-    val message: () -> Unit,
-    val historique: () -> Unit,
-    val fiche: (() -> Unit)?,
-    val ajouter: (() -> Unit)?,
-    val rappel: () -> Unit,
-    val copier: () -> Unit,
-)
+/** Une action du volet déplié sous un appel. */
+private class ActionVolet(val icone: ImageVector, val libelle: String, val onClick: () -> Unit)
+
+/**
+ * Actions du volet déplié sous un appel, dans leur ordre d'affichage. La
+ * première est l'appel : le bouton de droite de la ligne la reprend.
+ */
+private class ActionsAppel(val appeler: () -> Unit, val liste: List<ActionVolet>)
+
+/** Au-delà, les actions suivantes passent sous « Plus » : le volet tient dans la largeur de l'écran. */
+private const val ACTIONS_VISIBLES = 5
 
 /** Une action du volet : pictogramme et libellé courts, cible de toucher pleine. */
 @Composable
-private fun ActionVolet(icone: ImageVector, libelle: String, onClick: () -> Unit) {
+private fun BoutonVolet(icone: ImageVector, libelle: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        Modifier
-            .width(68.dp)
+        modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick, role = Role.Button)
             .padding(vertical = 8.dp),
@@ -728,29 +810,51 @@ private fun ActionVolet(icone: ImageVector, libelle: String, onClick: () -> Unit
     ) {
         Icon(icone, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
-        Text(libelle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            libelle,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
-/** Volet d'actions d'un appel, déplié d'un toucher sur la ligne. */
+/**
+ * Volet d'actions d'un appel, déplié d'un toucher sur la ligne. Les actions se
+ * partagent la largeur à parts égales ; s'il y en a trop, les dernières passent
+ * dans un menu « Plus » au lieu de déborder hors de l'écran.
+ */
 @Composable
 private fun VoletAppel(a: ActionsAppel) {
+    val trop = a.liste.size > ACTIONS_VISIBLES
+    val visibles = if (trop) a.liste.take(ACTIONS_VISIBLES - 1) else a.liste
+    val autres = if (trop) a.liste.drop(ACTIONS_VISIBLES - 1) else emptyList()
+    var menu by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .background(FindayTheme.colors.sheet)
-            .horizontalScroll(rememberScrollState())
-            // Aligné sur le texte de la ligne, sous l'avatar.
-            .padding(start = 68.dp, end = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
     ) {
-        ActionVolet(Icons.Rounded.Call, stringResource(R.string.common_call), a.appeler)
-        ActionVolet(Icons.Rounded.Sms, stringResource(R.string.common_message), a.message)
-        ActionVolet(Icons.Rounded.History, stringResource(R.string.call_action_historique), a.historique)
-        a.fiche?.let { ActionVolet(Icons.Rounded.Person, stringResource(R.string.call_action_fiche), it) }
-        a.ajouter?.let { ActionVolet(Icons.Rounded.PersonAdd, stringResource(R.string.call_action_ajouter), it) }
-        ActionVolet(Icons.Rounded.AlarmAdd, stringResource(R.string.call_action_rappel), a.rappel)
-        ActionVolet(Icons.Rounded.ContentCopy, stringResource(R.string.common_copy), a.copier)
+        visibles.forEach { BoutonVolet(it.icone, it.libelle, Modifier.weight(1f), it.onClick) }
+        if (autres.isNotEmpty()) {
+            Box(Modifier.weight(1f)) {
+                BoutonVolet(Icons.Rounded.MoreHoriz, stringResource(R.string.call_actions_plus), Modifier.fillMaxWidth()) { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    autres.forEach { action ->
+                        DropdownMenuItem(
+                            text = { Text(action.libelle) },
+                            leadingIcon = { Icon(action.icone, null) },
+                            onClick = {
+                                menu = false
+                                action.onClick()
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

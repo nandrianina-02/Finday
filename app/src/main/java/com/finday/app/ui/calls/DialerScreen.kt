@@ -117,6 +117,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -691,7 +696,9 @@ private const val MAX_SAISIE = 40
 /**
  * Numéro tapé, avec un curseur clignotant. Un toucher place le curseur à
  * l'endroit visé : le chiffre suivant s'y insère, l'effacement retire celui
- * qui le précède. Sans toucher, le curseur reste en fin de saisie.
+ * qui le précède. Un appui long saisit le curseur : il suit alors le doigt
+ * en glissant, avec un léger retour à chaque chiffre franchi, puis se pose
+ * entre deux chiffres au lâcher. Sans toucher, il reste en fin de saisie.
  */
 @Composable
 private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, onPlacer: (Int) -> Unit) {
@@ -699,6 +706,21 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
     val position = CurseurSaisie.versAffichage(affiche, (curseur ?: saisie.length).coerceIn(0, saisie.length))
     var mise by remember { mutableStateOf<TextLayoutResult?>(null) }
     val couleurCurseur = MaterialTheme.colorScheme.primary
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val placer by rememberUpdatedState(onPlacer)
+    // Relu à chaque geste : les détecteurs ne sont recréés que si le texte change.
+    val positionActuelle by rememberUpdatedState((curseur ?: saisie.length).coerceIn(0, saisie.length))
+    // Doigt posé sur le curseur saisi par appui long ; null hors glissement.
+    var doigt by remember { mutableStateOf<Offset?>(null) }
+    // Abscisse affichée du curseur : elle glisse vers sa place au lieu de sauter.
+    val xCurseur = remember { Animatable(Float.NaN) }
+    val cible = mise?.takeIf { affiche.isNotEmpty() || position == 0 }?.getCursorRect(position.coerceIn(0, affiche.length))
+    LaunchedEffect(cible?.left, doigt == null) {
+        val c = cible ?: return@LaunchedEffect
+        if (doigt != null) return@LaunchedEffect
+        if (xCurseur.value.isNaN()) xCurseur.snapTo(c.left) else xCurseur.animateTo(c.left, spring(stiffness = Spring.StiffnessMedium))
+    }
     // Clignotement franc, comme un champ de saisie : visible une demi-seconde, éteint une demi-seconde.
     val clignote = rememberInfiniteTransition(label = "curseur")
     val visible by clignote.animateFloat(
@@ -715,6 +737,17 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
         ),
         label = "clignotement",
     )
+
+    /** Place le curseur sous le doigt ; un retour léger à chaque chiffre franchi. */
+    fun placerSous(o: Offset) {
+        val m = mise ?: return
+        val brut = CurseurSaisie.versBrut(affiche, m.getOffsetForPosition(o))
+        if (brut != positionActuelle) {
+            haptics.tick()
+            placer(brut)
+        }
+    }
+
     Text(
         affiche,
         style = style,
@@ -728,16 +761,54 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
             .pointerInput(affiche) {
                 detectTapGestures { o ->
                     val m = mise ?: return@detectTapGestures
-                    onPlacer(CurseurSaisie.versBrut(affiche, m.getOffsetForPosition(o)))
+                    placer(CurseurSaisie.versBrut(affiche, m.getOffsetForPosition(o)))
                 }
+            }
+            .pointerInput(affiche) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { o ->
+                        haptics.longPress()
+                        doigt = o
+                        placerSous(o)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        doigt = change.position
+                        placerSous(change.position)
+                    },
+                    onDragEnd = {
+                        // Le curseur part de sous le doigt et glisse jusqu'à sa place entre deux chiffres.
+                        val d = doigt
+                        val m = mise
+                        if (d != null && m != null && affiche.isNotEmpty()) {
+                            val ligne = m.getLineForVerticalPosition(d.y)
+                            val x = d.x.coerceIn(m.getLineLeft(ligne), m.getLineRight(ligne))
+                            scope.launch { xCurseur.snapTo(x) }
+                        }
+                        doigt = null
+                    },
+                    onDragCancel = { doigt = null },
+                )
             }
             .drawWithContent {
                 drawContent()
                 val m = mise ?: return@drawWithContent
+                val d = doigt
+                val epaisseur = 2.dp.toPx()
+                if (d != null && affiche.isNotEmpty()) {
+                    // Pendant le glissement : curseur fixe sous le doigt, avec une poignée ronde dessous.
+                    val ligne = m.getLineForVerticalPosition(d.y)
+                    val x = d.x.coerceIn(m.getLineLeft(ligne), m.getLineRight(ligne))
+                    val haut = m.getLineTop(ligne) + 3.dp.toPx()
+                    val bas = m.getLineBottom(ligne) - 3.dp.toPx()
+                    drawLine(couleurCurseur, Offset(x, haut), Offset(x, bas), strokeWidth = epaisseur)
+                    drawCircle(couleurCurseur, radius = 5.dp.toPx(), center = Offset(x, bas + 6.dp.toPx()))
+                    return@drawWithContent
+                }
                 if (visible < 0.5f) return@drawWithContent
                 val r = m.getCursorRect(position.coerceIn(0, affiche.length))
-                val x = r.left + 1.dp.toPx()
-                drawLine(couleurCurseur, Offset(x, r.top + 3.dp.toPx()), Offset(x, r.bottom - 3.dp.toPx()), strokeWidth = 2.dp.toPx())
+                val x = (if (xCurseur.value.isNaN()) r.left else xCurseur.value) + 1.dp.toPx()
+                drawLine(couleurCurseur, Offset(x, r.top + 3.dp.toPx()), Offset(x, r.bottom - 3.dp.toPx()), strokeWidth = epaisseur)
             },
     )
 }

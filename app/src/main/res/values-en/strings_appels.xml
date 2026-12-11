@@ -46,4 +46,18 @@
     <string name="appel_plein_ecran_titre">Calls on the lock screen</string>
     <string name="appel_plein_ecran_aide">Android stops Finday from opening an Internet call full screen: the phone rings without showing it. Tap to allow.</string>
     <string name="appel_plein_ecran_demande">Turn on full screen so Internet calls open on the lock screen.</string>
+    <string name="call_actions_plus">More</string>
+    <string name="call_action_appel_internet">Internet call</string>
+    <string name="call_action_appel_telephone">Phone call</string>
+    <string name="call_internet_injoignable">Unreachable</string>
+    <string name="appel_pas_encore_joignable">Not reachable yet, still trying…</string>
+    <string name="appel_injoignable">Unreachable for now</string>
+    <string name="appel_injoignable_aide">Their phone may be switched off or offline. Try again later, or by SMS or phone call.</string>
+    <string name="appels_internet_titre">Internet calls</string>
+    <string name="appels_internet_compte">Finday account</string>
+    <string name="appels_internet_bilan">Summary</string>
+    <string name="appels_internet_bilan_appels">calls, %1$d connected</string>
+    <string name="appels_internet_bilan_duree">of conversation</string>
+    <string name="appels_internet_bilan_donnees">sent %1$s, received %2$s</string>
+    <string name="appels_internet_donnees">Sent %1$s · Received %2$s</string>
 </resources>

@@ -13,9 +13,11 @@ enum class EtatAppel {
     TERMINE,
     REFUSE,
     OCCUPE,
+    /** Aucun téléphone du correspondant n'a signalé qu'il sonnait : éteint, hors connexion. */
+    INJOIGNABLE,
     ECHEC;
 
-    val termine: Boolean get() = this == TERMINE || this == REFUSE || this == OCCUPE || this == ECHEC
+    val termine: Boolean get() = this == TERMINE || this == REFUSE || this == OCCUPE || this == INJOIGNABLE || this == ECHEC
 }
 
 /** Ce qui peut arriver à un appel : décision locale, message du correspondant, événement du moteur. */
@@ -34,6 +36,8 @@ enum class EvenementAppel {
     REFUSER,
     /** Aucune réponse dans le délai de 45 s. */
     DELAI_ABSENCE,
+    /** Appel sortant : aucun téléphone du correspondant n'a sonné dans le délai (DELAI_INJOIGNABLE_MS). */
+    INJOIGNABLE,
     /** Signalisation ou connexion impossible. */
     ECHEC,
     /** Un autre appareil du même compte a répondu ou refusé : celui-ci cesse de sonner (lot 3). */
@@ -57,6 +61,8 @@ fun transition(etat: EtatAppel, evenement: EvenementAppel): EtatAppel {
         EvenementAppel.FIN_DISTANTE, EvenementAppel.RACCROCHER, EvenementAppel.DELAI_ABSENCE -> EtatAppel.TERMINE
         EvenementAppel.REFUSER -> if (etat == EtatAppel.ENTRANT) EtatAppel.REFUSE else EtatAppel.TERMINE
         EvenementAppel.ECHEC -> EtatAppel.ECHEC
+        // Seulement tant que rien n'a sonné : un téléphone qui sonne attend la réponse jusqu'à 45 s.
+        EvenementAppel.INJOIGNABLE -> if (etat == EtatAppel.SORTANT) EtatAppel.INJOIGNABLE else etat
         EvenementAppel.REPONDU_AILLEURS -> if (etat == EtatAppel.ENTRANT) EtatAppel.TERMINE else etat
     }
 }

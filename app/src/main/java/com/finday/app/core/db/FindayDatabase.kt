@@ -333,6 +333,13 @@ interface AppelInternetDao {
 
     @Query("DELETE FROM appel_internet WHERE id IN (:ids)")
     suspend fun supprimer(ids: List<String>)
+
+    /** Appels avec un compte, pour son historique détaillé. */
+    @Query("SELECT * FROM appel_internet WHERE utilisateurId = :utilisateurId ORDER BY date DESC")
+    fun observePour(utilisateurId: String): Flow<List<AppelInternetJournal>>
+
+    @Query("DELETE FROM appel_internet WHERE utilisateurId = :utilisateurId")
+    suspend fun supprimerPour(utilisateurId: String): Int
 }
 
 /**

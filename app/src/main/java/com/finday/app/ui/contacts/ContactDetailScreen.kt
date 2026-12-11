@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Voicemail
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -118,6 +119,7 @@ import com.finday.app.core.ui.rememberCallLauncher
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.core.appel.PhotosAppel
 import com.finday.app.data.calls.CallEntry
 import com.finday.app.data.calls.CallType
 import com.finday.app.data.contacts.ContactDetail
@@ -481,6 +483,19 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                         onLongClick = null,
                                     )
                                 }
+                            }
+                        }
+                        // Photo en plein écran quand ce contact appelle : réglage propre à son numéro principal.
+                        val clePhotoAppel = PhotosAppel.cleTelephone(d.phones.let { p -> (p.firstOrNull { it.isPrimary } ?: p.firstOrNull())?.number })
+                        if (clePhotoAppel != null) {
+                            item(key = "photo_appel") {
+                                InfoRow(
+                                    icon = Icons.Rounded.Wallpaper,
+                                    primary = stringResource(R.string.photo_appel_contact),
+                                    secondary = stringResource(R.string.photo_appel_contact_texte),
+                                    onClick = { nav.photoAppel(clePhotoAppel, d.name) },
+                                    onLongClick = null,
+                                )
                             }
                         }
                         item(key = "origine") {

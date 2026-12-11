@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.SimCardAlert
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -380,6 +381,14 @@ internal fun CallsSection() {
                 subtitle = stringResource(R.string.set_reject_messages_text),
                 icon = Icons.Outlined.Quickreply,
                 onClick = { nav.settings(SettingsSections.QUICK_REPLIES) },
+            )
+        }
+        item {
+            SettingRow(
+                title = stringResource(R.string.photo_appel_titre),
+                subtitle = stringResource(R.string.photo_appel_reglage_texte),
+                icon = Icons.Outlined.Wallpaper,
+                onClick = { nav.photoAppel() },
             )
         }
         item {

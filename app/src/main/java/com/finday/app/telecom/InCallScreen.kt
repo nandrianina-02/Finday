@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.SwapCalls
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +103,11 @@ import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.enregistrement.Enregistreur
+import com.finday.app.core.appel.FondPhotoAppel
+import com.finday.app.core.appel.OndesAppel
+import com.finday.app.core.appel.PhotosAppel
+import com.finday.app.core.appel.rememberPhotoAppel
+import com.finday.app.core.appel.sautAppel
 import com.finday.app.core.system.Perms
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.ui.enregistrements.BoutonEnregistrement
@@ -145,7 +151,7 @@ fun InCallScreen(onFinish: () -> Unit) {
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
             label = "ecran_appel",
         ) { e ->
-            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Box(Modifier.fillMaxSize().then(if (e == "entrant") Modifier else Modifier.statusBarsPadding().navigationBarsPadding())) {
                 when (e) {
                     "entrant" -> ringing?.let { IncomingCall(it) }
                     "en_cours" -> primary?.let { OngoingCall(it, calls, ringing) }
@@ -163,34 +169,51 @@ private fun simLabel(info: CallInfo): String? {
 }
 
 @Composable
-private fun CallerHeader(info: CallInfo, status: String, avatarSize: Dp) {
+private fun CallerHeader(
+    info: CallInfo,
+    status: String,
+    avatarSize: Dp,
+    /** Photo plein écran derrière : texte blanc, et la photo remplace l'avatar rond. */
+    surPhoto: Boolean = false,
+    /** Ondes autour de l'avatar pendant que l'appel sonne. */
+    ondes: Boolean = false,
+) {
     val contact = rememberContactFor(info.number.takeIf { !info.isHidden })
     val titre = when {
         info.isHidden -> stringResource(R.string.common_private_number)
         contact != null -> contact.name
         else -> PhoneNumbers.pretty(info.number)
     }
+    val secondaire = if (surPhoto) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(status, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(status, style = MaterialTheme.typography.bodyLarge, color = secondaire)
         Spacer(Modifier.height(24.dp))
-        Avatar(
-            name = if (info.isConference) null else contact?.name,
-            key = info.number,
-            photoUri = contact?.photoUri,
-            size = avatarSize,
-            kind = if (info.isConference) AvatarKind.GROUP else AvatarKind.PERSON,
-        )
-        Spacer(Modifier.height(18.dp))
+        if (!surPhoto) {
+            Box(contentAlignment = Alignment.Center) {
+                if (ondes) OndesAppel(MaterialTheme.colorScheme.primary, avatarSize * 1.9f, avatarSize / 2)
+                Avatar(
+                    name = if (info.isConference) null else contact?.name,
+                    key = info.number,
+                    photoUri = contact?.photoUri,
+                    size = avatarSize,
+                    kind = if (info.isConference) AvatarKind.GROUP else AvatarKind.PERSON,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+        } else {
+            Spacer(Modifier.height(avatarSize / 2))
+        }
         Text(
             if (info.isConference) stringResource(R.string.call_conference) else titre,
             style = MaterialTheme.typography.headlineMedium,
+            color = if (surPhoto) Color.White else Color.Unspecified,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (contact != null && !info.isHidden && !info.isConference) {
             Spacer(Modifier.height(4.dp))
-            Text(PhoneNumbers.pretty(info.number), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(PhoneNumbers.pretty(info.number), style = MaterialTheme.typography.bodyLarge, color = secondaire)
         }
     }
 }
@@ -203,6 +226,8 @@ private fun RoundAction(
     color: Color,
     contentColor: Color,
     size: Dp = 72.dp,
+    /** Couleur du libellé ; null : couleur secondaire du thème (blanc sur une photo plein écran). */
+    labelColor: Color? = null,
     onClick: () -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -210,11 +235,11 @@ private fun RoundAction(
             Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(size * 0.42f)) }
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics { })
+        Text(label, style = MaterialTheme.typography.labelMedium, color = labelColor ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
-/** Halo qui « respire » lentement autour du bouton Répondre : seule animation continue de l'écran. */
+/** Halo qui « respire » lentement autour du bouton Répondre, avec les ondes de l'avatar et le saut du bouton. */
 @Composable
 private fun BreathingHalo(color: Color, size: Dp) {
     val t = rememberInfiniteTransition(label = "halo")
@@ -229,16 +254,27 @@ private fun BreathingHalo(color: Color, size: Dp) {
 private fun IncomingCall(info: CallInfo) {
     val sim = simLabel(info)
     var messages by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Photo plein écran si elle est configurée pour ce numéro, ou pour tous les contacts.
+    val numero = info.number.takeIf { !info.isHidden && !info.isConference }
+    val contact = rememberContactFor(numero)
+    val photo = rememberPhotoAppel(listOf(PhotosAppel.cleTelephone(numero)), contact?.photoUri).takeIf { numero != null }
+    if (photo != null) FondPhotoAppel(photo)
+    val libelles = if (photo != null) Color.White else null
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(56.dp))
         CallerHeader(
             info,
             if (sim != null) stringResource(R.string.call_incoming_on_sim, sim) else stringResource(R.string.call_incoming),
             avatarSize = 112.dp,
+            surPhoto = photo != null,
+            ondes = true,
         )
         Spacer(Modifier.weight(1f))
         if (!info.isHidden) {
-            TextButton(onClick = { messages = true }) {
+            TextButton(
+                onClick = { messages = true },
+                colors = if (photo != null) ButtonDefaults.textButtonColors(contentColor = Color.White) else ButtonDefaults.textButtonColors(),
+            ) {
                 Icon(Icons.Rounded.Sms, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.call_reply_sms))
@@ -246,15 +282,17 @@ private fun IncomingCall(info: CallInfo) {
             Spacer(Modifier.height(20.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.call_decline), FindayTheme.colors.callDecline, Color.White) {
+            RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.call_decline), FindayTheme.colors.callDecline, Color.White, labelColor = libelles) {
                 CallManager.reject(info)
             }
             Box(contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                     BreathingHalo(FindayTheme.colors.callAccept, 120.dp)
                 }
-                RoundAction(Icons.Rounded.Call, stringResource(R.string.call_accept), FindayTheme.colors.callAccept, Color.White) {
-                    CallManager.answer(info)
+                Box(Modifier.sautAppel()) {
+                    RoundAction(Icons.Rounded.Call, stringResource(R.string.call_accept), FindayTheme.colors.callAccept, Color.White, labelColor = libelles) {
+                        CallManager.answer(info)
+                    }
                 }
             }
         }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_appel_titre">Photo d\'appel en plein écran</string>
+    <string name="photo_appel_reglage_texte">Photo de la personne derrière l\'écran d\'appel entrant, avec filtre et flou</string>
+    <string name="photo_appel_contact">Photo d\'appel</string>
+    <string name="photo_appel_contact_texte">Photo en plein écran quand ce contact appelle</string>
+    <string name="photo_appel_tous">Photo du contact en plein écran</string>
+    <string name="photo_appel_tous_texte">À l\'appel entrant, pour tous les contacts qui ont une photo</string>
+    <string name="photo_appel_rendu_defaut">Rendu de la photo du contact</string>
+    <string name="photo_appel_personnalises">Réglages par correspondant</string>
+    <string name="photo_appel_aucun_perso">Aucun correspondant n\'a de réglage propre. Ajoutez-en un pour lui choisir une autre photo que celle du contact.</string>
+    <string name="photo_appel_ajouter">Ajouter un correspondant</string>
+    <string name="photo_appel_modifier">Modifier</string>
+    <string name="photo_appel_source">Photo</string>
+    <string name="photo_appel_choisir_photo">Choisir une photo</string>
+    <string name="photo_appel_choisir_photo_texte">Copiée sur ce téléphone, l\'original peut être supprimé</string>
+    <string name="photo_appel_photo_contact">Utiliser la photo du contact</string>
+    <string name="photo_appel_photo_contact_absente">Ce contact n\'a pas de photo</string>
+    <string name="photo_appel_source_choisie">Photo choisie</string>
+    <string name="photo_appel_source_contact">Photo du contact</string>
+    <string name="photo_appel_filtre">Filtre</string>
+    <string name="photo_appel_filtre_aucun">Aucun</string>
+    <string name="photo_appel_filtre_nb">Noir et blanc</string>
+    <string name="photo_appel_filtre_sepia">Sépia</string>
+    <string name="photo_appel_filtre_chaud">Chaud</string>
+    <string name="photo_appel_filtre_froid">Froid</string>
+    <string name="photo_appel_filtre_vif">Vif</string>
+    <string name="photo_appel_filtre_contraste">Contrasté</string>
+    <string name="photo_appel_flou">Flou</string>
+    <string name="photo_appel_assombrir">Assombrissement</string>
+    <string name="photo_appel_assombrir_texte">Garde le nom et les boutons lisibles sur une photo claire</string>
+    <string name="photo_appel_apercu">Aperçu</string>
+    <string name="photo_appel_apercu_statut">Appel entrant</string>
+    <string name="photo_appel_enregistrer">Enregistrer</string>
+    <string name="photo_appel_retirer">Retirer</string>
+    <string name="photo_appel_enregistre">Photo d\'appel enregistrée</string>
+    <string name="photo_appel_retire">Photo d\'appel retirée</string>
+    <string name="photo_appel_illisible">Cette image n\'a pas pu être lue</string>
+    <string name="photo_appel_sans_photo">Choisissez une photo : ce contact n\'en a pas</string>
+    <string name="photo_appel_sans_numero">Ce contact n\'a pas de numéro</string>
+    <string name="photo_appel_compte_internet">Compte Internet</string>
+    <string name="photo_appel_note">Les photos choisies restent sur ce téléphone et ne sont envoyées nulle part. La photo s\'affiche aux appels téléphoniques et Internet entrants.</string>
+</resources>

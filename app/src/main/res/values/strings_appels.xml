@@ -46,4 +46,18 @@
     <string name="appel_plein_ecran_titre">Appels sur l\'écran verrouillé</string>
     <string name="appel_plein_ecran_aide">Android empêche Finday d\'ouvrir un appel Internet en plein écran : le téléphone sonne sans l\'afficher. Touchez pour l\'autoriser.</string>
     <string name="appel_plein_ecran_demande">Activez le plein écran pour que les appels Internet s\'ouvrent sur l\'écran verrouillé.</string>
+    <string name="call_actions_plus">Plus</string>
+    <string name="call_action_appel_internet">Appel Internet</string>
+    <string name="call_action_appel_telephone">Appel tél.</string>
+    <string name="call_internet_injoignable">Injoignable</string>
+    <string name="appel_pas_encore_joignable">Pas encore joignable, nouvel essai…</string>
+    <string name="appel_injoignable">Injoignable pour le moment</string>
+    <string name="appel_injoignable_aide">Son téléphone est peut-être éteint ou sans connexion Internet. Essayez plus tard, ou par SMS ou appel téléphonique.</string>
+    <string name="appels_internet_titre">Appels Internet</string>
+    <string name="appels_internet_compte">Compte Finday</string>
+    <string name="appels_internet_bilan">Bilan</string>
+    <string name="appels_internet_bilan_appels">appels, dont %1$d aboutis</string>
+    <string name="appels_internet_bilan_duree">de conversation</string>
+    <string name="appels_internet_bilan_donnees">envoyé %1$s, reçu %2$s</string>
+    <string name="appels_internet_donnees">Envoyé %1$s · Reçu %2$s</string>
 </resources>

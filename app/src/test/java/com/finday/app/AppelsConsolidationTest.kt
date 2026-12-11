@@ -5,6 +5,7 @@ import com.finday.app.appels.DecisionCollision
 import com.finday.app.appels.DecisionIce
 import com.finday.app.appels.DecisionRelance
 import com.finday.app.appels.EtatAppel
+import com.finday.app.appels.EvenementAppel
 import com.finday.app.appels.IssueAppel
 import com.finday.app.appels.MessageAppel
 import com.finday.app.appels.PhaseAppel
@@ -24,6 +25,7 @@ import com.finday.app.appels.fusionnerParDate
 import com.finday.app.appels.issueJournal
 import com.finday.app.appels.sortieApresChangement
 import com.finday.app.appels.sortieAutomatique
+import com.finday.app.appels.transition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -242,6 +244,18 @@ class AppelsConsolidationTest {
         assertEquals(IssueAppel.ECHEC, issueJournal(EtatAppel.ECHEC, manque = false))
         assertEquals(IssueAppel.ECHEC, issueJournal(EtatAppel.OCCUPE, manque = false))
         assertEquals(IssueAppel.TERMINE, issueJournal(EtatAppel.TERMINE, manque = false))
+        assertEquals(IssueAppel.INJOIGNABLE, issueJournal(EtatAppel.INJOIGNABLE, manque = false))
+    }
+
+    @Test
+    fun injoignableSeulementAvantLaSonnerie() {
+        // Aucun téléphone n'a sonné : l'appel s'arrête, injoignable.
+        assertEquals(EtatAppel.INJOIGNABLE, transition(EtatAppel.SORTANT, EvenementAppel.INJOIGNABLE))
+        assertTrue(EtatAppel.INJOIGNABLE.termine)
+        // Le téléphone sonne déjà, ou la voix est établie : rien ne change.
+        assertEquals(EtatAppel.SONNE, transition(EtatAppel.SONNE, EvenementAppel.INJOIGNABLE))
+        assertEquals(EtatAppel.EN_COURS, transition(EtatAppel.EN_COURS, EvenementAppel.INJOIGNABLE))
+        assertEquals(EtatAppel.ENTRANT, transition(EtatAppel.ENTRANT, EvenementAppel.INJOIGNABLE))
     }
 
     @Test

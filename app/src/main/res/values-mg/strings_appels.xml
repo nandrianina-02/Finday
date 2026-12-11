@@ -46,4 +46,18 @@
     <string name="appel_plein_ecran_titre">Antso amin\'ny efijery mihidy</string>
     <string name="appel_plein_ecran_aide">Sakanan\'i Android tsy hamoha antso Internet feno efijery i Finday : maneno ny telefaonina nefa tsy miseho. Tsindrio raha hanome alalana.</string>
     <string name="appel_plein_ecran_demande">Alefaso ny feno efijery mba hisokatra amin\'ny efijery mihidy ny antso Internet.</string>
+    <string name="call_actions_plus">Hafa</string>
+    <string name="call_action_appel_internet">Antso Internet</string>
+    <string name="call_action_appel_telephone">Antso finday</string>
+    <string name="call_internet_injoignable">Tsy tratra</string>
+    <string name="appel_pas_encore_joignable">Mbola tsy tratra, manandrana indray…</string>
+    <string name="appel_injoignable">Tsy tratra amin\'izao fotoana izao</string>
+    <string name="appel_injoignable_aide">Mety maty na tsy misy Internet ny findainy. Andramo indray any aoriana, na amin\'ny SMS na antso finday.</string>
+    <string name="appels_internet_titre">Antso Internet</string>
+    <string name="appels_internet_compte">Kaonty Finday</string>
+    <string name="appels_internet_bilan">Fitambarany</string>
+    <string name="appels_internet_bilan_appels">antso, %1$d no tafita</string>
+    <string name="appels_internet_bilan_duree">resaka</string>
+    <string name="appels_internet_bilan_donnees">nalefa %1$s, voaray %2$s</string>
+    <string name="appels_internet_donnees">Nalefa %1$s · Voaray %2$s</string>
 </resources>

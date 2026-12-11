@@ -192,6 +192,8 @@ enum class IssueAppel(val code: String) {
     MANQUE("manque"),
     REFUSE("refuse"),
     TERMINE("termine"),
+    /** Appel sortant sans aucun téléphone du correspondant qui sonne. */
+    INJOIGNABLE("injoignable"),
     ECHEC("echec");
 
     companion object {
@@ -207,6 +209,7 @@ enum class IssueAppel(val code: String) {
 fun issueJournal(etatFinal: EtatAppel, manque: Boolean): IssueAppel = when {
     manque -> IssueAppel.MANQUE
     etatFinal == EtatAppel.REFUSE -> IssueAppel.REFUSE
+    etatFinal == EtatAppel.INJOIGNABLE -> IssueAppel.INJOIGNABLE
     etatFinal == EtatAppel.ECHEC || etatFinal == EtatAppel.OCCUPE -> IssueAppel.ECHEC
     else -> IssueAppel.TERMINE
 }

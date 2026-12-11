@@ -60,6 +60,9 @@ class Haptics internal constructor(private val view: View, private val enabled: 
     /** Action destructrice ou refusée : suppression, blocage, erreur. */
     fun reject() = fire(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
 
+    /** Petit cran, comme une poignée de texte qui franchit un caractère. */
+    fun tick() = fire(if (Build.VERSION.SDK_INT >= 27) HapticFeedbackConstants.TEXT_HANDLE_MOVE else HapticFeedbackConstants.CLOCK_TICK)
+
     /** Seuil franchi pendant un balayage : relâcher déclenchera l'action. */
     fun threshold() = fire(
         if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE

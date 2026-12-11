@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_appel_titre">Sary feno efijery amin\'ny antso</string>
+    <string name="photo_appel_reglage_texte">Sarin\'ilay miantso ao ambadiky ny efijery antso miditra, misy sivana sy manjavozavo</string>
+    <string name="photo_appel_contact">Sary amin\'ny antso</string>
+    <string name="photo_appel_contact_texte">Sary feno efijery rehefa miantso ity mpifandray ity</string>
+    <string name="photo_appel_tous">Sarin\'ny mpifandray feno efijery</string>
+    <string name="photo_appel_tous_texte">Amin\'ny antso miditra, ho an\'ny mpifandray rehetra manana sary</string>
+    <string name="photo_appel_rendu_defaut">Endriky ny sarin\'ny mpifandray</string>
+    <string name="photo_appel_personnalises">Fandrindrana isaky ny mpiantso</string>
+    <string name="photo_appel_aucun_perso">Tsy misy mpiantso manana fandrindrana manokana. Ampio iray hisafidianana sary hafa ankoatra ny an\'ny mpifandray.</string>
+    <string name="photo_appel_ajouter">Hampiditra mpiantso</string>
+    <string name="photo_appel_modifier">Hanova</string>
+    <string name="photo_appel_source">Sary</string>
+    <string name="photo_appel_choisir_photo">Hisafidy sary</string>
+    <string name="photo_appel_choisir_photo_texte">Adika ato amin\'ity finday ity, azo fafana ny tany am-boalohany</string>
+    <string name="photo_appel_photo_contact">Hampiasa ny sarin\'ny mpifandray</string>
+    <string name="photo_appel_photo_contact_absente">Tsy manana sary ity mpifandray ity</string>
+    <string name="photo_appel_source_choisie">Sary nofidiana</string>
+    <string name="photo_appel_source_contact">Sarin\'ny mpifandray</string>
+    <string name="photo_appel_filtre">Sivana</string>
+    <string name="photo_appel_filtre_aucun">Tsy misy</string>
+    <string name="photo_appel_filtre_nb">Mainty sy fotsy</string>
+    <string name="photo_appel_filtre_sepia">Sepia</string>
+    <string name="photo_appel_filtre_chaud">Mafana</string>
+    <string name="photo_appel_filtre_froid">Mangatsiaka</string>
+    <string name="photo_appel_filtre_vif">Mamirapiratra</string>
+    <string name="photo_appel_filtre_contraste">Mifanohitra mafy</string>
+    <string name="photo_appel_flou">Manjavozavo</string>
+    <string name="photo_appel_assombrir">Fanamaizinana</string>
+    <string name="photo_appel_assombrir_texte">Mitazona ny anarana sy ny bokotra ho mora vakiana amin\'ny sary mazava</string>
+    <string name="photo_appel_apercu">Topi-maso</string>
+    <string name="photo_appel_apercu_statut">Antso miditra</string>
+    <string name="photo_appel_enregistrer">Hitahiry</string>
+    <string name="photo_appel_retirer">Hanala</string>
+    <string name="photo_appel_enregistre">Voatahiry ny sary amin\'ny antso</string>
+    <string name="photo_appel_retire">Voaala ny sary amin\'ny antso</string>
+    <string name="photo_appel_illisible">Tsy voavaky ity sary ity</string>
+    <string name="photo_appel_sans_photo">Misafidiana sary : tsy manana ity mpifandray ity</string>
+    <string name="photo_appel_sans_numero">Tsy manana laharana ity mpifandray ity</string>
+    <string name="photo_appel_compte_internet">Kaonty Internet</string>
+    <string name="photo_appel_note">Mijanona ato amin\'ity finday ity ny sary nofidiana ary tsy alefa na aiza na aiza. Miseho amin\'ny antso an-telefaonina sy Internet miditra ny sary.</string>
+</resources>

@@ -53,6 +53,8 @@ data class AppelInternet(
     val attenteDistante: Boolean = false,
     /** Un autre appareil du même compte a répondu ou refusé. */
     val ailleurs: Boolean = false,
+    /** Appel sortant : aucun téléphone du correspondant n'a encore sonné après quelques secondes. */
+    val pasEncoreJoignable: Boolean = false,
     /** Code à six chiffres à comparer à voix haute, dérivé des deux empreintes DTLS. */
     val code: String? = null,
     /** Début de l'appel (envoi ou réception de l'offre), pour le journal. */
@@ -73,6 +75,15 @@ private const val DUREE_FIN_MS = 2_500L
 private const val DUREE_FIN_CONNECTE_MS = 5_000L
 /** Attente maximale des statistiques de libwebrtc à la fin de l'appel. */
 private const val DELAI_STATS_MS = 1_000L
+/**
+ * Appel sortant : passé ce délai sans qu'aucun téléphone du correspondant ne
+ * sonne, l'écran l'indique ; passé le second, l'appel s'arrête « injoignable ».
+ * Le réveil par FCM prend quelques secondes : le second délai lui en laisse largement.
+ */
+private const val DELAI_INDICATION_MS = 8_000L
+private const val DELAI_INJOIGNABLE_MS = 30_000L
+/** Le signal de fin dure 2 s ; le générateur de tonalités est libéré ensuite. */
+private const val DELAI_LIBERATION_TONALITE_MS = 2_500L
 private const val CANDIDATS_MAX = 64
 private const val VUS_MAX = 32
 
@@ -110,6 +121,8 @@ class GestionnaireAppels(
     private var delai: Job? = null
     private var nettoyage: Job? = null
     private val sonnerie = SonnerieAppel(contexte)
+    private val tonalite = TonaliteAppel()
+    private var joignabilite: Job? = null
 
     /** Envoi groupé des candidats ICE : au plus un message toutes les 300 ms. */
     private var envoiIce: Job? = null
@@ -225,6 +238,7 @@ class GestionnaireAppels(
             try {
                 reinitialiserSignalisation()
                 armerDelai(id, DELAI_ABSENCE_MS)
+                surveillerJoignable(id)
                 demarrerMoteur(utilisateurId)
                 val sdp = moteur!!.creerOffre()
                 if (_appel.value?.id != id) return@launch
@@ -697,6 +711,8 @@ class GestionnaireAppels(
         } else if (apres == EtatAppel.EN_COURS) {
             if (a.connecteLe != null) return
             delai?.cancel()
+            joignabilite?.cancel()
+            tonalite.arreter()
             telecom.actif()
             ecouterReseau()
             _appel.value = a.copy(etat = apres, connecteLe = maintenant(), code = moteur?.code())
@@ -708,7 +724,12 @@ class GestionnaireAppels(
                 }
             }
         } else if (apres != a.etat) {
-            _appel.value = a.copy(etat = apres)
+            _appel.value = a.copy(etat = apres, pasEncoreJoignable = false)
+            // Le téléphone du correspondant sonne : retour d'appel, comme sur un appel téléphonique.
+            if (apres == EtatAppel.SONNE && a.sortant) {
+                joignabilite?.cancel()
+                tonalite.retourAppel()
+            }
         }
     }
 
@@ -718,7 +739,8 @@ class GestionnaireAppels(
         val a = _appel.value?.takeIf { it.id == precedent.id && !it.etat.termine } ?: return
         val apres = transition(a.etat, evenement)
         val local = evenement == EvenementAppel.RACCROCHER || evenement == EvenementAppel.REFUSER ||
-            evenement == EvenementAppel.DELAI_ABSENCE || evenement == EvenementAppel.ECHEC
+            evenement == EvenementAppel.DELAI_ABSENCE || evenement == EvenementAppel.ECHEC ||
+            evenement == EvenementAppel.INJOIGNABLE
         if (local) {
             // Un appel entrant déjà accepté se termine par « fin », pas par un refus.
             val phase = if (a.etat == EtatAppel.ENTRANT && a.accepte) PhaseAppel.FIN else phaseDeFin(a.etat)
@@ -729,8 +751,11 @@ class GestionnaireAppels(
             }
         }
         delai?.cancel()
+        joignabilite?.cancel()
         surveillance?.cancel()
         surveillance = null
+        tonalite.arreter()
+        signalerFin(a, apres)
         reconnexionDepuis = null
         arreterReseau()
         // Le fichier de l'enregistrement se ferme avant que le moteur audio ne disparaisse.
@@ -778,6 +803,8 @@ class GestionnaireAppels(
     /** Abandonne en silence l'appel sortant qui perd une collision : rien dans le journal, le correspondant le remplace. */
     private fun abandonnerSansTrace(a: AppelInternet) {
         delai?.cancel()
+        joignabilite?.cancel()
+        tonalite.arreter()
         envoyer(a.utilisateurId, MessageAppel(a.id, PhaseAppel.ANNULE, maintenant()))
         moteur?.fermer()
         moteur = null
@@ -786,6 +813,41 @@ class GestionnaireAppels(
         telecom.terminer()
         _appel.value = null
         Journal.event("appel_internet", "collision")
+    }
+
+    /**
+     * Appel sortant : tant qu'aucun téléphone du correspondant n'a sonné, l'écran
+     * l'indique après quelques secondes, puis l'appel s'arrête « injoignable »
+     * plutôt que d'attendre les 45 s prévues pour une sonnerie sans réponse.
+     */
+    private fun surveillerJoignable(id: String) {
+        joignabilite?.cancel()
+        joignabilite = ordre.launch {
+            delay(DELAI_INDICATION_MS)
+            _appel.value?.takeIf { it.id == id && it.etat == EtatAppel.SORTANT }?.let { _appel.value = it.copy(pasEncoreJoignable = true) }
+            delay(DELAI_INJOIGNABLE_MS - DELAI_INDICATION_MS)
+            _appel.value?.takeIf { it.id == id && it.etat == EtatAppel.SORTANT }?.let { appliquer(it, EvenementAppel.INJOIGNABLE) }
+        }
+    }
+
+    /** Signal court de l'appelant quand la ligne est occupée ou le correspondant injoignable. */
+    private fun signalerFin(a: AppelInternet, apres: EtatAppel) {
+        val signal = when {
+            !a.sortant -> null
+            apres == EtatAppel.OCCUPE -> SignalFin.OCCUPE
+            apres == EtatAppel.INJOIGNABLE -> SignalFin.INJOIGNABLE
+            else -> null
+        }
+        if (signal == null) {
+            tonalite.liberer()
+            return
+        }
+        tonalite.signaler(signal)
+        ordre.launch {
+            delay(DELAI_LIBERATION_TONALITE_MS)
+            // Un nouvel appel a pu commencer entre-temps : il garde sa tonalité.
+            if (_appel.value.let { it == null || it.id == a.id }) tonalite.liberer()
+        }
     }
 
     private fun armerDelai(id: String, ms: Long) {

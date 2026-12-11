@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_appel_titre">Full-screen caller photo</string>
+    <string name="photo_appel_reglage_texte">The caller\'s photo behind the incoming call screen, with filter and blur</string>
+    <string name="photo_appel_contact">Caller photo</string>
+    <string name="photo_appel_contact_texte">Full-screen photo when this contact calls</string>
+    <string name="photo_appel_tous">Contact photo in full screen</string>
+    <string name="photo_appel_tous_texte">On incoming calls, for every contact with a photo</string>
+    <string name="photo_appel_rendu_defaut">Contact photo style</string>
+    <string name="photo_appel_personnalises">Per-caller settings</string>
+    <string name="photo_appel_aucun_perso">No caller has their own setting yet. Add one to pick a photo other than the contact photo.</string>
+    <string name="photo_appel_ajouter">Add a caller</string>
+    <string name="photo_appel_modifier">Edit</string>
+    <string name="photo_appel_source">Photo</string>
+    <string name="photo_appel_choisir_photo">Choose a photo</string>
+    <string name="photo_appel_choisir_photo_texte">Copied to this phone, the original can be deleted</string>
+    <string name="photo_appel_photo_contact">Use the contact photo</string>
+    <string name="photo_appel_photo_contact_absente">This contact has no photo</string>
+    <string name="photo_appel_source_choisie">Chosen photo</string>
+    <string name="photo_appel_source_contact">Contact photo</string>
+    <string name="photo_appel_filtre">Filter</string>
+    <string name="photo_appel_filtre_aucun">None</string>
+    <string name="photo_appel_filtre_nb">Black and white</string>
+    <string name="photo_appel_filtre_sepia">Sepia</string>
+    <string name="photo_appel_filtre_chaud">Warm</string>
+    <string name="photo_appel_filtre_froid">Cool</string>
+    <string name="photo_appel_filtre_vif">Vivid</string>
+    <string name="photo_appel_filtre_contraste">High contrast</string>
+    <string name="photo_appel_flou">Blur</string>
+    <string name="photo_appel_assombrir">Darkening</string>
+    <string name="photo_appel_assombrir_texte">Keeps the name and buttons readable on a bright photo</string>
+    <string name="photo_appel_apercu">Preview</string>
+    <string name="photo_appel_apercu_statut">Incoming call</string>
+    <string name="photo_appel_enregistrer">Save</string>
+    <string name="photo_appel_retirer">Remove</string>
+    <string name="photo_appel_enregistre">Caller photo saved</string>
+    <string name="photo_appel_retire">Caller photo removed</string>
+    <string name="photo_appel_illisible">This image could not be read</string>
+    <string name="photo_appel_sans_photo">Choose a photo: this contact has none</string>
+    <string name="photo_appel_sans_numero">This contact has no number</string>
+    <string name="photo_appel_compte_internet">Internet account</string>
+    <string name="photo_appel_note">Chosen photos stay on this phone and are never sent anywhere. The photo shows on incoming phone and Internet calls.</string>
+</resources>
