@@ -174,7 +174,7 @@ private sealed interface UssdState {
     data class Failure(val message: Int, val code: Int? = null) : UssdState
 }
 
-private data class Suggestion(val contact: Contact, val number: String)
+internal data class Suggestion(val contact: Contact, val number: String)
 
 /** Clavier téléphonique : lettre vers chiffre, pour la recherche T9. */
 private fun t9(texte: String): String {
@@ -194,11 +194,14 @@ private fun t9(texte: String): String {
 }
 
 /** Contacts correspondant à la saisie, par numéro ou par nom tapé au clavier (CDC 4). */
-private fun suggestions(saisie: String, contacts: List<Contact>): List<Suggestion> {
+internal fun suggestions(saisie: String, contacts: List<Contact>): List<Suggestion> {
     val chiffres = saisie.filter { it.isDigit() }
     if (chiffres.isEmpty()) return emptyList()
     val out = ArrayList<Suggestion>()
+    // Un contact n'est proposé qu'une fois : la liste exige une clé unique par ligne.
+    val vus = HashSet<Long>()
     for (c in contacts) {
+        if (!vus.add(c.id)) continue
         val parNumero = c.phones.firstOrNull { it.number.filter(Char::isDigit).contains(chiffres) }
         if (parNumero != null) {
             out += Suggestion(c, parNumero.number)
@@ -492,7 +495,7 @@ fun DialerScreen(number: String?) {
                     }
                 } else if (propositions.isNotEmpty()) {
                     item(key = "sug") { SectionHeader(stringResource(R.string.call_dial_suggestions)) }
-                    items(propositions, key = { "s" + it.contact.id + it.number }) { s ->
+                    items(propositions, key = { "s" + it.contact.id }) { s ->
                         SuggestionRow(
                             title = s.contact.name,
                             subtitle = PhoneNumbers.pretty(s.number),
