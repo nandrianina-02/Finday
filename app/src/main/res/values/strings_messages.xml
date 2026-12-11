@@ -235,4 +235,7 @@
     <string name="msg_style_pattern_medium">Moyen</string>
     <string name="msg_style_text_size">Taille du texte</string>
     <string name="msg_style_text_common">Revenir à la taille commune</string>
+    <string name="msg_transferer">Transférer</string>
+    <string name="msg_selection_plus">Répondre, réagir, autres actions</string>
+    <string name="msg_supprimer_choisis_titre">Supprimer %1$d message(s) ?</string>
 </resources>

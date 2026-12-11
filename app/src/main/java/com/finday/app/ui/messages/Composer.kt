@@ -89,6 +89,8 @@ internal fun Composer(
     onSimClick: (() -> Unit)?,
     onQuickReplies: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Fond de la zone : le cadre dans une discussion, posée sous la feuille des messages. */
+    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.background,
     attachments: List<Attachment> = emptyList(),
     attach: AttachActions? = null,
     onRemoveAttachment: (Attachment) -> Unit = {},
@@ -105,7 +107,7 @@ internal fun Composer(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(scheme.background)
+            .background(containerColor)
             .windowInsetsPadding(basEcran())
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {

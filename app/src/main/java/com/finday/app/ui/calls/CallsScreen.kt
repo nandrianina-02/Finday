@@ -44,7 +44,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.finday.app.core.ui.Actions
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
@@ -202,6 +215,8 @@ fun CallsScreen() {
     var filtre by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
     var periode by rememberSaveable { mutableStateOf(Period.ALL) }
     var selection by remember { mutableStateOf(setOf<Long>()) }
+    // Appel dont le volet d'actions est déplié ; un seul à la fois, comme un accordéon.
+    var ouvert by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmer by remember { mutableStateOf(false) }
     var surlignes by remember { mutableStateOf(setOf<Long>()) }
     val haptics = rememberHaptics()
@@ -507,14 +522,35 @@ fun CallsScreen() {
                                     onClick = {
                                         when {
                                             selection.isNotEmpty() -> selection = if (choisi) selection - g.first.id else selection + g.first.id
-                                            !g.first.isHidden -> appeler(g.first.number)
+                                            !g.first.isHidden -> {
+                                                haptics.tap()
+                                                ouvert = if (ouvert == g.first.id) null else g.first.id
+                                            }
                                         }
                                     },
                                     onLongClick = {
                                         haptics.longPress()
+                                        ouvert = null
                                         selection = if (choisi) selection - g.first.id else selection + g.first.id
                                     },
-                                    onInfo = { navigator.callDetails(g.first.number) },
+                                    ouvert = ouvert == g.first.id,
+                                    actions = if (g.first.isHidden) null else {
+                                        val numero = g.first.number
+                                        val nom = g.first.name ?: PhoneNumbers.pretty(numero)
+                                        val contact = index.find(numero)
+                                        ActionsAppel(
+                                            appeler = { haptics.tap(); appeler(numero) },
+                                            message = { navigator.conversationWith(numero) },
+                                            historique = { navigator.callDetails(numero) },
+                                            fiche = contact?.let { c -> { navigator.contact(c.id) } },
+                                            ajouter = if (contact == null) ({ navigator.editContact(number = numero) }) else null,
+                                            rappel = { haptics.tap(); aRappeler = numero to nom },
+                                            copier = {
+                                                Actions.copy(context, numero)
+                                                scope.launch { snackbar.showSnackbar(context.getString(R.string.call_numero_copie)) }
+                                            },
+                                        )
+                                    },
                                     onAvatar = g.first.photoUri?.takeIf { selection.isEmpty() }?.let { uri ->
                                         { photo = uri to (g.first.name ?: PhoneNumbers.pretty(g.first.number)) }
                                     },
@@ -668,6 +704,56 @@ private fun InternetRow(e: AppelInternetJournal, highlighted: Boolean, modifier:
     }
 }
 
+/** Actions du volet déplié sous un appel. Null : action absente (numéro masqué, contact inconnu…). */
+private class ActionsAppel(
+    val appeler: () -> Unit,
+    val message: () -> Unit,
+    val historique: () -> Unit,
+    val fiche: (() -> Unit)?,
+    val ajouter: (() -> Unit)?,
+    val rappel: () -> Unit,
+    val copier: () -> Unit,
+)
+
+/** Une action du volet : pictogramme et libellé courts, cible de toucher pleine. */
+@Composable
+private fun ActionVolet(icone: ImageVector, libelle: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(68.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick, role = Role.Button)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icone, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(libelle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Volet d'actions d'un appel, déplié d'un toucher sur la ligne. */
+@Composable
+private fun VoletAppel(a: ActionsAppel) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(FindayTheme.colors.sheet)
+            .horizontalScroll(rememberScrollState())
+            // Aligné sur le texte de la ligne, sous l'avatar.
+            .padding(start = 68.dp, end = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        ActionVolet(Icons.Rounded.Call, stringResource(R.string.common_call), a.appeler)
+        ActionVolet(Icons.Rounded.Sms, stringResource(R.string.common_message), a.message)
+        ActionVolet(Icons.Rounded.History, stringResource(R.string.call_action_historique), a.historique)
+        a.fiche?.let { ActionVolet(Icons.Rounded.Person, stringResource(R.string.call_action_fiche), it) }
+        a.ajouter?.let { ActionVolet(Icons.Rounded.PersonAdd, stringResource(R.string.call_action_ajouter), it) }
+        ActionVolet(Icons.Rounded.AlarmAdd, stringResource(R.string.call_action_rappel), a.rappel)
+        ActionVolet(Icons.Rounded.ContentCopy, stringResource(R.string.common_copy), a.copier)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CallRow(
@@ -678,7 +764,9 @@ private fun CallRow(
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onInfo: () -> Unit,
+    /** Volet d'actions déplié sous la ligne. */
+    ouvert: Boolean,
+    actions: ActionsAppel?,
     /** Ouvre la photo du contact en grand ; null s'il n'a pas de photo. */
     onAvatar: (() -> Unit)? = null,
 ) {
@@ -701,7 +789,7 @@ private fun CallRow(
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
-                    onClickLabel = stringResource(R.string.common_call),
+                    onClickLabel = stringResource(if (ouvert) R.string.call_actions_masquer else R.string.call_actions_afficher),
                     onLongClickLabel = stringResource(R.string.a11y_select),
                 )
                 .semantics { this.selected = selected }
@@ -762,13 +850,21 @@ private fun CallRow(
                     }
                 }
             }
-            if (!e.isHidden && selected.not()) {
-                IconButton(onClick = onInfo) {
-                    Icon(Icons.Outlined.Info, stringResource(R.string.call_info), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Appel direct depuis la ligne : le toucher sur la ligne ouvre le volet d'actions.
+            if (actions != null && selected.not()) {
+                IconButton(onClick = actions.appeler) {
+                    Icon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = MaterialTheme.colorScheme.primary)
                 }
             } else {
                 Spacer(Modifier.width(48.dp))
             }
+        }
+        AnimatedVisibility(
+            visible = ouvert && actions != null && !selected,
+            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+        ) {
+            actions?.let { VoletAppel(it) }
         }
         ListDivider(inset = true)
     }

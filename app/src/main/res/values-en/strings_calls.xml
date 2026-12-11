@@ -188,4 +188,11 @@
     <string name="recharge_historique_effacer">Clear history</string>
     <string name="recharge_historique_effacer_titre">Clear history?</string>
     <string name="recharge_historique_effacer_texte">All top-ups in the list will be removed from this phone. Your top-ups and credit are not affected.</string>
+    <string name="call_action_historique">History</string>
+    <string name="call_action_fiche">Contact</string>
+    <string name="call_action_ajouter">Add</string>
+    <string name="call_action_rappel">Remind</string>
+    <string name="call_actions_afficher">show actions</string>
+    <string name="call_actions_masquer">hide actions</string>
+    <string name="call_numero_copie">Number copied</string>
 </resources>

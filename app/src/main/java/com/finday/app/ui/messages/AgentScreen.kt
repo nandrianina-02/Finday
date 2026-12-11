@@ -53,8 +53,29 @@ import com.finday.app.core.agent.ActionAgent
 import com.finday.app.core.agent.AgentFinday
 import com.finday.app.core.agent.MessageAgent
 import com.finday.app.core.theme.FindayTheme
-import com.finday.app.core.ui.Avatar
+import com.finday.app.core.ui.AvatarFinday
+import com.finday.app.core.ui.ConfirmDialog
+import com.finday.app.core.ui.EmptyState
+import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.SheetBox
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.util.Category
 import com.finday.app.core.util.Dates
@@ -66,7 +87,7 @@ import com.finday.app.ui.navigation.SettingsSections
 internal const val NOM_AGENT = "Finday"
 
 /** Ligne de l'agent dans la liste des conversations ; mêmes traits qu'une conversation. */
-internal fun conversationAgent(messages: List<MessageAgent>): Conversation? {
+internal fun conversationAgent(messages: List<MessageAgent>, archivee: Boolean = false, sourdine: Boolean = false): Conversation? {
     val dernier = messages.lastOrNull() ?: return null
     return Conversation(
         threadId = AgentFinday.FIL,
@@ -79,13 +100,15 @@ internal fun conversationAgent(messages: List<MessageAgent>): Conversation? {
         unread = messages.count { !it.lu },
         messageCount = messages.size,
         pinned = false,
-        archived = false,
+        archived = archivee,
         spam = false,
         category = Category.PERSONAL,
         isUnknown = false,
         hasError = false,
         hasAttachment = false,
         draft = null,
+        // Sourdine sans échéance : la mention apparaît dans la ligne comme pour un SMS.
+        muteUntil = if (sourdine) Long.MAX_VALUE else 0L,
     )
 }
 
@@ -100,7 +123,15 @@ fun AgentScreen() {
     val agent = context.app.agent
     val nav = LocalNavigator.current
     val messages by remember { agent.visibles }.collectAsStateWithLifecycle(agent.messages.value)
+    val archivee by agent.archivee.collectAsStateWithLifecycle()
+    val sourdine by agent.sourdine.collectAsStateWithLifecycle()
     val liste = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val haptics = rememberHaptics()
+    var menu by remember { mutableStateOf(false) }
+    var verification by remember { mutableStateOf(false) }
+    var confirmerSuppression by remember { mutableStateOf(false) }
 
     // Ouvrir la conversation vaut lecture, comme pour un SMS.
     LaunchedEffect(messages.size) {
@@ -110,6 +141,7 @@ fun AgentScreen() {
 
     Scaffold(
         containerColor = FindayTheme.colors.frame,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
@@ -118,9 +150,76 @@ fun AgentScreen() {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
                     }
                 },
+                actions = {
+                    if (verification) {
+                        FindayLoader(size = 22.dp, modifier = Modifier.padding(horizontal = 13.dp))
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.agent_menu_verifier)) },
+                                leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
+                                enabled = !verification,
+                                onClick = {
+                                    menu = false
+                                    verification = true
+                                    scope.launch {
+                                        val n = runCatching { agent.actualiser() }.getOrDefault(0)
+                                        verification = false
+                                        if (n == 0) snackbar.showSnackbar(context.getString(R.string.agent_aucun_nouveau))
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (sourdine) R.string.agent_menu_sourdine_off else R.string.agent_menu_sourdine)) },
+                                leadingIcon = { Icon(if (sourdine) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff, null) },
+                                onClick = {
+                                    menu = false
+                                    haptics.tap()
+                                    agent.mettreEnSourdine(!sourdine)
+                                    scope.launch {
+                                        snackbar.showSnackbar(context.getString(if (sourdine) R.string.agent_sourdine_off_fait else R.string.agent_sourdine_fait))
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (archivee) R.string.agent_menu_desarchiver else R.string.agent_menu_archiver)) },
+                                leadingIcon = { Icon(if (archivee) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
+                                onClick = {
+                                    menu = false
+                                    haptics.tap()
+                                    val archiver = !archivee
+                                    agent.archiver(archiver)
+                                    // Archivée, la discussion quitte la liste : on y retourne, comme pour un SMS.
+                                    if (archiver) nav.back()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.agent_menu_a_propos)) },
+                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                onClick = {
+                                    menu = false
+                                    nav.settings(SettingsSections.ABOUT)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.agent_menu_supprimer), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                enabled = messages.isNotEmpty(),
+                                onClick = {
+                                    menu = false
+                                    confirmerSuppression = true
+                                },
+                            )
+                        }
+                    }
+                },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(name = NOM_AGENT, key = NOM_AGENT, size = 36.dp)
+                        AvatarFinday(size = 36.dp)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -160,6 +259,13 @@ fun AgentScreen() {
         },
     ) { padding ->
         SheetBox(Modifier.padding(padding).fillMaxSize()) {
+            if (messages.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Outlined.Forum,
+                    title = stringResource(R.string.agent_vide_titre),
+                    text = stringResource(R.string.agent_vide_texte),
+                )
+            }
             LazyColumn(
                 state = liste,
                 modifier = Modifier.fillMaxSize(),
@@ -184,6 +290,21 @@ fun AgentScreen() {
                 }
             }
         }
+    }
+
+    if (confirmerSuppression) {
+        ConfirmDialog(
+            title = stringResource(R.string.agent_supprimer_titre),
+            text = stringResource(R.string.agent_supprimer_texte),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = {
+                confirmerSuppression = false
+                haptics.reject()
+                agent.effacer()
+                nav.back()
+            },
+            onDismiss = { confirmerSuppression = false },
+        )
     }
 }
 

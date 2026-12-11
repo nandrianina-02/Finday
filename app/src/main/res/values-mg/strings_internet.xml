@@ -288,4 +288,18 @@
     <string name="internet_essai_autoriser">Avelao</string>
     <string name="internet_essai_notif_titre">Fampandrenesana Finday</string>
     <string name="internet_essai_notif_texte">Tonga tsara amin\'ity finday ity ny fampandrenesana.</string>
+    <string name="agent_menu_verifier">Hijery hafatra vaovao</string>
+    <string name="agent_aucun_nouveau">Tsy misy hafatra vaovao</string>
+    <string name="agent_menu_sourdine">Ajanony ny fampandrenesana</string>
+    <string name="agent_menu_sourdine_off">Avereno ny fampandrenesana</string>
+    <string name="agent_sourdine_fait">Ho tonga tsy misy fampandrenesana ny hafatr\'i Finday</string>
+    <string name="agent_sourdine_off_fait">Naverina ny fampandrenesan\'i Finday</string>
+    <string name="agent_menu_archiver">Atao arisiva</string>
+    <string name="agent_menu_desarchiver">Esorina amin\'ny arisiva</string>
+    <string name="agent_menu_a_propos">Mombamomba an\'i Finday</string>
+    <string name="agent_menu_supprimer">Fafana ny resaka</string>
+    <string name="agent_supprimer_titre">Hofafana ve ny resaka amin\'i Finday?</string>
+    <string name="agent_supprimer_texte">Hofafana amin\'ity finday ity ny hafatr\'i Finday. Mbola ho tonga ihany ireo filazana manaraka.</string>
+    <string name="agent_vide_titre">Tsy misy hafatra avy amin\'i Finday</string>
+    <string name="agent_vide_texte">Eto no hiseho ny vaovao, fanavaozana ary filazan\'i Finday.</string>
 </resources>

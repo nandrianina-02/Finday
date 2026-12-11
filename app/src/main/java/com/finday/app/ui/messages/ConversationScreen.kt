@@ -99,6 +99,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import com.finday.app.R
+import com.finday.app.core.ui.SheetShape
+import com.finday.app.core.theme.FindayTheme
 import com.finday.app.app
 import com.finday.app.core.prefs.Settings
 import com.finday.app.core.system.Roles
@@ -351,6 +353,20 @@ fun ConversationScreen(
         trouves.getOrNull(resultat)?.let { listState.animateScrollToItem(it) }
     }
     BackHandler(recherche != null) { recherche = null }
+
+    // Sélection de messages (appui long) : clés des messages choisis.
+    var choisis by remember(tid) { mutableStateOf(setOf<String>()) }
+    // Message dont le menu complet est demandé depuis la barre de sélection.
+    var menuPour by remember { mutableStateOf<String?>(null) }
+    var confirmerSuppressionChoisis by remember { mutableStateOf(false) }
+    BackHandler(choisis.isNotEmpty()) { choisis = emptySet() }
+    val messagesChoisis = remember(choisis, messages) { messages.orEmpty().filter { it.key in choisis } }
+    // Un message disparu (supprimé, effacé ailleurs) quitte aussi la sélection.
+    LaunchedEffect(messages) {
+        val presents = messages.orEmpty().map { it.key }.toHashSet()
+        if (choisis.any { it !in presents }) choisis = choisis.filter { it in presents }.toSet()
+    }
+
     // Message important ouvert depuis la liste des messages importants : on le montre.
     val cible = remember { PendingScroll.key.also { PendingScroll.key = null } }
     LaunchedEffect(elements, cible) {
@@ -388,6 +404,11 @@ fun ConversationScreen(
 
     val haptics = rememberHaptics()
     var photoEnGrand by remember { mutableStateOf(false) }
+    fun supprimerChoisis() {
+        haptics.reject()
+        messagesChoisis.filter { parDefaut || it.viaInternet }.forEach { vm.deleteMessage(it) }
+        choisis = emptySet()
+    }
 
     val vous = stringResource(R.string.internet_vous)
     val auteurInconnu = stringResource(R.string.internet_auteur_inconnu)
@@ -416,11 +437,50 @@ fun ConversationScreen(
 
     // Le nom de l'interlocuteur sert de titre à la visionneuse des photos reçues.
     CompositionLocalProvider(LocalConversationTitle provides titre) {
+    // Même construction que l'agent Finday : barre et saisie sur le cadre, messages
+    // sur une feuille arrondie posée dessus.
     Scaffold(
+        containerColor = FindayTheme.colors.frame,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
           ChatAccent(style.bubble) {
-          if (recherche != null) {
+          if (choisis.isNotEmpty()) {
+            val texteChoisi = texteSelection(messagesChoisis)
+            val seul = messagesChoisis.singleOrNull()
+            BarreSelectionMessages(
+                nombre = choisis.size,
+                avecTexte = texteChoisi.isNotEmpty(),
+                toutesImportantes = messagesChoisis.isNotEmpty() && messagesChoisis.all { it.key in etoiles },
+                peutSupprimer = messagesChoisis.any { parDefaut || it.viaInternet },
+                onFermer = { choisis = emptySet() },
+                onCopier = {
+                    haptics.confirm()
+                    Actions.copy(context, texteChoisi)
+                    choisis = emptySet()
+                },
+                onPartager = {
+                    Actions.shareText(context, texteChoisi)
+                    choisis = emptySet()
+                },
+                onImportant = {
+                    haptics.confirm()
+                    val retirer = messagesChoisis.all { it.key in etoiles }
+                    messagesChoisis.forEach { vm.setStarred(it, !retirer) }
+                    choisis = emptySet()
+                },
+                onSupprimer = { if (settings.confirmDelete) confirmerSuppressionChoisis = true else supprimerChoisis() },
+                onTransferer = {
+                    choisis = emptySet()
+                    nav.compose(body = texteChoisi)
+                },
+                onToutSelectionner = {
+                    haptics.tap()
+                    choisis = messages.orEmpty().map { it.key }.toSet()
+                },
+                onDetails = seul?.let { m -> { details = m; choisis = emptySet() } },
+                onPlus = seul?.let { m -> { menuPour = m.key; choisis = emptySet() } },
+            )
+          } else if (recherche != null) {
             ConversationSearchBar(
                 query = recherche.orEmpty(),
                 onQuery = { recherche = it },
@@ -439,9 +499,10 @@ fun ConversationScreen(
           } else {
             TopAppBar(
                 colors = if (style.bubble == null) {
-                    TopAppBarDefaults.topAppBarColors()
+                    TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame)
                 } else {
                     TopAppBarDefaults.topAppBarColors(
+                        containerColor = FindayTheme.colors.frame,
                         navigationIconContentColor = MaterialTheme.colorScheme.primary,
                         actionIconContentColor = MaterialTheme.colorScheme.primary,
                     )
@@ -720,6 +781,7 @@ fun ConversationScreen(
             when {
                 modeEcriture == ModeEcritureInternet.LECTURE_SEULE -> ComposerNotice(stringResource(R.string.internet_archive_lecture_seule))
                 internetSeul -> Composer(
+                    containerColor = FindayTheme.colors.frame,
                     value = champ,
                     onValueChange = {
                         champ = it
@@ -767,6 +829,7 @@ fun ConversationScreen(
                     )
                   }
                   Composer(
+                    containerColor = FindayTheme.colors.frame,
                     onSchedule = { haptics.longPress(); programmer = true },
                     channelLabel = if (joignable != null) {
                         stringResource(if (parInternet) R.string.internet_channel_internet else R.string.internet_channel_sms)
@@ -809,7 +872,7 @@ fun ConversationScreen(
                 onAction = { nav.editContact(number = premiere) },
                 onDismiss = { bandeauInconnuFerme = true },
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(SheetShape).background(FindayTheme.colors.sheet)) {
                 // Fond sur sa propre couche : il change en fondu sans toucher aux messages.
                 styleLu?.let { lu ->
                     Crossfade(lu, Modifier.matchParentSize(), tween(220), label = "fond") {
@@ -901,6 +964,15 @@ fun ConversationScreen(
                                     internet = el.message.internetId?.let { detailsInternet[it] },
                                     gestes = el.message.internetId?.let { detailsInternet[it] }?.let(gestesDe),
                                     enEvidence = el.message.internetId != null && el.message.internetId == enEvidence,
+                                    selectionActive = choisis.isNotEmpty(),
+                                    selectionne = el.message.key in choisis,
+                                    onSelectionner = {
+                                        val k = el.message.key
+                                        if (k !in choisis) haptics.tap()
+                                        choisis = if (k in choisis) choisis - k else choisis + k
+                                    },
+                                    menuDemande = menuPour == el.message.key,
+                                    onMenuDemandeVu = { menuPour = null },
                                 )
                             }
                         }
@@ -1005,6 +1077,18 @@ fun ConversationScreen(
             adresse = if (PhoneNumbers.isInternal(m.address)) (if (m.isOutgoing) titre else m.author ?: titre) else PhoneNumbers.pretty(m.address),
             simLabel = c.sims.shortLabel(c.sims.bySubscription(m.subscriptionId)),
             onDismiss = { details = null },
+        )
+    }
+    if (confirmerSuppressionChoisis) {
+        ConfirmDialog(
+            title = stringResource(R.string.msg_supprimer_choisis_titre, choisis.size),
+            text = stringResource(R.string.common_confirm_delete_text),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = {
+                confirmerSuppressionChoisis = false
+                supprimerChoisis()
+            },
+            onDismiss = { confirmerSuppressionChoisis = false },
         )
     }
     aSupprimer?.let { m ->

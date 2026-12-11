@@ -7,6 +7,8 @@ import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -191,6 +193,14 @@ internal fun MessageItem(
     gestes: GestesInternet? = null,
     /** Mis brièvement en évidence quand on arrive depuis une citation. */
     enEvidence: Boolean = false,
+    /** Sélection de messages en cours : un toucher choisit le message au lieu d'agir. */
+    selectionActive: Boolean = false,
+    selectionne: Boolean = false,
+    /** Ajoute ou retire ce message de la sélection ; null : pas de sélection, l'appui long ouvre le menu. */
+    onSelectionner: (() -> Unit)? = null,
+    /** Menu du message demandé depuis la barre de sélection (« Plus d'options »). */
+    menuDemande: Boolean = false,
+    onMenuDemandeVu: () -> Unit = {},
 ) {
     val m = item.message
     val sortant = m.isOutgoing
@@ -200,11 +210,25 @@ internal fun MessageItem(
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
-    // Appui long : vibration puis menu du message (copier, partager, supprimer).
+    // Appui long : vibration puis sélection du message (barre d'actions en haut) ;
+    // sans sélection possible, menu du message (copier, partager, supprimer).
     val ouvrirMenu: () -> Unit = {
         haptics.longPress()
-        menu = true
+        if (onSelectionner != null) onSelectionner() else menu = true
     }
+    // Toucher simple : ne fait rien hors sélection (les liens ont leur propre toucher).
+    val toucher: () -> Unit = { if (selectionActive) onSelectionner?.invoke() }
+    LaunchedEffect(menuDemande) {
+        if (menuDemande) {
+            menu = true
+            onMenuDemandeVu()
+        }
+    }
+    val fondSelection by animateColorAsState(
+        if (selectionne) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+        tween(160),
+        label = "selection",
+    )
     val libelleOptions = stringResource(R.string.common_more)
     val code = remember(m.body, sortant) { if (sortant) null else Otp.extract(m.body) }
     val largeurMax = (LocalConfiguration.current.screenWidthDp * 0.8f).dp
@@ -214,9 +238,11 @@ internal fun MessageItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(fondSelection)
+            .semantics { selected = selectionne }
             .padding(top = if (item.olderSame) 2.dp else 8.dp)
             .revealOnScroll()
-            .glisserPourRepondre(gestes?.peutRepondre == true && !supprime) { gestes?.onRepondre?.invoke() },
+            .glisserPourRepondre(gestes?.peutRepondre == true && !supprime && !selectionActive) { gestes?.onRepondre?.invoke() },
         horizontalAlignment = if (sortant) Alignment.End else Alignment.Start,
     ) {
         // Groupe Internet : le nom de l'auteur précède son premier message d'une série (jamais pour les miens).
@@ -240,7 +266,7 @@ internal fun MessageItem(
                         .clip(forme)
                         .background(couleurs.serviceCard)
                         .border(0.8.dp, couleurs.serviceCardBorder, forme)
-                        .combinedClickable(onClick = {}, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
+                        .combinedClickable(onClick = toucher, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     m.subject?.let {
@@ -297,6 +323,7 @@ internal fun MessageItem(
                         cle = m.key,
                         liseret = liseret,
                         onLongClick = ouvrirMenu,
+                        onClick = if (selectionActive) onSelectionner else null,
                         libelleOptions = libelleOptions,
                         meta = {
                             if (starred) {
@@ -326,7 +353,7 @@ internal fun MessageItem(
                         .background(fond)
                         .then(if (!sortant && !couleurs.isDark) Modifier.border(0.6.dp, couleurs.serviceCardBorder, forme) else Modifier)
                         .border(2.dp, liseret, forme)
-                        .combinedClickable(onClick = {}, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
+                        .combinedClickable(onClick = toucher, onLongClick = ouvrirMenu, onLongClickLabel = libelleOptions)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     val citation = internet?.citation

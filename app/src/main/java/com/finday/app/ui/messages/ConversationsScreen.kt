@@ -221,9 +221,14 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                 (filtre != Filtre.INCONNUS || v.isUnknown)
         }
     }
-    val archivees = remember(all) { all.orEmpty().count { it.archived && !it.spam && !it.hidden } }
+    val archiveesSms = remember(all) { all.orEmpty().count { it.archived && !it.spam && !it.hidden } }
     val messagesAgent by remember { c.agent.visibles }.collectAsStateWithLifecycle(emptyList())
-    val agent = remember(messagesAgent) { conversationAgent(messagesAgent) }
+    val agentArchive by c.agent.archivee.collectAsStateWithLifecycle()
+    val agentSourdine by c.agent.sourdine.collectAsStateWithLifecycle()
+    val agentTout = remember(messagesAgent, agentSourdine) { conversationAgent(messagesAgent, sourdine = agentSourdine) }
+    // Archivé, l'agent rejoint les archives et compte parmi elles.
+    val agent = agentTout.takeIf { !agentArchive }
+    val archivees = archiveesSms + if (agentTout != null && agentArchive) 1 else 0
     val privees = remember(all) { all.orEmpty().count { it.hidden } }
     val aBalayer = rememberSwipeHandler(c, scope, snackbar, settings, onHide = { enSuppression = enSuppression + it }, onShow = { enSuppression = enSuppression - it })
     val choisies = all.orEmpty().filter { it.threadId in selection }
@@ -592,6 +597,13 @@ fun ArchivedScreen() {
     val aBalayer = rememberSwipeHandler(c, scope, snackbar, settings, onHide = { enSuppression = enSuppression + it }, onShow = { enSuppression = enSuppression - it })
     val choisies = archivees.filter { it.threadId in selection }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
+    // L'agent Finday archivé, en tête des archives ; il se désarchive depuis son menu.
+    val messagesAgent by remember { c.agent.visibles }.collectAsStateWithLifecycle(emptyList())
+    val agentArchive by c.agent.archivee.collectAsStateWithLifecycle()
+    val agentSourdine by c.agent.sourdine.collectAsStateWithLifecycle()
+    val agent = remember(messagesAgent, agentArchive, agentSourdine) {
+        if (agentArchive) conversationAgent(messagesAgent, archivee = true, sourdine = agentSourdine) else null
+    }
 
     Scaffold(
         containerColor = FindayTheme.colors.frame,
@@ -656,7 +668,7 @@ fun ArchivedScreen() {
       SheetBox(Modifier.padding(padding).padding(bottom = 6.dp).fillMaxSize()) {
         when {
             all == null -> FullScreenLoader()
-            archivees.isEmpty() -> Box(Modifier.fillMaxSize()) {
+            archivees.isEmpty() && agent == null -> Box(Modifier.fillMaxSize()) {
                 EmptyState(
                     icon = Icons.Outlined.Archive,
                     title = stringResource(R.string.msg_archives_empty_title),
@@ -664,6 +676,19 @@ fun ArchivedScreen() {
                 )
             }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)) {
+                if (agent != null) {
+                    item(key = agent.threadId) {
+                        Column(Modifier.animateItem().revealOnScroll()) {
+                            ConversationRow(
+                                c = agent,
+                                selected = false,
+                                onClick = { if (selection.isEmpty()) nav.agent() },
+                                onLongClick = {},
+                            )
+                            ListDivider(inset = true)
+                        }
+                    }
+                }
                 conversationItems(
                     list = archivees,
                     selected = selection,

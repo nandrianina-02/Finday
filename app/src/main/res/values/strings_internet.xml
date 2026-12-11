@@ -289,4 +289,18 @@
     <string name="internet_essai_autoriser">Autoriser</string>
     <string name="internet_essai_notif_titre">Notifications Finday</string>
     <string name="internet_essai_notif_texte">Les notifications arrivent bien sur ce téléphone.</string>
+    <string name="agent_menu_verifier">Vérifier les nouveaux messages</string>
+    <string name="agent_aucun_nouveau">Aucun nouveau message</string>
+    <string name="agent_menu_sourdine">Couper les notifications</string>
+    <string name="agent_menu_sourdine_off">Réactiver les notifications</string>
+    <string name="agent_sourdine_fait">Les messages de Finday arriveront sans notification</string>
+    <string name="agent_sourdine_off_fait">Notifications de Finday réactivées</string>
+    <string name="agent_menu_archiver">Archiver</string>
+    <string name="agent_menu_desarchiver">Sortir des archives</string>
+    <string name="agent_menu_a_propos">À propos de Finday</string>
+    <string name="agent_menu_supprimer">Supprimer la discussion</string>
+    <string name="agent_supprimer_titre">Supprimer la discussion Finday ?</string>
+    <string name="agent_supprimer_texte">Les messages de Finday seront effacés de ce téléphone. Les prochaines annonces arriveront normalement.</string>
+    <string name="agent_vide_titre">Aucun message de Finday</string>
+    <string name="agent_vide_texte">Les nouveautés, mises à jour et annonces de Finday s\'afficheront ici.</string>
 </resources>

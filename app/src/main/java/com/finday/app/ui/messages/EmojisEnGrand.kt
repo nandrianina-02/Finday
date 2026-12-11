@@ -64,6 +64,8 @@ internal fun EmojisEnGrand(
     onLongClick: () -> Unit,
     libelleOptions: String,
     meta: @Composable RowScope.() -> Unit,
+    /** Toucher imposé (sélection de messages en cours) ; null : le toucher rejoue l'animation. */
+    onClick: (() -> Unit)? = null,
 ) {
     val seul = nombre == 1
     val haptics = rememberHaptics()
@@ -119,7 +121,7 @@ internal fun EmojisEnGrand(
         Modifier
             .clip(forme)
             .border(2.dp, liseret, forme)
-            .combinedClickable(onClick = if (seul) rejouer else ({}), onLongClick = onLongClick, onLongClickLabel = libelleOptions)
+            .combinedClickable(onClick = onClick ?: if (seul) rejouer else ({}), onLongClick = onLongClick, onLongClickLabel = libelleOptions)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.End,
     ) {

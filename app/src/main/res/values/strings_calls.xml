@@ -194,4 +194,11 @@
     <string name="recharge_historique_effacer">Effacer l\'historique</string>
     <string name="recharge_historique_effacer_titre">Effacer l\'historique ?</string>
     <string name="recharge_historique_effacer_texte">Toutes les recharges de la liste seront effacées de ce téléphone. Vos recharges et votre crédit ne changent pas.</string>
+    <string name="call_action_historique">Historique</string>
+    <string name="call_action_fiche">Fiche</string>
+    <string name="call_action_ajouter">Ajouter</string>
+    <string name="call_action_rappel">Rappel</string>
+    <string name="call_actions_afficher">afficher les actions</string>
+    <string name="call_actions_masquer">masquer les actions</string>
+    <string name="call_numero_copie">Numéro copié</string>
 </resources>

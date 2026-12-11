@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.finday.app.R
+import com.finday.app.core.agent.AgentFinday
 import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.AvatarKind
 import com.finday.app.core.ui.CountBadge
@@ -202,6 +203,8 @@ internal fun ConversationRow(
                         Modifier.size(48.dp).clip(CircleShape).background(scheme.primary),
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Rounded.Check, null, tint = scheme.onPrimary) }
+                } else if (c.threadId == AgentFinday.FIL) {
+                    com.finday.app.core.ui.AvatarFinday(size = 48.dp)
                 } else {
                     val photo = onAvatarClick != null && c.photoUri != null
                     Avatar(

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -94,6 +96,21 @@ fun FindayLogo(size: Dp = 96.dp, animate: Boolean = true, color: Color = Materia
                 }
             }
         }
+    }
+}
+
+/**
+ * Avatar de l'agent Finday : le logo, en blanc sur un disque à la couleur
+ * d'accent, comme l'icône de l'application. Il distingue l'expéditeur officiel
+ * d'un contact dont le nom commencerait par F.
+ */
+@Composable
+fun AvatarFinday(size: Dp = 48.dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(size).background(MaterialTheme.colorScheme.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        FindayLogo(size = size * 0.56f, animate = false, color = MaterialTheme.colorScheme.onPrimary)
     }
 }
 

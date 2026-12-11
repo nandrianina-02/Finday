@@ -90,6 +90,48 @@ class AgentFinday(
     val visibles: Flow<List<MessageAgent>> =
         combine(_messages, internet.etat) { liste, etat -> if (etat is EtatCompte.Connecte) liste else emptyList() }
 
+    // Lu seulement après le premier déverrouillage (charger) : avant, ce stockage est fermé (CDC 19).
+    private val memoire by lazy { context.getSharedPreferences("agent_finday", Context.MODE_PRIVATE) }
+
+    private val _archivee = MutableStateFlow(false)
+
+    /** Discussion rangée dans les archives ; un nouveau message l'en sort, comme pour un SMS. */
+    val archivee: StateFlow<Boolean> = _archivee.asStateFlow()
+
+    private val _sourdine = MutableStateFlow(false)
+
+    /** Notifications coupées : les messages arrivent sans prévenir. */
+    val sourdine: StateFlow<Boolean> = _sourdine.asStateFlow()
+
+    fun archiver(oui: Boolean) {
+        memoire.edit().putBoolean(CLE_ARCHIVE, oui).apply()
+        _archivee.value = oui
+    }
+
+    fun mettreEnSourdine(oui: Boolean) {
+        memoire.edit().putBoolean(CLE_SOURDINE, oui).apply()
+        _sourdine.value = oui
+        if (oui) runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
+    }
+
+    /**
+     * Efface la discussion. Les identifiants effacés sont retenus : sans eux, le
+     * message de bienvenue et les annonces déjà lues reviendraient à la lecture suivante.
+     */
+    fun effacer() {
+        scope.launch {
+            verrou.withLock {
+                charger()
+                if (!charge) return@withLock
+                val effaces = (memoire.getStringSet(CLE_EFFACES, emptySet()).orEmpty() + _messages.value.map { it.id })
+                    .toList().takeLast(MAX_EFFACES).toSet()
+                memoire.edit().putStringSet(CLE_EFFACES, effaces).apply()
+                enregistrer(emptyList())
+            }
+            runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
+        }
+    }
+
     private var derniereLecture = 0L
 
     /** Vrai une fois le fichier lu : avant, toute écriture effacerait les messages gardés. */
@@ -112,6 +154,8 @@ class AgentFinday(
                 if (fichier.exists()) json.decodeFromString(ListSerializer(MessageAgent.serializer()), fichier.readText()) else emptyList()
             }.getOrDefault(emptyList())
         }
+        _archivee.value = memoire.getBoolean(CLE_ARCHIVE, false)
+        _sourdine.value = memoire.getBoolean(CLE_SOURDINE, false)
         charge = true
     }
 
@@ -132,9 +176,9 @@ class AgentFinday(
         charger()
         if (!charge || internet.etat.value !is EtatCompte.Connecte) return 0
         val connus = _messages.value.map { it.id }.toHashSet()
+        connus += memoire.getStringSet(CLE_EFFACES, emptySet()).orEmpty()
         val nouveaux = mutableListOf<MessageAgent>()
         val maintenant = System.currentTimeMillis()
-        val memoire = context.getSharedPreferences("agent_finday", Context.MODE_PRIVATE)
 
         if ("bienvenue" !in connus) {
             nouveaux += MessageAgent("bienvenue", maintenant, context.getString(R.string.agent_welcome))
@@ -173,7 +217,9 @@ class AgentFinday(
         if (nouveaux.isEmpty()) return 0
         val liste = (_messages.value + nouveaux).sortedBy { it.date }.takeLast(MAX_MESSAGES)
         enregistrer(liste)
-        notifier(nouveaux)
+        // Un nouveau message sort la discussion des archives : une annonce ne doit pas passer inaperçue.
+        if (_archivee.value) archiver(false)
+        if (!_sourdine.value) notifier(nouveaux)
         Journal.event("agent_finday", "${nouveaux.size} nouveaux")
         nouveaux.size
     }
@@ -252,6 +298,10 @@ class AgentFinday(
         private const val NOTIF_ID = 9
         private const val TRAVAIL = "agent-finday"
         private const val MAX_MESSAGES = 100
+        private const val MAX_EFFACES = 300
+        private const val CLE_ARCHIVE = "archivee"
+        private const val CLE_SOURDINE = "sourdine"
+        private const val CLE_EFFACES = "effaces"
 
         /** Identifiant de la ligne de l'agent dans la liste des conversations : aucun fil SMS ne le porte. */
         const val FIL = Long.MIN_VALUE + 7
