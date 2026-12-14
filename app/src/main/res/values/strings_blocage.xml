@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Blocage et signalement des comptes Internet (UniChat, docs/FINDAY.md section 13). -->
+    <string name="blocage_bloquer">Bloquer</string>
+    <string name="blocage_debloquer">Débloquer</string>
+    <string name="blocage_signaler">Signaler</string>
+    <string name="blocage_bloquer_internet">Bloquer le compte Internet</string>
+    <string name="blocage_debloquer_internet">Débloquer le compte Internet</string>
+    <string name="blocage_signaler_internet">Signaler le compte Internet</string>
+
+    <string name="blocage_confirmer_titre">Bloquer %1$s ?</string>
+    <string name="blocage_confirmer_texte">Ce compte ne pourra plus vous écrire, vous appeler par Internet, vous ajouter à un groupe ni vous trouver. Il n\'en est pas averti. Les groupes en commun ne changent pas.</string>
+    <string name="blocage_debloquer_titre">Débloquer %1$s ?</string>
+    <string name="blocage_debloquer_texte">Ce compte pourra de nouveau vous écrire et vous appeler par Internet.</string>
+    <string name="blocage_fait">Compte bloqué</string>
+    <string name="blocage_leve">Compte débloqué</string>
+
+    <string name="blocage_bandeau">Vous avez bloqué ce compte.</string>
+    <string name="blocage_bandeau_sms">Vous avez bloqué ce compte Internet. Les messages partent par SMS.</string>
+
+    <string name="signalement_titre">Signaler %1$s</string>
+    <string name="signalement_motif">Motif</string>
+    <string name="signalement_motif_spam">Spam ou arnaque</string>
+    <string name="signalement_motif_harcelement">Harcèlement</string>
+    <string name="signalement_motif_inapproprie">Contenu inapproprié</string>
+    <string name="signalement_motif_usurpation">Usurpation d\'identité</string>
+    <string name="signalement_motif_autre">Autre</string>
+    <string name="signalement_details">Détails (facultatif)</string>
+    <string name="signalement_details_autre">Précisez en quelques mots</string>
+    <plurals name="signalement_joindre">
+        <item quantity="one">Joindre le dernier message reçu de ce compte</item>
+        <item quantity="other">Joindre les %1$d derniers messages reçus de ce compte</item>
+    </plurals>
+    <string name="signalement_joindre_aide">Ils sont chiffrés de bout en bout : seuls ceux-là seront envoyés en clair à l\'équipe UniChat, pour examen.</string>
+    <string name="signalement_aucun_message">Aucun message reçu de ce compte à joindre.</string>
+    <string name="signalement_bloquer_aussi">Bloquer aussi ce compte</string>
+    <string name="signalement_envoyer">Envoyer le signalement</string>
+    <string name="signalement_envoye">Signalement envoyé. Il sera examiné.</string>
+    <string name="signalement_envoye_bloque">Signalement envoyé, compte bloqué.</string>
+
+    <string name="comptes_bloques_titre">Comptes bloqués</string>
+    <string name="comptes_bloques_aide">Ils ne peuvent ni vous écrire ni vous appeler par Internet</string>
+    <string name="comptes_bloques_vide">Aucun compte bloqué</string>
+    <string name="comptes_bloques_vide_texte">Bloquez un compte depuis le menu d\'une discussion Internet.</string>
+    <string name="comptes_bloques_erreur">Liste indisponible pour le moment.</string>
+    <string name="comptes_bloques_reessayer">Réessayer</string>
+</resources>

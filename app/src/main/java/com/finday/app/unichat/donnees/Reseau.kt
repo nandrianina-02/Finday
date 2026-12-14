@@ -255,6 +255,22 @@ interface UniChatApi {
     @POST("api/contacts")
     suspend fun ajouterContact(@Body ajout: AjoutContact): JsonObject
 
+    // --- Blocage et signalement (docs/FINDAY.md §13) -----------------------------------
+
+    @GET("api/blocages")
+    suspend fun bloques(): ListeBloques
+
+    /** Idempotent (201) ; la réponse est la carte avec bloque = true. */
+    @POST("api/blocages")
+    suspend fun bloquer(@Body demande: DemandeBlocage): CarteProfil
+
+    @DELETE("api/blocages/{id}")
+    suspend fun debloquer(@Path("id") id: String): CarteProfil
+
+    /** 201 { ok: true }, 429 au-delà de 20 par jour. */
+    @POST("api/signalements")
+    suspend fun signaler(@Body signalement: DemandeSignalement)
+
     // --- Découverte des contacts et réveil ---------------------------------------------
 
     @POST("api/decouverte")

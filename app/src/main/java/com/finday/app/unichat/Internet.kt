@@ -280,6 +280,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     /** Discussions gardées des comptes qui ne sont pas (ou plus) ouverts : lecture seule, sans réseau. */
     val archives by lazy { ArchivesInternet(contexte) }
 
+    /** Comptes bloqués et signalements (Blocages.kt). */
+    val blocages by lazy { BlocagesInternet(contexte, this) }
+
     private val _etat = MutableStateFlow<EtatCompte>(
         runCatching { etatEnregistre() }.getOrDefault(EtatCompte.Deconnecte),
     )

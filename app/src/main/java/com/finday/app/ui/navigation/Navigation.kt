@@ -108,6 +108,8 @@ object Routes {
     const val DIALER = "dialer?number={number}"
     const val CALL_DETAILS = "call_details/{number}"
     const val BLOCKED = "blocked"
+    /** Comptes Internet bloqués (UniChat), distincts des numéros bloqués. */
+    const val COMPTES_BLOQUES = "comptes_bloques"
     const val CONTACT = "contact/{id}"
     const val CONTACT_EDIT = "contact_edit?id={id}&number={number}"
     const val DUPLICATES = "duplicates"
@@ -174,6 +176,7 @@ class Navigator(val controller: NavHostController) {
     fun dialer(number: String? = null) = controller.navigate("dialer?number=${enc(number)}") { launchSingleTop = true }
     fun callDetails(number: String) = controller.navigate("call_details/${enc(number)}")
     fun blocked() = controller.navigate(Routes.BLOCKED) { launchSingleTop = true }
+    fun comptesBloques() = controller.navigate(Routes.COMPTES_BLOQUES) { launchSingleTop = true }
     fun contact(id: Long) = controller.navigate("contact/$id")
     fun editContact(id: Long? = null, number: String? = null) = controller.navigate("contact_edit?id=${id ?: -1L}&number=${enc(number)}")
     fun duplicates() = controller.navigate(Routes.DUPLICATES)
@@ -496,6 +499,7 @@ fun FindayNavHost(
                     arguments = listOf(navArgument("number") { type = NavType.StringType }),
                 ) { e -> CallDetailsScreen(number = e.arguments?.getString("number").orEmpty()) }
                 composable(Routes.BLOCKED) { BlockedScreen() }
+                composable(Routes.COMPTES_BLOQUES) { com.finday.app.ui.settings.ComptesBloquesScreen() }
                 composable(
                     Routes.CONTACT,
                     arguments = listOf(navArgument("id") { type = NavType.LongType }),

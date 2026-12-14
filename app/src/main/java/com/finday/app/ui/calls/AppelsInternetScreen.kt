@@ -72,6 +72,9 @@ import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
+import com.finday.app.ui.messages.DialoguesModeration
+import com.finday.app.ui.messages.EntreesModeration
+import com.finday.app.ui.messages.rememberModerationInternet
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.unichat.AdresseInterne
 import kotlinx.coroutines.launch
@@ -115,6 +118,9 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
     val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
     var menu by remember { mutableStateOf(false) }
     var confirmer by remember { mutableStateOf(false) }
+    // Blocage et signalement du compte : mêmes confirmations que dans la discussion.
+    val moderation = rememberModerationInternet()
+    val bloque by remember(utilisateurId) { container.internet.blocages.estBloque(utilisateurId) }.collectAsStateWithLifecycle(false)
 
     val appels by remember(utilisateurId) { container.db.appelsInternet().observePour(utilisateurId) }
         .collectAsStateWithLifecycle(null)
@@ -143,10 +149,18 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
                     IconButton(onClick = { navigator.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
                 },
                 actions = {
-                    if (appels.orEmpty().isNotEmpty()) {
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            EntreesModeration(
+                                moderation = moderation,
+                                compteId = utilisateurId,
+                                nom = titre,
+                                bloque = bloque,
+                                complet = numero != null,
+                                onFermerMenu = { menu = false },
+                            )
+                            if (appels.orEmpty().isNotEmpty()) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.call_delete_history)) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },
@@ -185,8 +199,11 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
                         )
                         Spacer(Modifier.height(20.dp))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            ActionRapide(Icons.Rounded.Wifi, stringResource(R.string.call_action_appel_internet)) {
-                                appelerInternet(utilisateurId, titre)
+                            // Compte bloqué : le serveur refuserait l'appel.
+                            if (!bloque) {
+                                ActionRapide(Icons.Rounded.Wifi, stringResource(R.string.call_action_appel_internet)) {
+                                    appelerInternet(utilisateurId, titre)
+                                }
                             }
                             ActionRapide(Icons.Rounded.Sms, stringResource(R.string.common_message)) {
                                 navigator.conversationWith(numero ?: AdresseInterne.compte(utilisateurId))
@@ -223,6 +240,7 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
         }
     }
 
+    DialoguesModeration(moderation) { avis -> scope.launch { snackbar.showSnackbar(avis) } }
     if (confirmer) {
         ConfirmDialog(
             title = stringResource(R.string.common_confirm_delete_title),

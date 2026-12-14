@@ -223,6 +223,12 @@ fun ConversationScreen(
     val modification by vm.edition.collectAsStateWithLifecycle()
     var supprimerPourTous by remember { mutableStateOf<MessageInternet?>(null) }
     var autresReactions by remember { mutableStateOf<MessageInternet?>(null) }
+    // Blocage du compte Internet (filtré par le serveur UniChat) : bandeau, ni saisie ni appel par Internet.
+    val compteCible = if (vm.estGroupe) null else vm.compteInterne ?: joignable?.utilisateurId
+    val compteBloque by vm.compteBloque.collectAsStateWithLifecycle()
+    val moderation = rememberModerationInternet()
+    // Un blocage posé sur le web doit aussi valoir ici : relecture discrète, bornée dans le temps.
+    LaunchedEffect(compteCible) { if (compteCible != null) runCatching { c.internet.blocages.rafraichir() } }
     // Message cité à rejoindre, puis mis brièvement en évidence.
     var versCite by remember { mutableStateOf<String?>(null) }
     var enEvidence by remember { mutableStateOf<String?>(null) }
@@ -583,7 +589,7 @@ fun ConversationScreen(
                         }) { Icon(Icons.Outlined.Search, stringResource(R.string.msg_search_in_conversation)) }
                     }
                     // Appel voix par Internet : seulement vers un compte joignable (jamais un groupe), en plus de l'appel classique.
-                    val cibleInternet = if (vm.estGroupe || !internetAutorisee) null else vm.compteInterne ?: joignable?.utilisateurId
+                    val cibleInternet = if (vm.estGroupe || !internetAutorisee || compteBloque) null else vm.compteInterne ?: joignable?.utilisateurId
                     if (cibleInternet != null) {
                         IconButton(onClick = { appelInternet(cibleInternet, titre) }) {
                             Icon(Icons.Outlined.WifiCalling, stringResource(R.string.appel_bouton))
@@ -607,6 +613,16 @@ fun ConversationScreen(
                                     scope.launch { snackbar.showSnackbar(context.getString(R.string.internet_assoc_retiree)) }
                                 },
                             )
+                            if (compteCible != null) {
+                                EntreesModeration(
+                                    moderation = moderation,
+                                    compteId = compteCible,
+                                    nom = titre,
+                                    bloque = compteBloque,
+                                    complet = !internetSeul,
+                                    onFermerMenu = { menu = false },
+                                )
+                            }
                             if (!internetSeul) {
                             if (inconnu) {
                                 DropdownMenuItem(
@@ -780,6 +796,11 @@ fun ConversationScreen(
             )
             when {
                 modeEcriture == ModeEcritureInternet.LECTURE_SEULE -> ComposerNotice(stringResource(R.string.internet_archive_lecture_seule))
+                internetSeul && compteBloque && compteCible != null -> BandeauCompteBloque(
+                    texte = stringResource(R.string.blocage_bandeau),
+                    onDebloquer = { moderation.debloquer(compteCible, titre) },
+                    basEcran = true,
+                )
                 internetSeul -> Composer(
                     containerColor = FindayTheme.colors.frame,
                     value = champ,
@@ -803,6 +824,13 @@ fun ConversationScreen(
                     onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
                 )
                 else -> Column {
+                  // Compte Internet bloqué : les SMS restent possibles (le numéro, lui, n'est pas bloqué).
+                  if (compteBloque && compteCible != null) {
+                      BandeauCompteBloque(
+                          texte = stringResource(R.string.blocage_bandeau_sms),
+                          onDebloquer = { moderation.debloquer(compteCible, titre) },
+                      )
+                  }
                   // Compte déconnecté : les SMS restent possibles, seul l'envoi par Internet manque.
                   if (modeEcriture == ModeEcritureInternet.AVIS) {
                       Text(
@@ -1126,6 +1154,7 @@ fun ConversationScreen(
             onDismiss = { autresReactions = null },
         )
     }
+    DialoguesModeration(moderation) { avis -> scope.launch { snackbar.showSnackbar(avis) } }
     if (supprimerConversation) {
         ConfirmDialog(
             title = stringResource(R.string.common_confirm_delete_title),

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blocage_bloquer">Sakanana</string>
+    <string name="blocage_debloquer">Esorina ny fanakanana</string>
+    <string name="blocage_signaler">Tatitra</string>
+    <string name="blocage_bloquer_internet">Sakanana ny kaonty Internet</string>
+    <string name="blocage_debloquer_internet">Esorina ny fanakanana ny kaonty Internet</string>
+    <string name="blocage_signaler_internet">Hanao tatitra momba ny kaonty Internet</string>
+
+    <string name="blocage_confirmer_titre">Hosakanana i %1$s ?</string>
+    <string name="blocage_confirmer_texte">Tsy afaka manoratra aminao, miantso anao amin\'ny Internet, mampiditra anao ao anaty vondrona na mahita anao intsony io kaonty io. Tsy ampahafantarina azy izany. Tsy miova ny vondrona iarahanareo.</string>
+    <string name="blocage_debloquer_titre">Esorina ny fanakanana an\'i %1$s ?</string>
+    <string name="blocage_debloquer_texte">Afaka manoratra sy miantso anao amin\'ny Internet indray io kaonty io.</string>
+    <string name="blocage_fait">Voasakana ny kaonty</string>
+    <string name="blocage_leve">Nesorina ny fanakanana</string>
+
+    <string name="blocage_bandeau">Nosakananao ity kaonty ity.</string>
+    <string name="blocage_bandeau_sms">Nosakananao ity kaonty Internet ity. Amin\'ny SMS no andefasana ny hafatra.</string>
+
+    <string name="signalement_titre">Tatitra momba an\'i %1$s</string>
+    <string name="signalement_motif">Antony</string>
+    <string name="signalement_motif_spam">Spam na hosoka</string>
+    <string name="signalement_motif_harcelement">Fanorisorenana</string>
+    <string name="signalement_motif_inapproprie">Votoaty tsy mety</string>
+    <string name="signalement_motif_usurpation">Fakana ny maha-izy azy olona</string>
+    <string name="signalement_motif_autre">Hafa</string>
+    <string name="signalement_details">Antsipiriany (tsy voatery)</string>
+    <string name="signalement_details_autre">Lazao fohifohy</string>
+    <plurals name="signalement_joindre">
+        <item quantity="one">Ampiarahana ny hafatra farany voaray avy amin\'ity kaonty ity</item>
+        <item quantity="other">Ampiarahana ireo hafatra %1$d farany voaray avy amin\'ity kaonty ity</item>
+    </plurals>
+    <string name="signalement_joindre_aide">Voaaro hatrany am-boalohany izy ireo : ireo ihany no halefa tsy misy fiarovana any amin\'ny ekipan\'i UniChat, mba hodinihina.</string>
+    <string name="signalement_aucun_message">Tsy misy hafatra voaray avy amin\'ity kaonty ity azo ampiarahina.</string>
+    <string name="signalement_bloquer_aussi">Sakanana koa ity kaonty ity</string>
+    <string name="signalement_envoyer">Alefa ny tatitra</string>
+    <string name="signalement_envoye">Lasa ny tatitra. Hodinihina izy.</string>
+    <string name="signalement_envoye_bloque">Lasa ny tatitra, voasakana ny kaonty.</string>
+
+    <string name="comptes_bloques_titre">Kaonty voasakana</string>
+    <string name="comptes_bloques_aide">Tsy afaka manoratra na miantso anao amin\'ny Internet izy ireo</string>
+    <string name="comptes_bloques_vide">Tsy misy kaonty voasakana</string>
+    <string name="comptes_bloques_vide_texte">Sakano amin\'ny menon\'ny resaka Internet iray ny kaonty.</string>
+    <string name="comptes_bloques_erreur">Tsy misy ny lisitra amin\'izao fotoana izao.</string>
+    <string name="comptes_bloques_reessayer">Andramo indray</string>
+</resources>
