@@ -354,7 +354,7 @@ fun ConversationScreen(
     }
     BackHandler(recherche != null) { recherche = null }
 
-    // Sélection de messages (appui long) : clés des messages choisis.
+    // Sélection de messages (« Sélectionner » du menu de l'appui long) : clés des messages choisis.
     var choisis by remember(tid) { mutableStateOf(setOf<String>()) }
     // Message dont le menu complet est demandé depuis la barre de sélection.
     var menuPour by remember { mutableStateOf<String?>(null) }
