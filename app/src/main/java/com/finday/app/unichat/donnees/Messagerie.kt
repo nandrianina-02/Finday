@@ -713,6 +713,13 @@ class Messagerie(
     @Volatile
     var surAppel: ((String, Long, JsonObject) -> Unit)? = null
 
+    /**
+     * Blocage ou déblocage fait par ce compte, sur cet appareil ou un autre (le web) :
+     * (compte concerné, bloqué ou non). Appelé pendant l'application d'un lot.
+     */
+    @Volatile
+    var surBlocage: ((String, Boolean) -> Unit)? = null
+
     /** Envoie un message de signalisation d'appel, chiffré pour chaque appareil du correspondant. Faux s'il n'a pas pu partir. */
     suspend fun envoyerAppel(conversation: String, contenu: JsonObject, urgence: String? = null): Boolean =
         agir(conversation, contenu, urgence)
@@ -766,6 +773,7 @@ class Messagerie(
                     if (maj != msg) base.ecrireMessage(maj)
                 }
             }
+            "blocage" -> e.texte("personne").takeIf { it.isNotEmpty() }?.let { surBlocage?.invoke(it, e.vrai("bloque")) }
             "lu" -> {
                 for (id in e["ids"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()) {
                     val msg = base.message(id) ?: continue

@@ -1998,6 +1998,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         e.messagerie.surAppel = { de, le, contenu ->
             com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, le, it) }
         }
+        // Un blocage posé ailleurs (web, autre téléphone) s'applique tout de suite ici.
+        e.messagerie.surBlocage = { personne, bloque -> blocages.appliquer(personne, bloque) }
         // Réveil : clés locales tenues pour prêtes, vérification auprès du serveur après la synchronisation.
         if (rapide && e.preparerLocal()) {
             _chiffrement.value = e.chiffrement.value

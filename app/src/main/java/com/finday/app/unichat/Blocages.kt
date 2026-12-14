@@ -68,6 +68,13 @@ class BlocagesInternet(context: Context, private val internet: Internet) {
 
     suspend fun bloquer(compteId: String): Resultat = changer(compteId, bloque = true)
 
+    /** Entrée « blocage » du journal temps réel : la liste locale suit sans attendre la relecture. */
+    fun appliquer(compteId: String, bloque: Boolean) {
+        val compte = internet.compteConnecte() ?: return
+        val ids = lire(compte).toMutableSet()
+        if (if (bloque) ids.add(compteId) else ids.remove(compteId)) ecrire(compte, ids)
+    }
+
     suspend fun debloquer(compteId: String): Resultat = changer(compteId, bloque = false)
 
     private suspend fun changer(compteId: String, bloque: Boolean): Resultat {
