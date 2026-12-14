@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.finday.app.app
+import com.finday.app.core.log.Journal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
@@ -36,6 +37,9 @@ class MmsResultReceiver : BroadcastReceiver() {
                     }
                     ACTION_ACK -> chemin?.let { File(it).delete() }
                 }
+            } catch (e: Exception) {
+                // SQLiteException, ou SecurityException si le rôle SMS a été retiré entre-temps.
+                Journal.error("mms-resultat", e)
             } finally {
                 enCours.finish()
             }

@@ -25,6 +25,7 @@ import com.finday.app.data.sms.SmsRepository
 import com.finday.app.data.sms.SmsSender
 import com.finday.app.sms.MessageNotifier
 import com.finday.app.telecom.CallNotifier
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +36,19 @@ import kotlinx.coroutines.launch
  * reste légère (CDC 19) et chaque dépôt est créé une seule fois.
  */
 class AppContainer(val context: Context) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /**
+     * Portée de toute l'application. Sans gestionnaire, une exception non rattrapée dans
+     * l'une de ses tâches (base illisible, rôle SMS retiré entre-temps) ferait planter le
+     * processus entier, réception des SMS comprise. Le SupervisorJob isole déjà les tâches
+     * entre elles ; le gestionnaire note le type de l'exception, jamais son message qui peut
+     * porter un numéro ou un texte (CDC 17), et prépare le rapport de plantage facultatif.
+     */
+    val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+            Journal.error("portee_application", e)
+            com.finday.app.core.crash.Plantages.signaler(e)
+        },
+    )
     val prefs = Preferences(context)
     val db = FindayDatabase.create(context)
     val sims = SimRepository(context)
