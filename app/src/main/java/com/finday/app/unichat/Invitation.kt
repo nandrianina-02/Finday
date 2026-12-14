@@ -2,6 +2,7 @@ package com.finday.app.unichat
 
 import android.content.Context
 import com.finday.app.R
+import com.finday.app.core.system.Distribution
 import com.finday.app.core.ui.Actions
 
 /**
@@ -11,7 +12,8 @@ import com.finday.app.core.ui.Actions
  * réseau social, courriel) par laquelle le lien part.
  */
 object Invitation {
-    const val LIEN = "https://github.com/nandrianina-02/Finday/releases/download/stable/finday.apk"
+    /** Fiche du Play Store pour la variante Google Play, APK validé pour la variante directe. */
+    val LIEN: String get() = Distribution.lienTelechargement
 
     fun partager(context: Context) {
         Actions.shareText(context, context.getString(R.string.internet_invite_texte, LIEN))
