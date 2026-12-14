@@ -53,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -157,7 +156,7 @@ private fun Scanner() {
         Text(
             stringResource(R.string.contact_qr_aim),
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White,
+            color = FindayTheme.colors.onPhoto,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp, start = 24.dp, end = 24.dp),
         )
     }
@@ -281,19 +280,22 @@ internal fun Viseur(modifier: Modifier) {
         label = "balayage",
     )
     val accent = MaterialTheme.colorScheme.primary
+    // Lues hors du dessin : le thème n'est accessible qu'en composition.
+    val couleurVoile = FindayTheme.colors.veil
+    val couleurCadre = FindayTheme.colors.onPhoto
     Canvas(modifier) {
         val cote = size.minDimension * 0.68f
         val gauche = (size.width - cote) / 2f
         val haut = (size.height - cote) / 2.4f
         val coin = 28.dp.toPx()
         // Voile autour du cadre pour guider le regard.
-        val voile = Color.Black.copy(alpha = 0.45f)
+        val voile = couleurVoile.copy(alpha = 0.45f)
         drawRect(voile, Offset.Zero, Size(size.width, haut))
         drawRect(voile, Offset(0f, haut + cote), Size(size.width, size.height - haut - cote))
         drawRect(voile, Offset(0f, haut), Size(gauche, cote))
         drawRect(voile, Offset(gauche + cote, haut), Size(size.width - gauche - cote, cote))
         drawRoundRect(
-            color = Color.White,
+            color = couleurCadre,
             topLeft = Offset(gauche, haut),
             size = Size(cote, cote),
             cornerRadius = CornerRadius(coin, coin),

@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.SettingRow
@@ -149,7 +149,7 @@ private fun QrIdentifiant(identifiant: String, pseudo: String, onCopier: () -> U
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White)
+                        .background(FindayTheme.colors.qrBackground)
                         .padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import com.finday.app.R
+import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.util.VCard
@@ -188,7 +188,7 @@ internal fun QrCard(detail: ContactDetail, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
+                .background(FindayTheme.colors.qrBackground)
                 .padding(14.dp),
             contentAlignment = Alignment.Center,
         ) {

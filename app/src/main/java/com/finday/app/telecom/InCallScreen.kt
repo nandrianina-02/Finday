@@ -184,7 +184,7 @@ private fun CallerHeader(
         contact != null -> contact.name
         else -> PhoneNumbers.pretty(info.number)
     }
-    val secondaire = if (surPhoto) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val secondaire = if (surPhoto) FindayTheme.colors.onPhoto.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(status, style = MaterialTheme.typography.bodyLarge, color = secondaire)
         Spacer(Modifier.height(24.dp))
@@ -206,7 +206,7 @@ private fun CallerHeader(
         Text(
             if (info.isConference) stringResource(R.string.call_conference) else titre,
             style = MaterialTheme.typography.headlineMedium,
-            color = if (surPhoto) Color.White else Color.Unspecified,
+            color = if (surPhoto) FindayTheme.colors.onPhoto else Color.Unspecified,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -259,7 +259,7 @@ private fun IncomingCall(info: CallInfo) {
     val contact = rememberContactFor(numero)
     val photo = rememberPhotoAppel(listOf(PhotosAppel.cleTelephone(numero)), contact?.photoUri).takeIf { numero != null }
     if (photo != null) FondPhotoAppel(photo)
-    val libelles = if (photo != null) Color.White else null
+    val libelles = if (photo != null) FindayTheme.colors.onPhoto else null
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(56.dp))
         CallerHeader(
@@ -273,7 +273,7 @@ private fun IncomingCall(info: CallInfo) {
         if (!info.isHidden) {
             TextButton(
                 onClick = { messages = true },
-                colors = if (photo != null) ButtonDefaults.textButtonColors(contentColor = Color.White) else ButtonDefaults.textButtonColors(),
+                colors = if (photo != null) ButtonDefaults.textButtonColors(contentColor = FindayTheme.colors.onPhoto) else ButtonDefaults.textButtonColors(),
             ) {
                 Icon(Icons.Rounded.Sms, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -282,7 +282,7 @@ private fun IncomingCall(info: CallInfo) {
             Spacer(Modifier.height(20.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.call_decline), FindayTheme.colors.callDecline, Color.White, labelColor = libelles) {
+            RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.call_decline), FindayTheme.colors.callDecline, FindayTheme.colors.onColorFill, labelColor = libelles) {
                 CallManager.reject(info)
             }
             Box(contentAlignment = Alignment.TopCenter) {
@@ -290,7 +290,7 @@ private fun IncomingCall(info: CallInfo) {
                     BreathingHalo(FindayTheme.colors.callAccept, 120.dp)
                 }
                 Box(Modifier.sautAppel()) {
-                    RoundAction(Icons.Rounded.Call, stringResource(R.string.call_accept), FindayTheme.colors.callAccept, Color.White, labelColor = libelles) {
+                    RoundAction(Icons.Rounded.Call, stringResource(R.string.call_accept), FindayTheme.colors.callAccept, FindayTheme.colors.onColorFill, labelColor = libelles) {
                         CallManager.answer(info)
                     }
                 }
@@ -425,11 +425,11 @@ private fun OngoingCall(primary: CallInfo, calls: List<CallInfo>, waiting: CallI
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) {
                 Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.call_waiting, qui), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Surface(onClick = { CallManager.reject(waiting) }, shape = CircleShape, color = FindayTheme.colors.callDecline, contentColor = Color.White, modifier = Modifier.size(40.dp)) {
+                    Surface(onClick = { CallManager.reject(waiting) }, shape = CircleShape, color = FindayTheme.colors.callDecline, contentColor = FindayTheme.colors.onColorFill, modifier = Modifier.size(40.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.CallEnd, stringResource(R.string.call_decline), modifier = Modifier.size(20.dp)) }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Surface(onClick = { CallManager.answer(waiting) }, shape = CircleShape, color = FindayTheme.colors.callAccept, contentColor = Color.White, modifier = Modifier.size(40.dp)) {
+                    Surface(onClick = { CallManager.answer(waiting) }, shape = CircleShape, color = FindayTheme.colors.callAccept, contentColor = FindayTheme.colors.onColorFill, modifier = Modifier.size(40.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.call_accept), modifier = Modifier.size(20.dp)) }
                     }
                 }
@@ -492,7 +492,7 @@ private fun OngoingCall(primary: CallInfo, calls: List<CallInfo>, waiting: CallI
         }
 
         Spacer(Modifier.height(20.dp))
-        RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.call_hangup), FindayTheme.colors.callDecline, Color.White) {
+        RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.call_hangup), FindayTheme.colors.callDecline, FindayTheme.colors.onColorFill) {
             CallManager.hangup(primary)
         }
         Spacer(Modifier.height(36.dp))
@@ -738,7 +738,7 @@ private fun EndedSummary(ended: EndedCall, onFinish: () -> Unit) {
         Spacer(Modifier.weight(1f))
         if (!ended.isHidden && PhoneNumbers.isDialable(ended.number)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                RoundAction(Icons.Rounded.Call, stringResource(R.string.call_callback), FindayTheme.colors.callAccept, Color.White, size = 60.dp) {
+                RoundAction(Icons.Rounded.Call, stringResource(R.string.call_callback), FindayTheme.colors.callAccept, FindayTheme.colors.onColorFill, size = 60.dp) {
                     appeler(ended.number)
                 }
                 RoundAction(Icons.Rounded.Sms, stringResource(R.string.common_message), MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, size = 60.dp) {

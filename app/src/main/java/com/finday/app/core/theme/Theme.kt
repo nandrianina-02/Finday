@@ -82,6 +82,23 @@ data class FindayColors(
     val frame: Color,
     /** Feuille arrondie qui porte les listes, posée sur le cadre. */
     val sheet: Color,
+    /**
+     * Texte et icônes posés sur une photo ou une image de caméra (écran d'appel avec
+     * photo, visionneuse, viseur QR). Identique dans les deux thèmes : c'est l'image,
+     * assombrie par [veil], qui fait le fond, pas le thème.
+     */
+    val onPhoto: Color,
+    /** Fond derrière une photo ou une caméra plein écran, visible pendant le chargement. */
+    val photoBackdrop: Color,
+    /** Voile d'assombrissement sur une image, dosé par alpha à l'usage pour garder [onPhoto] lisible. */
+    val veil: Color,
+    /**
+     * Texte et icônes sur une pastille de couleur franche : avatar à initiale, boutons
+     * d'appel, choix d'accent. Ces teintes sont choisies pour porter du blanc (CDC 20).
+     */
+    val onColorFill: Color,
+    /** Fond d'un QR code : blanc dans les deux thèmes, les lecteurs lisent mal un code sur fond sombre. */
+    val qrBackground: Color,
 )
 
 private val LocalFindayColors = staticCompositionLocalOf<FindayColors> {
@@ -202,6 +219,11 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             isDark = false,
             frame = Color(0xFFE8EEF7),
             sheet = Color.White,
+            onPhoto = Color.White,
+            photoBackdrop = Color.Black,
+            veil = Color.Black,
+            onColorFill = Color.White,
+            qrBackground = Color.White,
         )
     } else {
         FindayColors(
@@ -224,6 +246,11 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             isDark = true,
             frame = Color(0xFF172131),
             sheet = Color(0xFF0F1722),
+            onPhoto = Color.White,
+            photoBackdrop = Color.Black,
+            veil = Color.Black,
+            onColorFill = Color.White,
+            qrBackground = Color.White,
         )
     }
 

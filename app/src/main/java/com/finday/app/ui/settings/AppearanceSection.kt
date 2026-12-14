@@ -50,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -295,7 +294,7 @@ internal fun AccentDisk(accent: Accent, selected: Boolean, label: String, onClic
             Modifier.size(38.dp).clip(CircleShape).background(couleur),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Icons.Rounded.Check, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(20.dp))
         }
     }
 }

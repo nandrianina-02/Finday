@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -55,16 +54,16 @@ fun Avatar(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            kind == AvatarKind.GROUP -> Icon(Icons.Rounded.Groups, null, tint = Color.White, modifier = Modifier.size(size * 0.55f))
+            kind == AvatarKind.GROUP -> Icon(Icons.Rounded.Groups, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(size * 0.55f))
             initiale.isNotEmpty() && kind == AvatarKind.PERSON || initiale.isNotEmpty() && photoUri == null && kind != AvatarKind.SERVICE ->
                 Text(
                     initiale,
-                    color = Color.White,
+                    color = FindayTheme.colors.onColorFill,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = (size.value * 0.42f).sp,
                 )
-            kind == AvatarKind.SERVICE -> Icon(Icons.Rounded.Storefront, null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
-            else -> Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(size * 0.58f))
+            kind == AvatarKind.SERVICE -> Icon(Icons.Rounded.Storefront, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(size * 0.5f))
+            else -> Icon(Icons.Rounded.Person, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(size * 0.58f))
         }
         if (photoUri != null) {
             AsyncImage(

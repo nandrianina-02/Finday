@@ -132,7 +132,7 @@ private fun Entete(
     ondes: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
-    val secondaire = if (surPhoto) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val secondaire = if (surPhoto) FindayTheme.colors.onPhoto.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(statut, style = MaterialTheme.typography.bodyLarge, color = secondaire)
         Spacer(Modifier.height(24.dp))
@@ -148,7 +148,7 @@ private fun Entete(
         Text(
             a.nom,
             style = MaterialTheme.typography.headlineMedium,
-            color = if (surPhoto) Color.White else Color.Unspecified,
+            color = if (surPhoto) FindayTheme.colors.onPhoto else Color.Unspecified,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -308,13 +308,13 @@ private fun Entrant(a: AppelInternet, repondreAuto: Boolean) {
     val contact = rememberContactFor(numero)
     val photo = rememberPhotoAppel(listOf(PhotosAppel.cleInternet(a.utilisateurId), PhotosAppel.cleTelephone(numero)), contact?.photoUri)
     if (photo != null) FondPhotoAppel(photo)
-    val libelles = if (photo != null) Color.White else null
+    val libelles = if (photo != null) FindayTheme.colors.onPhoto else null
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(56.dp))
         Entete(a, stringResource(R.string.appel_entrant), surPhoto = photo != null, photoContact = contact?.photoUri, ondes = true)
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-            Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_refuser), FindayTheme.colors.callDecline, Color.White, couleurLibelle = libelles) {
+            Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_refuser), FindayTheme.colors.callDecline, FindayTheme.colors.onColorFill, couleurLibelle = libelles) {
                 gestionnaire.refuser()
             }
             Box(contentAlignment = Alignment.TopCenter) {
@@ -322,7 +322,7 @@ private fun Entrant(a: AppelInternet, repondreAuto: Boolean) {
                     HaloRespirant(FindayTheme.colors.callAccept, 120.dp)
                 }
                 Box(Modifier.sautAppel()) {
-                    Action(Icons.Rounded.Call, stringResource(R.string.appel_accepter), FindayTheme.colors.callAccept, Color.White, couleurLibelle = libelles) {
+                    Action(Icons.Rounded.Call, stringResource(R.string.appel_accepter), FindayTheme.colors.callAccept, FindayTheme.colors.onColorFill, couleurLibelle = libelles) {
                         if (microAccorde(context)) gestionnaire.accepter() else explication = true
                     }
                 }
@@ -420,7 +420,7 @@ private fun EnCours(a: AppelInternet) {
                 )
             }
             Spacer(Modifier.height(32.dp))
-            Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_raccrocher), FindayTheme.colors.callDecline, Color.White) { gestionnaire.raccrocher() }
+            Action(Icons.Rounded.CallEnd, stringResource(R.string.appel_raccrocher), FindayTheme.colors.callDecline, FindayTheme.colors.onColorFill) { gestionnaire.raccrocher() }
         }
         Spacer(Modifier.height(48.dp))
     }

@@ -445,8 +445,8 @@ private fun Apercu(photo: PhotoResolue?, nom: String) {
                 .background(FindayTheme.colors.callBackground),
         ) {
             if (photo != null) FondPhotoAppel(photo)
-            val encre = if (photo != null) Color.White else MaterialTheme.colorScheme.onSurface
-            val secondaire = if (photo != null) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+            val encre = if (photo != null) FindayTheme.colors.onPhoto else MaterialTheme.colorScheme.onSurface
+            val secondaire = if (photo != null) FindayTheme.colors.onPhoto.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
             Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(18.dp))
                 Text(stringResource(R.string.photo_appel_apercu_statut), style = MaterialTheme.typography.labelMedium, color = secondaire)
@@ -473,7 +473,7 @@ private fun Apercu(photo: PhotoResolue?, nom: String) {
 @Composable
 private fun BoutonFactice(icone: androidx.compose.ui.graphics.vector.ImageVector, fond: Color) {
     Box(Modifier.size(36.dp).clip(CircleShape).background(fond), contentAlignment = Alignment.Center) {
-        Icon(icone, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(icone, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(18.dp))
     }
 }
 

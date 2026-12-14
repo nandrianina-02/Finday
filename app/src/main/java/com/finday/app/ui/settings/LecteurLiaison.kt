@@ -23,12 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.finday.app.R
+import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.rememberPermissionState
@@ -80,13 +80,13 @@ internal fun LecteurLiaison(
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = onReessayer) { Text(stringResource(R.string.common_retry)) }
                     }
-                    else -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    else -> Box(Modifier.fillMaxSize().background(FindayTheme.colors.photoBackdrop)) {
                         CameraQr(onRead = onLu)
                         Viseur(Modifier.fillMaxSize())
                         Text(
                             stringResource(R.string.internet_liaison_consigne),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
+                            color = FindayTheme.colors.onPhoto,
                             modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(bottom = 32.dp, start = 24.dp, end = 24.dp),
                         )
                     }
@@ -99,7 +99,7 @@ internal fun LecteurLiaison(
                     Icon(
                         Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.common_close),
-                        tint = if (vise) Color.White else MaterialTheme.colorScheme.onSurface,
+                        tint = if (vise) FindayTheme.colors.onPhoto else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

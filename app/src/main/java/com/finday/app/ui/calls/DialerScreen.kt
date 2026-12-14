@@ -632,7 +632,7 @@ fun DialerScreen(number: String?) {
                     onClick = { composer() },
                     shape = CircleShape,
                     color = FindayTheme.colors.callAccept,
-                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    contentColor = FindayTheme.colors.onColorFill,
                     modifier = Modifier.size(68.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.common_call), Modifier.size(30.dp)) }

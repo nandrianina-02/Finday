@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.finday.app.core.theme.FindayTheme
 
 /** Matrice de couleur d'un filtre ; null pour l'image telle quelle. */
 fun matriceFiltre(f: FiltrePhoto): ColorMatrix? = when (f) {
@@ -100,7 +101,7 @@ fun FondPhotoAppel(photo: PhotoResolue, modifier: Modifier = Modifier) {
         photo.fichier?.let { PhotosAppel.fichier(context, it) } ?: photo.uriContact
     }
     val rendu = photo.rendu
-    Box(modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier.fillMaxSize().background(FindayTheme.colors.photoBackdrop)) {
         AsyncImage(
             model = ImageRequest.Builder(context).data(modele).crossfade(200).build(),
             contentDescription = null,
@@ -111,7 +112,7 @@ fun FondPhotoAppel(photo: PhotoResolue, modifier: Modifier = Modifier) {
                 .then(if (flouDisponible && rendu.flou > 0f) Modifier.blur(rendu.flou.dp) else Modifier),
         )
         if (rendu.assombrir > 0f) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = rendu.assombrir)))
+            Box(Modifier.fillMaxSize().background(FindayTheme.colors.veil.copy(alpha = rendu.assombrir)))
         }
     }
 }

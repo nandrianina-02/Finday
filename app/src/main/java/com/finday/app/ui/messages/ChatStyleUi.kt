@@ -415,7 +415,7 @@ private fun FondsEnLigneSection(style: ChatStyle, onChoisir: (String) -> Unit) {
                     fond.id !in presents -> Icon(
                         Icons.Outlined.CloudDownload,
                         null,
-                        tint = Color.White,
+                        tint = FindayTheme.colors.onPhoto,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(16.dp),
                     )
                 }

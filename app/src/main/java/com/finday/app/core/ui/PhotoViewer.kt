@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -48,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.finday.app.R
+import com.finday.app.core.theme.FindayTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -81,7 +81,7 @@ fun PhotoViewer(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = entree.value * (1f - (abs(glisse) / 900f).coerceIn(0f, 0.7f)) }
-                .background(Color.Black),
+                .background(FindayTheme.colors.photoBackdrop),
         ) {
             AsyncImage(
                 model = model,
@@ -144,17 +144,17 @@ fun PhotoViewer(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.45f))
+                        .background(FindayTheme.colors.veil.copy(alpha = 0.45f))
                         .statusBarsPadding()
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), tint = FindayTheme.colors.onPhoto)
                     }
                     Text(
                         title.orEmpty(),
-                        color = Color.White,
+                        color = FindayTheme.colors.onPhoto,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -162,7 +162,7 @@ fun PhotoViewer(
                     )
                     if (onOpenWith != null) {
                         IconButton(onClick = onOpenWith) {
-                            Icon(Icons.Rounded.OpenInNew, stringResource(R.string.viewer_open_with), tint = Color.White)
+                            Icon(Icons.Rounded.OpenInNew, stringResource(R.string.viewer_open_with), tint = FindayTheme.colors.onPhoto)
                         }
                     }
                 }
