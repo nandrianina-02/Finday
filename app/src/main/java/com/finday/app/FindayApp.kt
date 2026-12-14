@@ -60,8 +60,10 @@ class AppContainer(val context: Context) {
     val commandes = com.finday.app.sync.CommandesWeb(context, internet, findayWeb, sync, smsSender, sims, scope)
 
     init {
-        // Désactiver la synchronisation web efface les copies du serveur : avant de fermer la session, tant qu'il répond (CDC 17).
-        internet.avantDeconnexion = { sync.desactiver() }
+        // Se déconnecter arrête la synchronisation web et en efface les copies du serveur (CDC 17),
+        // l'effacement partant après coup avec le jeton de la session close.
+        internet.aLaDeconnexion = { sync.arreter() }
+        internet.apresDeconnexion = { autorisation -> sync.effacerApresDeconnexion(autorisation) }
         // Messagerie Internet suspendue par l'administration d'UniChat : les envois passent par SMS.
         scope.launch { findayWeb.config.collect { internet.autoriserMessagerie(it.messagerieInternet) } }
         // Session fermée pendant l'exécution : l'index et les réglages de la synchronisation appartenaient à ce compte.

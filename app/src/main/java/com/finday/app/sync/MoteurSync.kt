@@ -236,6 +236,29 @@ class MoteurSync(
         return effacees
     }
 
+    /** Déconnexion : le réglage s'éteint sans attendre le réseau ; une passe en cours s'arrête au prochain bloc. */
+    fun arreter() {
+        service.definirSyncActive(false)
+    }
+
+    /**
+     * Suite de la déconnexion : les copies du serveur sont effacées avec le jeton de la
+     * session close. Un échec n'est pas reporté à plus tard : la prochaine session peut
+     * être celle d'un autre compte, dont les copies ne doivent pas être touchées.
+     */
+    suspend fun effacerApresDeconnexion(autorisation: String) {
+        verrou.withLock {
+            val r = internet.apiDirecte { findayEffacerAvec(autorisation) }
+            if (r.isSuccess) {
+                service.effacementEnAttente = false
+                service.noterQuota(0L)
+            } else {
+                Journal.event("sync_web", "effacement a la deconnexion : ${r.exceptionOrNull()?.javaClass?.simpleName}")
+            }
+            if (!internet.connecte()) annuler(context)
+        }
+    }
+
     /** Session fermée sans retour possible vers le serveur : tout ce qui est local au compte est oublié. */
     fun oublierCompte() {
         service.oublierCompte()

@@ -28,6 +28,7 @@ import com.finday.app.unichat.donnees.EtatChiffrement
 import com.finday.app.unichat.donnees.EtatConnexion
 import com.finday.app.unichat.donnees.EtatSession
 import com.finday.app.unichat.donnees.JetonFcm
+import com.finday.app.unichat.donnees.appel
 import com.finday.app.unichat.donnees.UniChatApi
 import com.finday.app.unichat.donnees.JsonUniChat
 import com.finday.app.unichat.donnees.MajProfil
@@ -340,11 +341,13 @@ class Internet(context: Context, private val scope: CoroutineScope) {
     }
 
     /**
-     * Appelé avant la fermeture volontaire de la session, tant que le serveur
-     * répond encore : Finday y efface les copies de la synchronisation web
-     * (CDC 17 : désactiver, c'est effacer).
+     * Déconnexion volontaire, branchée par l'application. [aLaDeconnexion] s'exécute
+     * tout de suite, hors réseau (la synchronisation web s'arrête) ; [apresDeconnexion]
+     * reçoit ensuite, en arrière-plan, l'en-tête d'autorisation de la session close pour
+     * effacer les copies du serveur (CDC 17 : désactiver, c'est effacer).
      */
-    var avantDeconnexion: (suspend () -> Unit)? = null
+    var aLaDeconnexion: (() -> Unit)? = null
+    var apresDeconnexion: (suspend (autorisation: String) -> Unit)? = null
 
     private val _contacts = MutableStateFlow<Map<String, ContactInternet>>(emptyMap())
 
@@ -805,13 +808,38 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         _etat.value = EtatCompte.NumeroRequis(e.utilisateurId, e.nom)
     }
 
-    suspend fun deconnecter() {
-        prefs.edit().remove(CLE_SANS_NUMERO).apply()
-        runCatching { avantDeconnexion?.invoke() }
-        runCatching { desactiverNotifications() }
-        session.deconnecter()
+    /**
+     * Immédiate, avec ou sans réseau : l'appareil oublie la session d'abord, le serveur
+     * est prévenu ensuite (copies, jeton de réveil, session), sans que l'écran l'attende.
+     */
+    fun deconnecter() {
+        prefs.edit().remove(CLE_SANS_NUMERO).putBoolean(CLE_NOTIFICATIONS, false).apply()
+        runCatching { aLaDeconnexion?.invoke() }
+        // Coupé avant tout : une session rouverte entre-temps réactive ses notifications elle-même.
+        val messagerie = runCatching { FirebaseMessaging.getInstance() }.getOrNull()
+        runCatching { messagerie?.isAutoInitEnabled = false }
+        val autorisation = session.fermer()
         Journal.event("internet_deconnexion", "")
+        scope.launch { prevenirApresDeconnexion(messagerie, autorisation) }
     }
+
+    /** Hors connexion, chaque étape échoue ou expire sans conséquence : la session serveur expire d'elle-même. */
+    private suspend fun prevenirApresDeconnexion(messagerie: FirebaseMessaging?, autorisation: String?) {
+        withTimeoutOrNull(DELAI_FIN_SESSION_MS) {
+            runCatching { messagerie?.unsubscribeFromTopic(SUJET_ANNONCES)?.attendre() }
+            if (autorisation != null) {
+                runCatching { apresDeconnexion?.invoke(autorisation) }
+                val jeton = runCatching { messagerie?.token?.attendre() }.getOrNull()
+                if (jeton != null) appel { reseau.api.retirerJetonFcmAvec(autorisation, JetonFcm(jeton)) }
+                session.prevenirServeur(autorisation)
+            }
+            // Le jeton de réveil n'est détruit qu'après avoir été retiré du serveur, qui le désigne par sa valeur.
+            if (!connecte()) runCatching { messagerie?.deleteToken()?.attendre() }
+        }
+    }
+
+    /** Appel direct, sans le jeton du coffre : réservé aux requêtes qui portent leur propre autorisation. */
+    suspend fun <T> apiDirecte(bloc: suspend UniChatApi.() -> T): Result<T> = appel { reseau.api.bloc() }
 
     /** Nom d'utilisateur du compte, retenu à la dernière lecture du profil (vide s'il n'est pas encore choisi). */
     fun pseudo(): String = runCatching { prefs.getString(CLE_PSEUDO, "").orEmpty() }.getOrDefault("")
@@ -2020,6 +2048,8 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         const val SOURDINE_SANS_FIN = ReglagesInternet.SANS_FIN
         const val DELAI_RANGEMENT = 400L
         const val DELAI_CONNEXION_BREVE = 12_000L
+        /** Délai laissé au serveur pour apprendre une déconnexion déjà faite sur l'appareil. */
+        const val DELAI_FIN_SESSION_MS = 30_000L
         const val CLE_NOM = "compte_nom"
         const val CLE_PSEUDO = "compte_pseudo"
         const val CLE_EPINGLEES = "conversations_epinglees"

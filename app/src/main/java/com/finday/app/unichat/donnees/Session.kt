@@ -103,10 +103,20 @@ class Session(
         _etat.value = EtatSession.Connecte
     }
 
-    /** Ferme la session sur le serveur ; sans réseau, l'appareil l'oublie quand même. */
-    suspend fun deconnecter() {
-        appel { reseau.api.deconnexion() }
+    /**
+     * Déconnexion volontaire : l'appareil oublie la session tout de suite, sans attendre
+     * le réseau. Rend l'en-tête d'autorisation de la session close, pour prévenir le
+     * serveur ensuite ; null si le coffre ne le laissait pas lire.
+     */
+    fun fermer(): String? {
+        val autorisation = (stockage.lecture() as? LectureJeton.Present)?.let { "Bearer ${it.jeton}" }
         oublier(MOTIF_MANUEL)
+        return autorisation
+    }
+
+    /** Fin de session côté serveur, au mieux : sans réponse, la session y expire d'elle-même. */
+    suspend fun prevenirServeur(autorisation: String) {
+        appel { reseau.api.deconnexion(autorisation) }
     }
 
     /** Branché par la façade : la session fermée, l'espace du compte s'arrête (temps réel compris). */

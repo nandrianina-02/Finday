@@ -16,6 +16,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -37,6 +38,9 @@ val JsonUniChat = Json {
  */
 class IntercepteurJeton(private val stockage: StockageJeton) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
+        // Fin de session : la requête porte le jeton de la session déjà oubliée par l'appareil.
+        // Elle passe telle quelle, et un jeton renouvelé dans la réponse ne doit pas la rouvrir.
+        if (chain.request().header("Authorization") != null) return chain.proceed(chain.request())
         val requete = when (val lecture = stockage.lecture()) {
             is LectureJeton.Present -> chain.request().newBuilder().header("Authorization", "Bearer ${lecture.jeton}").build()
             // Envoyer la requête sans jeton donnerait un 401 trompeur : mieux vaut un échec réseau, sans conséquence sur la session.
@@ -66,8 +70,9 @@ interface UniChatApi {
     @POST("api/auth/telephone/verifier")
     suspend fun connexionTelephone(@Body connexion: ConnexionTelephone): SessionNatif
 
+    /** Le jeton est fourni à part : l'appareil a déjà oublié la session quand le serveur en est prévenu. */
     @POST("api/auth/deconnexion")
-    suspend fun deconnexion()
+    suspend fun deconnexion(@Header("Authorization") autorisation: String)
 
     @GET("api/moi")
     suspend fun moi(): Moi
@@ -201,6 +206,10 @@ interface UniChatApi {
     @DELETE("api/finday/sync")
     suspend fun findayEffacer()
 
+    /** Même effacement, pour la session qui vient de se fermer (déconnexion). */
+    @DELETE("api/finday/sync")
+    suspend fun findayEffacerAvec(@Header("Authorization") autorisation: String)
+
     @GET("api/finday/commandes")
     suspend fun findayCommandes(): ListeCommandes
 
@@ -264,6 +273,9 @@ interface UniChatApi {
 
     @HTTP(method = "DELETE", path = "api/push/fcm", hasBody = true)
     suspend fun retirerJetonFcm(@Body jeton: JetonFcm)
+
+    @HTTP(method = "DELETE", path = "api/push/fcm", hasBody = true)
+    suspend fun retirerJetonFcmAvec(@Header("Authorization") autorisation: String, @Body jeton: JetonFcm)
 }
 
 class Reseau(serveur: String, stockage: StockageJeton) {
