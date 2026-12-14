@@ -2,8 +2,10 @@ package com.finday.app
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -84,7 +86,11 @@ class MainActivity : FragmentActivity() {
             // Finday déjà au premier plan : le retour a eu lieu avant cette lecture, il est compté ici.
             if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) verifierRetour(premiers)
             reglages.value = premiers
-            container.prefs.settings.collect { reglages.value = it }
+            masquerApercu(premiers.appLock)
+            container.prefs.settings.collect {
+                reglages.value = it
+                masquerApercu(it.appLock)
+            }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(verrouillage)
 
@@ -116,6 +122,22 @@ class MainActivity : FragmentActivity() {
                 }
               }
             }
+        }
+    }
+
+    /**
+     * Finday verrouillée ne doit pas laisser lire ses conversations dans l'aperçu des
+     * applications récentes (CDC 17). Depuis Android 13, seul l'aperçu est retiré et les
+     * captures d'écran restent possibles ; avant, il n'existe que FLAG_SECURE, qui interdit
+     * aussi les captures : réservé à qui a choisi le verrouillage.
+     */
+    private fun masquerApercu(verrouillageActif: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!verrouillageActif)
+        } else if (verrouillageActif) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
