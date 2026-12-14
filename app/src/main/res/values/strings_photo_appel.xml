@@ -10,7 +10,6 @@
     <string name="photo_appel_personnalises">Réglages par correspondant</string>
     <string name="photo_appel_aucun_perso">Aucun correspondant n\'a de réglage propre. Ajoutez-en un pour lui choisir une autre photo que celle du contact.</string>
     <string name="photo_appel_ajouter">Ajouter un correspondant</string>
-    <string name="photo_appel_modifier">Modifier</string>
     <string name="photo_appel_source">Photo</string>
     <string name="photo_appel_choisir_photo">Choisir une photo</string>
     <string name="photo_appel_choisir_photo_texte">Copiée sur ce téléphone, l\'original peut être supprimé</string>

@@ -15,7 +15,6 @@
     <string name="call_empty_text">Your recent calls will appear here.</string>
     <string name="call_empty_filter">No call matches this filter.</string>
     <string name="call_dialpad">Keypad</string>
-    <string name="call_info">Details</string>
     <string name="call_blocked_numbers">Blocked numbers</string>
     <string name="call_settings">Call settings</string>
     <string name="call_delete_entries">Delete from call history</string>

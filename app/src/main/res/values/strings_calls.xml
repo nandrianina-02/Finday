@@ -16,7 +16,6 @@
     <string name="call_empty_text">Vos appels récents apparaîtront ici.</string>
     <string name="call_empty_filter">Aucun appel ne correspond à ce filtre.</string>
     <string name="call_dialpad">Clavier</string>
-    <string name="call_info">Informations</string>
     <string name="call_blocked_numbers">Numéros bloqués</string>
     <string name="call_settings">Réglages des appels</string>
     <string name="call_delete_entries">Supprimer du journal</string>

@@ -10,7 +10,6 @@
     <string name="photo_appel_personnalises">Per-caller settings</string>
     <string name="photo_appel_aucun_perso">No caller has their own setting yet. Add one to pick a photo other than the contact photo.</string>
     <string name="photo_appel_ajouter">Add a caller</string>
-    <string name="photo_appel_modifier">Edit</string>
     <string name="photo_appel_source">Photo</string>
     <string name="photo_appel_choisir_photo">Choose a photo</string>
     <string name="photo_appel_choisir_photo_texte">Copied to this phone, the original can be deleted</string>
