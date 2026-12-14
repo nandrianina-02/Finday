@@ -1,56 +1,56 @@
 # Publication de Finday sur Google Play
 
-Ce dossier réunit tout ce que demande la console Google Play. Les textes
-sont prêts à copier ; les parties entre crochets sont à compléter par le
-propriétaire du compte.
+Ce dossier réunit ce que demande la console Google Play. Les textes sont
+prêts à copier. Éditeur : Todisoa Nandrianina. Contact public :
+todisoa.nandrianina.r@gmail.com.
+
+Adresses publiques (GitHub Pages, dossier `docs/` de la branche `main`) :
+
+- Politique de confidentialité :
+  https://nandrianina-02.github.io/Finday/politique-de-confidentialite.html
+- Suppression du compte et des données :
+  https://nandrianina-02.github.io/Finday/suppression-compte.html
 
 ## 1. Étapes, dans l'ordre
 
 1. **Compte développeur** : https://play.google.com/console, frais uniques
-   de 25 $, vérification d'identité (pièce d'identité, adresse, téléphone).
-2. **Politique de confidentialité en ligne** : publier
-   `docs/politique-de-confidentialite.html` avec GitHub Pages (Paramètres du
-   dépôt, Pages, branche `main`, dossier `/docs`). Adresse obtenue :
-   `https://nandrianina-02.github.io/Finday/politique-de-confidentialite.html`.
-   Compléter d'abord l'adresse de contact dans la page.
-3. **Créer l'application** dans la console : nom « Finday », langue par
-   défaut français, application gratuite.
-4. **Play App Signing** (signature par Google) : accepter. Google garde la
-   clé de signature définitive ; vous ne gérez qu'une **clé d'importation**.
-5. **Clé d'importation** : à créer une seule fois sur un poste de confiance
-   (Android Studio, *Build > Generate Signed Bundle*, ou `keytool`), puis
-   poser dans les secrets du dépôt GitHub :
-   `FINDAY_KEYSTORE_BASE64` (fichier encodé en base64),
-   `FINDAY_KEYSTORE_PASSWORD`, `FINDAY_KEY_ALIAS`, `FINDAY_KEY_PASSWORD`.
-   Ne jamais la versionner. Sans ces secrets, le paquet AAB de la CI est
-   signé avec la clé de test et sera refusé par Google Play.
-6. **Paquet AAB** : chaque envoi sur `main` produit l'artefact `finday-aab`
-   (onglet Actions). Pour une version signée avec la clé d'importation, lancer
-   la tâche « version-publiee » (*Run workflow*).
-7. **Test fermé obligatoire** (comptes personnels créés depuis fin 2023) :
-   au moins **12 testeurs** inscrits pendant **14 jours d'affilée** avant de
-   pouvoir demander la production. Créer une liste de testeurs (adresses
-   Gmail), partager le lien d'inscription, garder les 12 inscrits actifs.
-8. **Déclaration des autorisations** SMS et journal d'appels (section 4),
-   avec une vidéo de démonstration.
-9. **Sécurité des données** (section 5), **classification du contenu**
-   (questionnaire : application de communication, aucun contenu sensible),
-   **public cible** (18 ans et plus, ou 13 ans et plus selon votre choix).
-10. **Demande de mise en production** après les 14 jours de test.
+   de 25 $, vérification d'identité.
+2. **Pages publiques** : activer GitHub Pages (Paramètres du dépôt, Pages,
+   branche `main`, dossier `/docs`) et vérifier que les deux adresses
+   ci-dessus s'ouvrent.
+3. **Créer l'application** : nom « Finday », langue par défaut français,
+   application gratuite, catégorie Communication.
+4. **Play App Signing** : accepter. La clé de publication des secrets
+   `FINDAY_KEYSTORE_*` du dépôt sert de clé d'importation.
+5. **Paquet** : artefact `finday-play-aab` du travail « version-publiee »
+   (variante `play` : sans REQUEST_INSTALL_PACKAGES, sans mise à jour
+   intégrée, sans demande d'exclusion de l'optimisation de batterie).
+6. **Test fermé obligatoire** (comptes personnels) : au moins **12 testeurs**
+   inscrits pendant **14 jours d'affilée** avant de pouvoir demander la
+   production. Créer une liste de testeurs (adresses Gmail), partager le
+   lien d'inscription, garder les 12 inscrits actifs pendant les 14 jours.
+7. Remplir, dans « Contenu de l'application » : politique de
+   confidentialité, accès aux applications (section 6), annonces (aucune),
+   classification du contenu (application de communication), public cible
+   (13 ans et plus au minimum), sécurité des données et suppression du
+   compte (section 5), déclarations d'autorisations et de services de
+   premier plan (section 4).
+8. **Demande de mise en production** après les 14 jours de test.
 
 ## 2. Fiche du Play Store
 
-**Catégorie** : Communication. **Contact** : [adresse e-mail publique].
+**Catégorie** : Communication. **E-mail de contact** :
+todisoa.nandrianina.r@gmail.com.
 
 ### Français
 
 - **Titre** (30 caractères max) : Finday – SMS, appels, contacts
-- **Description courte** (80 max) : Vos SMS, appels et contacts réunis, sans compte ni serveur. Tout reste local.
+- **Description courte** (80 max) : SMS, appels et contacts réunis, en local. Messagerie Internet en option.
 - **Description longue** :
 
 > Finday réunit vos SMS et MMS, vos appels et vos contacts dans une seule application, claire et légère.
 >
-> **Tout reste sur votre téléphone.** Pas de compte, pas de serveur, pas de publicité, pas de traceur. Vos messages ne quittent jamais l'appareil.
+> **Local par défaut.** Vos messages, appels et contacts restent sur votre téléphone. Pas de publicité, pas de traceur. Les fonctions Internet sont facultatives : vous les activez si vous le voulez, et vous pouvez supprimer votre compte à tout moment depuis l'application.
 >
 > **Messages**
 > - Tri automatique : personnes, services, codes, promotions
@@ -62,8 +62,8 @@ propriétaire du compte.
 > **Appels**
 > - Clavier avec recherche des contacts
 > - Codes USSD et accès direct à MVola, Orange Money et Airtel Money
+> - Recharge par lecture de la carte à gratter
 > - Écran d'appel complet : attente, haut-parleur, Bluetooth, conférence
-> - Opérateur affiché pour les numéros inconnus
 > - Blocage des numéros indésirables
 >
 > **Contacts**
@@ -71,49 +71,57 @@ propriétaire du compte.
 > - Groupes, photos, doublons, rappels d'anniversaire
 > - Partage par QR code, import et export VCF
 >
-> **Pour Madagascar** : double SIM, carnet mobile money calculé sur le téléphone, français, malgache et anglais.
+> **En option, par Internet**
+> - Messages et appels gratuits entre utilisateurs de Finday, chiffrés de bout en bout
+> - Finday sur le web : vos SMS sur l'ordinateur, chiffrés sur le téléphone
+> - Sauvegarde chiffrée de vos discussions Internet dans votre Google Drive
 >
-> **Sauvegarde locale** chiffrée, dans le dossier de votre choix.
+> **Pour Madagascar** : double SIM, carnet mobile money calculé sur le téléphone, français, malgache et anglais.
 
 ### English
 
 - **Title**: Finday – SMS, calls, contacts
-- **Short description**: Your SMS, calls and contacts together, no account, no server. Everything stays local.
+- **Short description**: SMS, calls and contacts together, on your phone. Optional Internet messaging.
 - **Full description**:
 
 > Finday brings your SMS and MMS, calls and contacts together in one clear, lightweight app.
 >
-> **Everything stays on your phone.** No account, no server, no ads, no trackers. Your messages never leave the device.
+> **Local by default.** Your messages, calls and contacts stay on your phone. No ads, no trackers. Internet features are optional: you turn them on if you want, and you can delete your account at any time from the app.
 >
 > **Messages**: automatic sorting (people, services, codes, promotions), one-tap copy of verification codes, MMS with photos, videos and contacts, scheduled sending, quick replies, starred, pinned, archived and private conversations.
 >
-> **Calls**: dialer with contact search, USSD codes and direct access to MVola, Orange Money and Airtel Money, full call screen (hold, speaker, Bluetooth, conference), carrier shown for unknown numbers, number blocking.
+> **Calls**: dialer with contact search, USSD codes and direct access to MVola, Orange Money and Airtel Money, top-up by reading the scratch card, full call screen (hold, speaker, Bluetooth, conference), number blocking.
 >
 > **Contacts**: full call and SMS history per contact, groups, photos, duplicates, birthday reminders, QR code sharing, VCF import and export.
 >
-> **Made for Madagascar**: dual SIM, on-device mobile money ledger, French, Malagasy and English. Encrypted local backup in the folder of your choice.
+> **Optional, over the Internet**: free end-to-end encrypted messages and calls between Finday users; Finday on the web to read your SMS on a computer, encrypted on the phone; encrypted backup of your Internet chats in your Google Drive.
+>
+> **Made for Madagascar**: dual SIM, on-device mobile money ledger, French, Malagasy and English.
 
 ### Malagasy
 
 - **Lohateny** : Finday – SMS, antso, mpifandray
-- **Famaritana fohy** : Ny SMS, antso ary mpifandray miaraka, tsy misy kaonty na mpizara. Eto an-toerana daholo.
+- **Famaritana fohy** : SMS, antso ary mpifandray miaraka, ao amin'ny finday. Hafatra Internet raha tianao.
 - **Famaritana feno** :
 
 > Atambatr'i Finday ao anaty fampiharana iray mazava sy maivana ny SMS sy MMS, ny antso ary ny mpifandray aminao.
 >
-> **Mijanona ao amin'ny findainao daholo ny zava-drehetra.** Tsy misy kaonty, mpizara, doka na fanaraha-maso. Tsy mivoaka ny finday mihitsy ny hafatrao.
+> **Eto an-toerana raha tsy ovaina.** Mijanona ao amin'ny findainao ny hafatra, ny antso ary ny mpifandray. Tsy misy doka na fanaraha-maso. Tsy voatery ny asa Internet : alefanao raha tianao, ary azonao fafana amin'ny fotoana rehetra ao amin'ny fampiharana ny kaontinao.
 >
 > **Hafatra** : fanasokajiana ho azy (olona, sampan-draharaha, kaody, tolotra), fandikana kaody fanamarinana indray tsindry, MMS misy sary, horonantsary ary mpifandray, fandefasana voafandahatra, valiny haingana, hafatra manan-danja, resaka voahombo, voatahiry ary miafina.
 >
-> **Antso** : fitendry miaraka amin'ny fikarohana mpifandray, kaody USSD sy fidirana mivantana amin'ny MVola, Orange Money ary Airtel Money, efijery antso feno, opérateur aseho ho an'ny laharana tsy fantatra, fanakanana laharana.
+> **Antso** : fitendry miaraka amin'ny fikarohana mpifandray, kaody USSD sy fidirana mivantana amin'ny MVola, Orange Money ary Airtel Money, fampidiram-bola amin'ny famakiana ny karatra, efijery antso feno, fanakanana laharana.
 >
 > **Mpifandray** : tantaran'ny antso sy SMS isaky ny mpifandray, vondrona, sary, tsingerin-taona, fizarana amin'ny QR code, fanafarana sy fanondranana VCF.
 >
-> **Natao ho an'i Madagasikara** : SIM roa, kahie mobile money kajiana ao amin'ny finday, frantsay, malagasy ary anglisy. Tahiry voaaro ao amin'ny lahatahiry safidinao.
+> **Raha tianao, amin'ny Internet** : hafatra sy antso maimaim-poana voaaro hatramin'ny farany eo amin'ny mpampiasa Finday ; Finday amin'ny tranonkala hamakiana ny SMS amin'ny solosaina ; tahiry voaaro ao amin'ny Google Drive-nao.
+>
+> **Natao ho an'i Madagasikara** : SIM roa, kahie mobile money kajiana ao amin'ny finday, frantsay, malagasy ary anglisy.
 
 ### Captures à fournir
 
-Téléphone, au moins 2 (8 au plus), format 9:16, thème clair puis sombre :
+Téléphone, au moins 2 (8 au plus), format 9:16, sans numéro ni message
+personnel visible :
 
 1. Liste des conversations avec les catégories.
 2. Discussion avec un code de vérification et le bouton « Copier le code ».
@@ -121,143 +129,208 @@ Téléphone, au moins 2 (8 au plus), format 9:16, thème clair puis sombre :
 4. Écran d'appel en cours.
 5. Fiche contact avec l'historique unifié.
 6. Carnet mobile money.
-7. Paramètres, avec la sauvegarde locale.
+7. Paramètres, Messagerie Internet (fonction facultative, désactivée).
 
 Image de présentation 1024 × 500 : logo Finday sur fond bleu, sans texte
 promotionnel trompeur. Icône 512 × 512 : celle de l'application.
 
-## 3. Ce qui distingue l'application (pour l'examen)
+## 3. Ce qu'il faut savoir pour l'examen
 
 Finday est un **gestionnaire SMS par défaut** et un **gestionnaire
-Téléphone par défaut** : elle demande ces rôles au premier lancement,
-fonctionne en mode réduit sans eux, et n'utilise les autorisations
-sensibles que pour ces fonctions.
+Téléphone par défaut**. Elle demande ces rôles à l'accueil, fonctionne en
+mode réduit sans eux, et ne demande READ_SMS, RECEIVE_SMS, SEND_SMS,
+READ_CALL_LOG et WRITE_CALL_LOG que lorsqu'elle tient le rôle
+correspondant : sans lui, les écrans concernés proposent le rôle
+(`core/ui/AccesParRole.kt`). Hors rôle SMS, le code de vérification de la
+messagerie Internet est lu par l'API SMS User Consent des services Google
+Play, qui ne transmet que le SMS accepté par la personne
+(`unichat/ConsentementSms.kt`).
 
-## 4. Déclaration des autorisations (formulaire « Permissions Declaration »)
+## 4. Déclarations à remplir
 
-**Fonction principale** : application SMS par défaut et application
-Téléphone par défaut (case « Default SMS handler » et « Default Phone
-handler »).
+### 4.1 Autorisations SMS et journal d'appels
+
+Formulaire « Sensitive app permissions » : cocher **Default SMS handler** et
+**Default Phone handler**.
 
 Texte à coller :
 
-> Finday is a complete SMS/MMS, phone and contacts app. When the user sets it
-> as the default SMS app, it uses READ_SMS, SEND_SMS, RECEIVE_SMS,
-> RECEIVE_MMS and RECEIVE_WAP_PUSH to display conversations, send and
-> receive messages and MMS, which is its core function. When the user sets it
-> as the default Phone app, it uses READ_CALL_LOG and WRITE_CALL_LOG to
-> display, filter and delete the call history, and to show missed calls,
-> which is its core function. Finday has no account and no server: no SMS,
-> call log or contact data ever leaves the device. Without these default
-> roles, Finday asks the user to set it as default and limits itself to what
-> Android allows.
+> Finday is a complete SMS/MMS, phone and contacts app. Its core function is
+> to be the user's default SMS handler and default Phone handler; it asks for
+> these roles at first launch and works in a reduced mode without them.
+> As the default SMS handler it uses READ_SMS, SEND_SMS, RECEIVE_SMS,
+> RECEIVE_MMS and RECEIVE_WAP_PUSH to display conversations and send and
+> receive SMS and MMS. As the default Phone handler it uses READ_CALL_LOG and
+> WRITE_CALL_LOG to display, filter and delete the call history and show
+> missed calls. These permissions are only requested once the corresponding
+> role is held. SMS, call log and contacts stay on the device by default.
+> An optional feature, "Finday on the web", off by default and turned on only
+> after an explicit consent screen, lets the user read their own SMS, call
+> log and contacts on their own computer and send SMS from it: the data is
+> end-to-end encrypted on the phone with a key held only by the user's linked
+> devices, the server cannot read it, and turning the feature off deletes the
+> server copies. When Finday is not the default SMS app, the verification
+> code of the optional Internet messaging is read with the SMS User Consent
+> API, not with READ_SMS.
 
 Version française, pour mémoire :
 
 > Finday est une application complète de SMS/MMS, de téléphone et de
-> contacts. Quand l'utilisateur la définit comme application SMS par défaut,
-> elle utilise READ_SMS, SEND_SMS, RECEIVE_SMS, RECEIVE_MMS et
-> RECEIVE_WAP_PUSH pour afficher les conversations, envoyer et recevoir
-> messages et MMS, sa fonction principale. Quand l'utilisateur la définit
-> comme application Téléphone par défaut, elle utilise READ_CALL_LOG et
-> WRITE_CALL_LOG pour afficher, filtrer et supprimer l'historique des appels et
-> signaler les appels manqués. Finday n'a ni compte ni serveur : aucune donnée
-> de SMS, d'appel ou de contact ne quitte l'appareil.
+> contacts. Sa fonction principale est d'être l'application SMS et
+> l'application Téléphone par défaut ; elle demande ces rôles au premier
+> lancement et fonctionne en mode réduit sans eux. Application SMS par
+> défaut, elle utilise READ_SMS, SEND_SMS, RECEIVE_SMS, RECEIVE_MMS et
+> RECEIVE_WAP_PUSH pour afficher les conversations, envoyer et recevoir SMS
+> et MMS. Application Téléphone par défaut, elle utilise READ_CALL_LOG et
+> WRITE_CALL_LOG pour afficher, filtrer et supprimer l'historique des appels
+> et signaler les appels manqués. Ces autorisations ne sont demandées
+> qu'une fois le rôle tenu. SMS, journal d'appels et contacts restent sur
+> l'appareil par défaut. Une fonction facultative, « Finday sur le web »,
+> désactivée par défaut et activée seulement après un écran de
+> consentement, permet de lire ses propres SMS, appels et contacts sur son
+> ordinateur et d'en envoyer des SMS : les données sont chiffrées de bout en
+> bout sur le téléphone, le serveur ne peut pas les lire, et la
+> désactivation efface les copies. Hors rôle SMS, le code de vérification de
+> la messagerie Internet facultative est lu par l'API SMS User Consent, sans
+> READ_SMS.
 
 **Vidéo de démonstration** (YouTube non répertoriée, 1 à 2 minutes) :
 lancement, demande des rôles SMS et Téléphone, réception et envoi d'un SMS,
-affichage du journal d'appels, appel entrant.
+journal d'appels, appel entrant, puis l'écran de consentement de Finday sur
+le web.
 
-Autres autorisations sensibles à justifier si la console les relève :
+### 4.2 Intention plein écran (USE_FULL_SCREEN_INTENT, Android 14)
+
+Déclaration « Full-screen intent » : cas d'usage **appels** (« Calling »).
+Texte : « Finday is the default Phone app and also receives Internet voice
+calls. The full-screen intent shows the incoming call screen (phone calls
+through InCallService, Internet calls declared as self-managed calls) when
+the phone is locked. It is not used for any other notification. »
+
+### 4.3 Services de premier plan (Android 14)
+
+Formulaire « Foreground service permissions » : une description et un lien
+vidéo par type.
+
+| Service | Type | Description à coller |
+|---|---|---|
+| `appels.ServiceAppel` | `phoneCall` | Keeps an ongoing Internet voice call between Finday users alive while the screen is off or the app is in the background. The call is declared to Android as a self-managed call (MANAGE_OWN_CALLS, Core-Telecom). Started when the user places or answers a call, stopped when it ends. |
+| `appels.ServiceAppel` | `microphone` | Captures the user's voice during that Internet call. The audio is end-to-end encrypted and sent only to the other participant; it is never stored by Finday's server. |
+| `core.enregistrement.ServiceEnregistrement` | `microphone` | Records a phone call through the microphone when the user taps "Record" or has turned on automatic recording (off by default). A notification shows the recording in progress; the file stays on the device. |
+
+Vidéo : un appel Internet passé écran éteint (notification d'appel en
+cours), puis un enregistrement d'appel lancé par le bouton « Enregistrer ».
+
+### 4.4 Autres autorisations à justifier si la console les relève
 
 | Autorisation | Usage |
 |---|---|
-| `SCHEDULE_EXACT_ALARM` | Envoi programmé d'un SMS à l'heure choisie par l'utilisateur |
-| `REQUEST_INSTALL_PACKAGES` | Uniquement pour la version distribuée hors Play Store (mise à jour intégrée). **À retirer de la version Play Store**, que Google met à jour lui-même |
-| `USE_FULL_SCREEN_INTENT` | Écran d'appel entrant, fonction d'une application Téléphone |
-| `CAMERA` | Lecture d'un QR code de contact, à la demande de l'utilisateur |
+| `CAMERA` | Lecture d'un QR code (contact, liaison d'un appareil) et du code d'une carte à gratter, à la demande de la personne. Images non enregistrées, non envoyées. |
+| `RECORD_AUDIO` | Voix des appels Internet ; enregistrement d'appel à l'initiative de la personne (fichier gardé sur le téléphone). |
+| `MANAGE_OWN_CALLS` | Déclarer les appels Internet à Android (appel autogéré) : sonnerie application fermée, priorité face aux appels téléphoniques. |
+| `READ_PHONE_NUMBERS` | Lire le numéro de la carte SIM pour proposer l'activation de la messagerie Internet sans saisie, et associer les SMS aux SIM. |
+| `ANSWER_PHONE_CALLS` | Application Téléphone par défaut : répondre et raccrocher depuis l'écran d'appel et ses notifications. |
+| `SCHEDULE_EXACT_ALARM` | Envoi programmé d'un SMS à l'heure choisie ; autorisation accordée par la personne dans les réglages d'Android. |
+| `USE_FULL_SCREEN_INTENT` | Voir 4.2. |
+| `REQUEST_INSTALL_PACKAGES`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Absentes de la variante `play`. |
 
-## 5. Sécurité des données (formulaire « Data safety »)
+### 4.5 Enregistrement d'appel
 
-Mis à jour pour la messagerie Internet et Finday sur le web (fonctions
-facultatives, désactivées par défaut, mais présentes dans l'application :
-Google exige de les déclarer).
+Finday n'utilise ni l'API d'accessibilité ni la source audio d'appel du
+système : elle enregistre le micro, à l'initiative de la personne (bouton,
+ou réglage automatique désactivé par défaut), avec un voyant et un rappel
+de prévenir le correspondant. Les fichiers restent sur l'appareil. Si
+Google refusait la fonction, la retirer de la variante `play` seulement
+(page et bouton isolés dans `ui/enregistrements`).
 
-- **Collecte ou partage de données ?** Oui, collecte (pas de partage) :
-  | Type de données (catégories Google) | Collectée | Facultative | Finalité |
-  |---|---|---|---|
-  | Numéro de téléphone (Infos personnelles) | Oui | Oui (messagerie Internet) | Fonctionnement de l'app, gestion du compte |
-  | Nom (Infos personnelles) | Oui | Oui | Fonctionnement de l'app |
-  | Adresse e-mail (si connexion Google) | Oui | Oui | Gestion du compte |
-  | SMS ou MMS (Messages) | Oui, chiffrés de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
-  | Autres messages dans l'app (Messages) | Oui, chiffrés de bout en bout | Oui (messagerie Internet) | Fonctionnement de l'app |
-  | Journal d'appels (Contacts / Journal d'appels) | Oui, chiffré de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
-  | Contacts (noms) | Oui, chiffrés de bout en bout | Oui (Finday sur le web) | Fonctionnement de l'app |
-  | Identifiants de l'appareil (jeton Firebase) | Oui | Oui (notifications Internet) | Fonctionnement de l'app |
-  | Journaux de plantage (Infos et performances de l'appli) | Oui, anonymes | Oui (désactivés par défaut, réglage « Envoyer les rapports de plantage ») | Analyses (correction des plantages) |
-  | Infos sur l'appareil (Infos et performances de l'appli, Diagnostics) | Oui, avec le rapport de plantage seulement | Oui (même réglage) | Analyses |
-  Rapports de plantage : l'envoi est facultatif, désactivé par défaut, et le
-  rapport ne contient que le modèle du téléphone, les versions de Finday et
-  d'Android, un identifiant aléatoire et des noms de classes et lignes de pile
-  (jamais le message d'une exception, ni contenu, numéro ou compte). Il part
-  sans session, au lancement suivant, et le fichier est effacé une fois accepté
-  ou si le réglage est désactivé. Conservation côté serveur : 30 jours. Ces
-  données ne sont pas liées à l'identité de l'utilisateur.
-  Les fragments d'empreinte envoyés pour la découverte des contacts ne
-  permettent pas d'identifier un numéro : ils ne constituent pas une collecte
-  du répertoire, mais le mentionner dans la description reste prudent.
-- **Chiffrement en transit** : oui (HTTPS partout, et chiffrement de bout en
-  bout du contenu).
-- **Suppression des données** : oui, depuis l'application (effacement des
-  copies du web) et par la suppression du compte dans UniChat ; indiquer
-  l'adresse de la politique de confidentialité.
-- **Données traitées de façon éphémère** : non.
-- **Publicités** : non.
+## 5. Sécurité des données et suppression du compte
 
-### Déclaration des autorisations sensibles
+### 5.1 Questions générales
 
-Finday demande à être l'application SMS et Téléphone par défaut : c'est le
-cas d'usage autorisé pour READ_SMS, SEND_SMS, RECEIVE_SMS, READ_CALL_LOG et
-WRITE_CALL_LOG. La vidéo de démonstration exigée doit montrer le choix de
-Finday comme application par défaut, la lecture et l'envoi d'un SMS, et le
-journal d'appels. Préciser que la copie vers le web est facultative,
-désactivée par défaut, chiffrée de bout en bout, et sert l'utilisateur
-lui-même (lecture sur son ordinateur).
+- **Collecte ou partage de données ?** Oui, collecte. Pas de partage au
+  sens de Google : Cloudflare, Google (Firebase, connexion, Drive, ML Kit)
+  et Mess agissent comme prestataires pour le compte de l'éditeur.
+- **Chiffrement en transit** : oui (HTTPS partout ; contenus en plus
+  chiffrés de bout en bout).
+- **Comptes** : création possible et facultative, par numéro de téléphone
+  ou compte Google.
+- **Suppression des données** : oui. Dans l'application (Paramètres,
+  Messagerie Internet, « Supprimer mon compte Internet ») et en ligne :
+  https://nandrianina-02.github.io/Finday/suppression-compte.html
+- **Publicité** : non.
 
-### Variante Google Play
+Les règles de Google permettent de ne pas déclarer certaines données
+chiffrées de bout en bout. Par prudence, et pour rester cohérent avec la
+politique de confidentialité, elles sont déclarées ci-dessous.
 
-La construction produit désormais deux variantes : `direct` (APK de GitHub,
-mise à jour intégrée) et `play` (sans REQUEST_INSTALL_PACKAGES ni mise à jour
-intégrée). Le paquet à déposer est l'artefact `finday-play-aab` du travail
-« version-publiee » (lancé à la main, signé par la clé de publication des
-secrets du dépôt).
+### 5.2 Catégorie par catégorie
 
-### Enregistrement d'appel
+Toutes les données ci-dessous sont chiffrées en transit et aucune n'est
+partagée.
 
-La fonction est présente dans les deux variantes. Points à vérifier avant le
-dépôt sur Google Play, dont la politique encadre l'enregistrement d'appel :
+| Catégorie Google | Type | Collectée | Facultative | Finalités | Origine |
+|---|---|---|---|---|---|
+| Position | Position approximative | Oui | Oui | Gestion du compte ; sécurité et prévention de la fraude | Ville et pays déduits de l'adresse IP à chaque connexion (liste des appareils, journal de sécurité 180 jours) |
+| Infos personnelles | Nom | Oui | Oui | Fonctionnalités de l'appli ; gestion du compte | Nom affiché du compte Internet, nom du compte Google |
+| Infos personnelles | Adresse e-mail | Oui | Oui | Gestion du compte | Connexion avec Google |
+| Infos personnelles | ID utilisateur | Oui | Oui | Fonctionnalités de l'appli ; gestion du compte | Nom d'utilisateur, identifiant Google |
+| Infos personnelles | Numéro de téléphone | Oui | Oui | Fonctionnalités de l'appli ; gestion du compte | Numéro vérifié par SMS |
+| Messages | SMS ou MMS | Oui | Oui | Fonctionnalités de l'appli | Finday sur le web, chiffré de bout en bout |
+| Messages | Autres messages dans l'appli | Oui | Oui | Fonctionnalités de l'appli | Messagerie Internet, chiffrée de bout en bout, effacée après remise (30 jours au plus) |
+| Photos et vidéos | Photos | Oui | Oui | Fonctionnalités de l'appli | Vignettes des photos de contacts (Finday sur le web, chiffrées) ; photo de profil si ajoutée |
+| Fichiers audio | Enregistrements vocaux | Non | – | – | Enregistrements d'appel gardés sur l'appareil ; voix des appels Internet chiffrée de bout en bout entre participants, jamais conservée |
+| Contacts | Contacts | Oui | Oui | Fonctionnalités de l'appli | Finday sur le web (noms, numéros, chiffrés) ; fragments d'empreinte des numéros pour la découverte ; comptes ajoutés |
+| Contacts | Journal d'appels (si la console le range ici) | Oui | Oui | Fonctionnalités de l'appli | Finday sur le web, chiffré de bout en bout |
+| Infos et performances de l'appli | Journaux de plantage | Oui | Oui (désactivés par défaut) | Analyses | Rapports de plantage, sans lien avec un compte, 30 jours |
+| Infos et performances de l'appli | Diagnostics | Oui | Oui | Analyses | Statistiques techniques de ML Kit lors de la lecture d'une carte à gratter ; modèle et versions dans les rapports de plantage |
+| Identifiants de l'appareil ou autres | Identifiants de l'appareil ou autres | Oui | Oui | Fonctionnalités de l'appli | Jeton Firebase Cloud Messaging ; fabricant et modèle de l'appareil des sessions |
+| Infos financières, santé, agenda, navigation, activité dans l'appli, fichiers | – | Non | – | – | Le carnet mobile money est calculé sur l'appareil, rien n'est envoyé |
 
-- Finday n'utilise ni l'API d'accessibilité ni la source d'appel système : il
-  enregistre le micro, à l'initiative de la personne (bouton ou réglage
-  automatique désactivé par défaut), avec un voyant visible et un rappel
-  de prévenir le correspondant. À confirmer à la lecture de la politique en
-  vigueur (« Autorisations et API qui accèdent à des données sensibles »).
-- `FOREGROUND_SERVICE_MICROPHONE` : le formulaire des services de premier plan
-  (Android 14) demande une description et une vidéo pour le type microphone.
-- Sécurité des données : les enregistrements restent sur l'appareil et ne sont
-  pas transmis ; à déclarer comme audio traité localement, non collecté.
-- Si Google refusait la fonction, la retirer de la variante `play` seulement
-  (la page Enregistrements et le bouton sont isolés dans `ui/enregistrements`).
+**Découverte des contacts** : les fragments (6 caractères hexadécimaux du
+SHA-256 sans sel de chaque numéro du répertoire et des correspondants SMS)
+sont pseudonymisés, pas anonymes : un fragment correspond à environ trois
+numéros malgaches. Ils partent automatiquement à la connexion à la
+messagerie Internet, puis régulièrement, et ne sont pas conservés par le
+serveur. Ils sont déclarés sous Contacts ; l'écran d'activation (réglages
+et accueil) l'annonce avant le geste « Activer ».
 
-## 6. À vérifier avant l'envoi
+**Animations d'émojis** (fonts.gstatic.com) et **fonds en ligne**
+(picsum.photos) : seuls le code de l'émoji ou l'identifiant de la photo et
+l'adresse IP partent, à la demande de la personne ; les émojis ne sont
+animés par Google que si le réglage, désactivé par défaut, est activé.
 
-- [ ] Adresse de contact remplie dans la politique de confidentialité.
-- [ ] Clé d'importation créée et posée dans les secrets du dépôt.
-- [x] `REQUEST_INSTALL_PACKAGES` et la mise à jour intégrée retirés de la
-      variante Play Store (variante `play`).
-- [ ] Politique de confidentialité publiée à jour (messagerie Internet, web).
-- [ ] Vidéo de démonstration des autorisations SMS et appels.
-- [ ] Nom « Finday » libre (recherche dans le Play Store et à l'OMPIC / INPI
-      selon le pays visé).
-- [ ] Captures prises sur un vrai téléphone, sans numéro ni message
-      personnel visible.
+## 6. Accès aux applications (pour les examinateurs)
+
+Les fonctions locales s'utilisent sans compte. Texte à coller :
+
+> No login is needed for SMS, calls and contacts: set Finday as the default
+> SMS and Phone app when asked. The optional Internet messaging needs an
+> account. Reviewers can create one with any Google account: Settings,
+> "Messagerie Internet" (Internet messaging), "Continuer avec Google"
+> (Continue with Google), then "Continuer sans numéro" (Continue without a
+> number). Signing in with a phone number requires a Malagasy mobile number
+> (032, 033, 034, 037, 038 or 039) receiving a verification SMS, which
+> reviewers cannot test. Finday on the web is in the same screen. Account
+> deletion: same screen, "Supprimer mon compte Internet" (Delete my Internet
+> account).
+
+Sur un téléphone en anglais, les libellés sont ceux entre parenthèses
+(relevés dans `values-en`).
+
+## 7. À vérifier avant l'envoi
+
+- [x] Adresse de contact dans la politique de confidentialité.
+- [x] Page de suppression du compte, liée depuis la politique.
+- [x] `REQUEST_INSTALL_PACKAGES` et la mise à jour intégrée absents de la
+      variante `play` ; liens d'invitation vers la fiche du Play Store.
+- [x] READ_SMS et READ_CALL_LOG demandés seulement avec le rôle par défaut.
+- [x] Lien vers la politique de confidentialité dans l'application (À
+      propos).
+- [ ] Dépendance `play-services-auth-api-phone` déclarée explicitement
+      (voir le compte rendu du lot conformité).
+- [ ] GitHub Pages actif, les deux adresses s'ouvrent.
+- [ ] Vidéos : rôles SMS et Téléphone, services de premier plan.
+- [ ] Portée Google `drive.appdata` : écran de consentement OAuth publié
+      (et validé si Google le demande).
+- [ ] Captures prises sur un vrai téléphone, sans donnée personnelle.
+- [ ] Test fermé : 12 testeurs inscrits, 14 jours d'affilée.
