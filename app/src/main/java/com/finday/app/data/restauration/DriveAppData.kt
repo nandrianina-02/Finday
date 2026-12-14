@@ -33,6 +33,12 @@ data class SauvegardeDistante(
     val messages: Int,
     /** Installation de Finday qui l'a déposée (identifiant tiré au hasard), vide si inconnue. */
     val installation: String = "",
+    /**
+     * Ce qui la chiffre : [DriveAppData.PROTECTION_CLE] (clé du coffre, code à
+     * 6 chiffres) ou [DriveAppData.PROTECTION_CODE] ; vide pour une sauvegarde
+     * déposée par une version antérieure au coffre, donc avec l'ancien code.
+     */
+    val protection: String = "",
 )
 
 /**
@@ -76,8 +82,9 @@ class DriveAppData(private val client: OkHttpClient = clientParDefaut) {
         appareil: String,
         messages: Int,
         installation: String,
+        protection: String,
     ): SauvegardeDistante = withContext(Dispatchers.IO) {
-        val proprietes = metadonnees(creeLe, appareil, messages, installation, nouveau = existant == null)
+        val proprietes = metadonnees(creeLe, appareil, messages, installation, nouveau = existant == null, protection = protection)
         val corps = MultipartBody.Builder()
             .setType("multipart/related".toMediaType())
             .addPart(proprietes.toString().toRequestBody(JSON))
@@ -128,6 +135,12 @@ class DriveAppData(private val client: OkHttpClient = clientParDefaut) {
         }
 
         const val NOM_FICHIER = "finday-discussions.fdy"
+
+        /** Fichier chiffré par la clé du coffre de restauration (mode 3 de BackupCodec). */
+        const val PROTECTION_CLE = "cle-v1"
+
+        /** Fichier chiffré par l'ancien code de 20 caractères (mode 1). */
+        const val PROTECTION_CODE = "code-v1"
         private const val API = "https://www.googleapis.com/drive/v3"
         private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
         private val JSON = "application/json; charset=UTF-8".toMediaType()
@@ -146,9 +159,19 @@ class DriveAppData(private val client: OkHttpClient = clientParDefaut) {
          * Métadonnées du fichier. Le dossier parent ne se donne qu'à la
          * création : Drive refuse « parents » dans une mise à jour. Les
          * propriétés ne contiennent rien du contenu, seulement de quoi
-         * présenter la sauvegarde avant de demander le code.
+         * présenter la sauvegarde avant de demander le code, et dire lequel
+         * demander. Drive fusionne les propriétés d'une mise à jour avec les
+         * anciennes : « protection » est donc toujours écrite, sans quoi un
+         * fichier repassé à l'ancien code garderait l'indicateur du nouveau.
          */
-        fun metadonnees(creeLe: Long, appareil: String, messages: Int, installation: String, nouveau: Boolean): JsonObject = buildJsonObject {
+        fun metadonnees(
+            creeLe: Long,
+            appareil: String,
+            messages: Int,
+            installation: String,
+            nouveau: Boolean,
+            protection: String = PROTECTION_CODE,
+        ): JsonObject = buildJsonObject {
             if (nouveau) {
                 put("name", NOM_FICHIER)
                 put("parents", buildJsonArray { add(JsonPrimitive("appDataFolder")) })
@@ -162,6 +185,7 @@ class DriveAppData(private val client: OkHttpClient = clientParDefaut) {
                     put("appareil", appareil.take(60))
                     put("messages", messages.toString())
                     put("installation", installation)
+                    put("protection", protection)
                 },
             )
         }
@@ -185,6 +209,7 @@ class DriveAppData(private val client: OkHttpClient = clientParDefaut) {
                 appareil = propriete("appareil").orEmpty(),
                 messages = propriete("messages")?.toIntOrNull() ?: 0,
                 installation = propriete("installation").orEmpty(),
+                protection = propriete("protection").orEmpty(),
             )
         }
     }

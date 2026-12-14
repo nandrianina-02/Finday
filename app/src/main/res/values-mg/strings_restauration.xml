@@ -3,10 +3,10 @@
     <string name="restau_titre">Tahiry an-tserasera</string>
 
     <string name="restau_activer">Alefaso ny tahiry an-tserasera</string>
-    <string name="restau_activer_texte">Tehirizina isan\'andro amin\'ny Wi-Fi ao amin\'ny Google Drive-nao ny resaka Internet-nao, voaaro amin\'ny kaody famerenana ianao ihany no mahalala. Na Google na Finday tsy afaka mamaky azy.</string>
+    <string name="restau_activer_texte">Tehirizina isan\'andro amin\'ny Wi-Fi ao amin\'ny Google Drive-nao ny resaka Internet-nao, voaaro eto amin\'ity finday ity. Kaody misy isa 6 no manokatra azy amin\'ny finday vaovao.</string>
     <string name="restau_restaurer">Averina ny resakao</string>
     <string name="restau_restaurer_court">Averina</string>
-    <string name="restau_restaurer_texte">Finday vaovao: avereno avy amin\'ny Google Drive-nao ny resakao amin\'ny kaody famerenana.</string>
+    <string name="restau_restaurer_texte">Finday vaovao: avereno avy amin\'ny Google Drive-nao ny resakao.</string>
     <string name="restau_aucune">Tsy misy tahirin\'ny resaka ao amin\'ity kaonty Google ity.</string>
     <string name="restau_trouvee_titre">Nisy tahirin\'ny resakao hita</string>
     <string name="restau_description">Tahiry: %1$s, %2$s.</string>
@@ -32,7 +32,6 @@
     <string name="restau_code_titre">Ny kaody famerenanao</string>
     <string name="restau_code_avertissement">Ity kaody ity ihany no ahafahana mamaky ny tahirinao. Tsy fantatr\'i Finday izy ary tsy afaka mandefa azy indray aminao. Tehirizo ao amin\'ny mpitantana teny miafina Google na soraty amin\'ny taratasy, ary aza omena olona.</string>
     <string name="restau_code_remplace">Hosoloina ny tahiry efa misy (%1$s) ary tsy ho azo averina intsony.</string>
-    <string name="restau_code_garde">Voatahiriko ny kaodiko</string>
     <string name="restau_copier">Adikao</string>
     <string name="restau_copie">Voadika ny kaody. Apetaho amin\'ny toerana azo antoka, dia fafao ny fitehirizana vonjimaika.</string>
     <string name="restau_enregistrer">Tehirizo</string>
@@ -55,7 +54,7 @@
 
     <string name="restau_desactiver">Ajanony ny tahiry an-tserasera</string>
     <string name="restau_desactiver_titre">Hajanona ve ny tahiry an-tserasera?</string>
-    <string name="restau_desactiver_texte">Tsy hitahiry ny resakao intsony ity finday ity ary hanadino ny kaody. Azonao tazonina ao amin\'ny Google Drive ny tahiry farany mba haverina any aoriana, na fafana.</string>
+    <string name="restau_desactiver_texte">Tsy hitahiry ny resakao intsony ity finday ity. Azonao tazonina ao amin\'ny Google Drive ny tahiry farany mba haverina any aoriana, na fafana miaraka amin\'ny lakile famerenana azy.</string>
     <string name="restau_desactiver_garder">Ajanony</string>
     <string name="restau_desactiver_supprimer">Ajanony ary fafao ao amin\'ny Drive</string>
 
@@ -64,7 +63,7 @@
     <string name="restau_erreur_autorisation">Mila fanomezan-dalana vaovao ny Google Drive. Andramo indray.</string>
     <string name="restau_erreur_reseau">Tsy misy fifandraisana. Andramo indray rehefa tafiditra.</string>
     <string name="restau_erreur_drive">Tsy nahavita ny fangatahana ny Google Drive. Andramo indray any aoriana.</string>
-    <string name="restau_erreur_coffre">Tsy voatahiry tamin\'ity finday ity ny kaody. Andramo indray.</string>
+    <string name="restau_erreur_coffre">Tsy voatahiry tamin\'ity finday ity ny lakile. Andramo indray.</string>
 
     <string name="restau_echec_autorisation">Mila fanomezan-dalana vaovao ny Google Drive. Tsindrio ny « Tehirizo izao ».</string>
     <string name="restau_echec_reseau">Tsy lasa ny tahiry farany noho ny tsy fisian\'ny fifandraisana. Hoandramana indray amin\'ny Wi-Fi manaraka.</string>
@@ -72,4 +71,32 @@
     <string name="restau_echec_code">Tsy azo vakiana intsony amin\'ity finday ity ny kaody famerenana. Ajanony ary alefaso indray ny tahiry mba hamoronana kaody vaovao.</string>
     <string name="restau_echec_autre_telephone">Finday hafa no mitahiry ny resakao izao. Nijanona tamin\'ity finday ity ny fitahirizana.</string>
     <string name="restau_erreur_api_desactivee">Tsy mandeha ny API Google Drive ao amin\'ny tetikasa Google an\'i Finday. Alefaso ao amin\'ny console Google Cloud (tetikasa UniChat), dia andramo indray afaka minitra vitsivitsy.</string>
+
+    <!-- Kaody misy isa 6 sy fitehirizana lakile ao amin'ny mpizara -->
+    <string name="restau_choisir_titre">Kaodin\'ny tahiry</string>
+    <string name="restau_choisir_saisir">Misafidiana kaody misy isa 6.</string>
+    <string name="restau_choisir_confirmer">Soraty indray.</string>
+    <string name="restau_choisir_texte">Andrana %1$d farafahabetsany; tadidio tsara, izy no miaro ny resakao.</string>
+    <string name="restau_choisir_description">Kaody misy isa 6</string>
+    <string name="restau_choisir_facile">Mora vinavinaina loatra ny kaody: aza mampiasa isa mifanarakaraka na miverimberina.</string>
+    <string name="restau_choisir_differents">Tsy mitovy ireo kaody roa. Atombohy indray.</string>
+    <string name="restau_suivant">Manaraka</string>
+    <string name="restau_valider">Hamafisina</string>
+    <string name="restau_code_enregistrement">Mitahiry ny kaody</string>
+    <string name="restau_changer_code">Hanova ny kaody</string>
+    <string name="restau_changer_code_texte">Ny kaody misy isa 6 manokatra ny tahiry amin\'ny finday vaovao</string>
+    <string name="restau_code_change">Voaova ny kaody.</string>
+    <string name="restau_passer_code_court">Hampiasa kaody misy isa 6</string>
+    <string name="restau_passer_code_court_texte">Mora tadidiana kokoa noho ny kaody misy litera 20</string>
+    <string name="restau_saisir_texte">Soraty ny kaody misy isa 6 nofidinao tamin\'ny nanaovana ny tahiry.</string>
+    <plurals name="restau_essais_restants">
+        <item quantity="one">Diso ny kaody. Andrana farany alohan\'ny tsy hahafahana manokatra ny tahiry intsony.</item>
+        <item quantity="other">Diso ny kaody. Andrana %d sisa.</item>
+    </plurals>
+    <string name="restau_coffre_detruit">Mihoatra ny andrana %1$d: tsy azo sokafana intsony ity tahiry ity.</string>
+    <string name="restau_coffre_absent">Tsy misy lakile famerenana ho an\'ity kaonty Internet ity. Midira amin\'ny kaonty nanao ny tahiry.</string>
+    <string name="restau_cle_differente">Tsy manokatra ity tahiry ity ny lakilen\'ity kaonty ity: efa nosoloina.</string>
+    <string name="restau_serveur_injoignable">Tsy mamaly ny mpizara: tsy nisy zavatra nalefa na novaina. Andramo indray rehefa misy Internet.</string>
+    <string name="restau_coffre_indisponible">Mbola tsy mandeha ny fiarovana ny tahiry. Andramo indray any aoriana.</string>
+    <string name="restau_sans_compte">Midira amin\'ny kaonty Internet-nao mba hampiasa ny tahiry an-tserasera.</string>
 </resources>

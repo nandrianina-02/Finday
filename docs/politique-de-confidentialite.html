@@ -85,7 +85,13 @@
 <p>Le serveur ne voit que des blocs illisibles, leur type, leur taille et leur date. Depuis le web, vous pouvez demander l'envoi d'un SMS, que votre téléphone exécute ; chaque envoi est signalé par une notification. Les conversations privées ne sont jamais copiées. Désactiver la fonction ou toucher « Effacer les copies du serveur » supprime les copies.</p>
 
 <h3>Sauvegarde en ligne des discussions Internet (facultative)</h3>
-<p>Si vous l'activez, vos discussions Internet sont sauvegardées dans l'espace privé de Finday de votre Google Drive (dossier de données d'application, invisible dans Drive), chiffrées par un code de restauration que vous seul détenez. Ni Google ni l'éditeur ne peuvent les lire. Vous pouvez enregistrer ce code dans le gestionnaire de mots de passe Google. Désactiver la sauvegarde propose de supprimer la copie de Drive.</p>
+<p>Si vous l'activez, vos discussions Internet sont sauvegardées dans l'espace privé de Finday de votre Google Drive (dossier de données d'application, invisible dans Drive), chiffrées sur votre téléphone par une clé aléatoire. Ni Google ni l'éditeur ne peuvent lire la sauvegarde.</p>
+<p>Pour que vous puissiez la rouvrir sur un nouveau téléphone, cette clé est aussi confiée :</p>
+<ul>
+  <li>au <strong>serveur de Finday</strong>, chiffrée par une clé propre au serveur, avec un <strong>vérificateur du code à 6 chiffres</strong> que vous choisissez (jamais le code lui-même) et le nombre d'essais restants. Le serveur ne rend la clé qu'au bon code et l'efface définitivement après 10 mauvais codes. Il ne reçoit jamais la sauvegarde ni aucun message ;</li>
+  <li>à <strong>Google Block Store</strong>, sur votre téléphone : avec la sauvegarde Google de votre téléphone active, Google la copie chiffrée de bout en bout par le verrouillage d'écran, et elle suit un transfert de téléphone à téléphone. La sauvegarde s'ouvre alors sans code.</li>
+</ul>
+<p>Les sauvegardes faites avant ce fonctionnement restent protégées par leur code de restauration de 20 caractères, que vous pouvez garder dans le gestionnaire de mots de passe Google. Désactiver la sauvegarde propose de supprimer la copie de Drive ; la supprimer efface aussi la clé du serveur et de Block Store.</p>
 
 <h3>Rapports de plantage (facultatifs)</h3>
 <p>Désactivés par défaut ; réglage « Envoyer les rapports de plantage » dans Paramètres, Confidentialité et sécurité. Si Finday s'arrête de façon inattendue, un rapport est envoyé au lancement suivant au serveur de Finday, sans compte ni identifiant de votre part : un identifiant aléatoire propre au rapport, la date, les versions de Finday et d'Android, le modèle du téléphone et la trace technique (noms des classes et fonctions en cause, sans leur message). Il ne contient ni message, ni numéro, ni contact, ni texte saisi, ni identifiant de compte. L'adresse IP n'est pas enregistrée avec le rapport.</p>
@@ -111,6 +117,7 @@
   <li>Signalements : 6 mois au plus, y compris si le compte signalé est supprimé.</li>
   <li>Compteurs anti-abus liés à l'adresse IP : 24 heures au plus.</li>
   <li>Sauvegarde dans Google Drive : jusqu'à ce que vous la supprimiez (depuis Finday ou depuis les réglages de Google Drive).</li>
+  <li>Clé de restauration chiffrée et vérificateur du code, sur le serveur : jusqu'à ce que vous supprimiez la sauvegarde depuis Finday ou le compte ; la clé est effacée dès le dixième mauvais code.</li>
   <li>Après une suppression, les données peuvent subsister jusqu'à 30 jours dans l'historique de restauration de la base chez l'hébergeur, avant d'en disparaître.</li>
 </ul>
 
@@ -186,7 +193,13 @@
 <p>The server only sees unreadable blocks, their type, size and date. From the web you can ask your phone to send an SMS; each one triggers a notification. Private conversations are never copied. Turning the feature off or tapping "Delete the server copies" deletes the copies.</p>
 
 <h3>Online backup of Internet chats (optional)</h3>
-<p>If you turn it on, your Internet chats are backed up to Finday's private space in your Google Drive (app data folder, not visible in Drive), encrypted with a recovery code that only you hold. Neither Google nor the publisher can read them. You can save this code in Google Password Manager. Turning the backup off offers to delete the Drive copy.</p>
+<p>If you turn it on, your Internet chats are backed up to Finday's private space in your Google Drive (app data folder, not visible in Drive), encrypted on your phone with a random key. Neither Google nor the publisher can read the backup.</p>
+<p>So that you can open it again on a new phone, this key is also given:</p>
+<ul>
+  <li>to the <strong>Finday server</strong>, encrypted with a key of the server's own, together with a <strong>verifier of the 6-digit code</strong> you choose (never the code itself) and the number of attempts left. The server only returns the key for the right code and erases it for good after 10 wrong codes. It never receives the backup or any message;</li>
+  <li>to <strong>Google Block Store</strong>, on your phone: when your phone's Google backup is on, Google copies it end-to-end encrypted with your screen lock, and it follows a phone-to-phone transfer. The backup then opens without a code.</li>
+</ul>
+<p>Backups made before this scheme remain protected by their 20-character recovery code, which you can keep in Google Password Manager. Turning the backup off offers to delete the Drive copy; deleting it also erases the key from the server and from Block Store.</p>
 
 <h3>Crash reports (optional)</h3>
 <p>Off by default; setting "Send crash reports" in Settings, Privacy and security. If Finday stops unexpectedly, a report is sent at the next launch to the Finday server, without any account or identifier of yours: a random identifier for the report, the date, the Finday and Android versions, the phone model and the technical trace (names of the classes and functions involved, without their message). It contains no message, number, contact, typed text or account identifier. The IP address is not stored with the report.</p>
@@ -212,6 +225,7 @@
   <li>Reports about accounts: 6 months at most, including if the reported account is deleted.</li>
   <li>Anti-abuse counters linked to the IP address: 24 hours at most.</li>
   <li>Google Drive backup: until you delete it (from Finday or from Google Drive settings).</li>
+  <li>Encrypted recovery key and code verifier, on the server: until you delete the backup from Finday or delete the account; the key is erased at the tenth wrong code.</li>
   <li>After a deletion, data may remain for up to 30 days in the host's database recovery history before disappearing.</li>
 </ul>
 
@@ -279,7 +293,13 @@
 <p>Tsy mandeha raha tsy nekenao tao amin'ny Fandrindrana, Hafatra amin'ny Internet. Mametraka dika voaaro ao amin'ny finday (lakile ananan'ny fitaovanao mifandray ihany) i Finday : ny <strong>SMS</strong> tao anatin'ny 12 volana farany (soratra, laharana, daty, toetra, SIM), ny <strong>tantaran'ny antso</strong> (laharana, daty, faharetana), ny <strong>mpifandray</strong> (anarana, laharana, sary kely 96 piksely), ny <strong>karatra SIM</strong> (opérateur, anarana, laharana, SIM fototra) ary ny vokatry ny SMS nangatahina avy amin'ny tranonkala. Tsy mahita afa-tsy sakana tsy azo vakiana ny mpizara. Tsy adika mihitsy ny resaka miafina. Fafana ny dika rehefa atsahatra ilay asa na tsindrina ny « Fafao ny kopia ao amin'ny mpizara ».</p>
 
 <h3>Tahiry an-tserasera (tsy voatery)</h3>
-<p>Raha alefanao, tehirizina ao amin'ny toerana manokan'i Finday ao amin'ny Google Drive-nao ny resaka Internet, voaaro amin'ny kaody famerenana anananao irery. Tsy azon'i Google na ny mpamoaka vakiana. Azonao tehirizina ao amin'ny mpitantana tenimiafina Google io kaody io.</p>
+<p>Raha alefanao, tehirizina ao amin'ny toerana manokan'i Finday ao amin'ny Google Drive-nao ny resaka Internet, voaaro ao amin'ny findainao amin'ny lakile kisendrasendra. Tsy azon'i Google na ny mpamoaka vakiana ny tahiry.</p>
+<p>Mba hahafahanao manokatra azy indray amin'ny finday vaovao, apetraka koa io lakile io :</p>
+<ul>
+  <li>ao amin'ny <strong>mpizaran'i Finday</strong>, voaaro amin'ny lakilen'ny mpizara, miaraka amin'ny <strong>fanamarinana ny kaody misy isa 6</strong> nofidinao (fa tsy ilay kaody mihitsy) sy ny isan'ny andrana sisa. Tsy omen'ny mpizara afa-tsy amin'ny kaody marina ny lakile, ary fafany tanteraka aorian'ny kaody diso 10. Tsy mahazo ny tahiry na hafatra mihitsy izy ;</li>
+  <li>ao amin'ny <strong>Google Block Store</strong>, ao amin'ny findainao : raha mandeha ny tahiry Google an'ny findainao, adikan'i Google voaaro hatramin'ny farany amin'ny fanidiana ny efijery, ary manaraka ny famindrana avy amin'ny finday iray mankany amin'ny iray hafa. Misokatra tsy mila kaody ny tahiry amin'izay.</li>
+</ul>
+<p>Ny tahiry natao talohan'izao dia mbola voaaro amin'ny kaody famerenana misy litera 20, azonao tehirizina ao amin'ny mpitantana tenimiafina Google. Rehefa fafanao ny dika ao amin'ny Drive, voafafa koa ny lakile ao amin'ny mpizara sy ao amin'ny Block Store.</p>
 
 <h3>Tatitra momba ny fiatoana (tsy voatery)</h3>
 <p>Tsy mandeha raha tsy alefanao (Fandrindrana, Tsiambaratelo sy fiarovana). Raha miato tampoka i Finday, alefa amin'ny manaraka ny tatitra : laharana kisendrasendra, daty, kinova Finday sy Android, môdely ary dian-teknika. Tsy misy hafatra, laharana, mpifandray na kaonty ao. Tsy tehirizina miaraka aminy ny adiresy IP.</p>
@@ -300,6 +320,7 @@
   <li>Hafatra voaaro : fafana rehefa tonga amin'ny fitaovanao rehetra, 30 andro farafahabetsany.</li>
   <li>Fidirana : mikatona aorian'ny 30 andro (tranonkala) na 365 andro (finday) tsy nampiasaina ; fafana 30 andro aorian'izay. Diary fiarovana : 180 andro.</li>
   <li>Dika ho an'ny tranonkala : mandritra ny fampiasana ; fafana rehefa atsahatra. Fangatahana SMS avy amin'ny tranonkala : 30 andro.</li>
+  <li>Lakile famerenana voaaro sy fanamarinana ny kaody, ao amin'ny mpizara : mandra-pamafanao ny tahiry ao amin'i Finday na ny kaonty ; fafana avy hatrany amin'ny kaody diso fahafolo ny lakile.</li>
   <li>Tatitra momba ny fiatoana : 30 andro farafahabetsany. Fitarainana : 6 volana farafahabetsany. Kaontera miaro amin'ny fanararaotana mifandray amin'ny adiresy IP : 24 ora farafahabetsany.</li>
   <li>Aorian'ny famafana, mety mbola hijanona 30 andro farafahabetsany ao amin'ny tantaran'ny famerenana an'ny mpampiantrano ny angona.</li>
 </ul>

@@ -139,7 +139,8 @@ internal fun BackupSection() {
     }
 
     fun message(e: Throwable): String = when (e) {
-        is BackupException.NotABackup -> msgNotBackup
+        // Un fichier de sauvegarde en ligne (mode 3) ne se restaure que par Paramètres > Messagerie Internet.
+        is BackupException.NotABackup, is BackupException.CleRequise -> msgNotBackup
         is BackupException.Corrupted -> msgCorrompu
         is BackupException.WrongPassword, is BackupException.PasswordRequired -> msgMotDePasse
         else -> msgErreur

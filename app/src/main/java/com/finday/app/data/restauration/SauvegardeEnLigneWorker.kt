@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.finday.app.app
 import com.finday.app.core.log.Journal
 import java.util.concurrent.TimeUnit
 
@@ -23,6 +24,9 @@ class SauvegardeEnLigneWorker(context: Context, params: WorkerParameters) : Coro
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         if (!SauvegardeEnLigne.estActive(ctx)) return Result.success()
+        // Sans compte Internet connecté, pas de discussions à sauvegarder ni de coffre pour les rouvrir :
+        // la sauvegarde attend la reconnexion, sans rien signaler.
+        if (!ctx.app.internet.connecte()) return Result.success()
         val acces = try {
             AutorisationDrive.demander(ctx)
         } catch (e: DriveIndisponible) {

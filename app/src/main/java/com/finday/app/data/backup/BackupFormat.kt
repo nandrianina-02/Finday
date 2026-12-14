@@ -27,6 +27,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -36,7 +37,8 @@ import javax.crypto.spec.SecretKeySpec
  * Format du fichier de sauvegarde Finday (CDC 16.1), extension .fdy :
  *
  *   « FDY1 »              4 octets, en-tête magique (ASCII)
- *   mode                  1 octet : 0 = clair, 1 ou 2 = chiffré par mot de passe
+ *   mode                  1 octet : 0 = clair, 1 ou 2 = chiffré par mot de passe,
+ *                         3 = chiffré par la clé du coffre de restauration
  *   en clair :            JSON compressé en gzip
  *   mode 1, chiffré :     sel (16 octets), IV (12 octets),
  *                         vérificateur (32 octets), puis AES-256-GCM
@@ -45,6 +47,9 @@ import javax.crypto.spec.SecretKeySpec
  *     par segments        vérificateur (32 octets), puis le JSON compressé
  *                         découpé en segments de 64 Kio, chacun chiffré à
  *                         part en AES-256-GCM (voir ChiffrementSegments.kt)
+ *   mode 3, clé :         IV (12 octets), vérificateur (32 octets), puis
+ *                         AES-256-GCM du JSON compressé, l'en-tête entier en
+ *                         données associées (sauvegarde en ligne seulement)
  *
  * Le mode 1 oblige à tenir tout le fichier en mémoire (AES-GCM ne rend rien
  * avant la fin sous Android) : une sauvegarde de centaines de photos faisait
@@ -187,12 +192,27 @@ data class BackupFinday(
 @Serializable
 data class BackupChatStyle(val addresses: List<String>, val style: String)
 
+/**
+ * Ce qui chiffre la sauvegarde en ligne. [Code] : l'ancien code de 20
+ * caractères, que les sauvegardes déjà faites gardent ; [Cle] : la clé
+ * aléatoire du coffre de restauration, gardée par le serveur derrière le
+ * code à 6 chiffres.
+ */
+sealed interface ProtectionEnLigne {
+    data class Code(val code: String) : ProtectionEnLigne
+
+    class Cle(val cle: ByteArray) : ProtectionEnLigne
+}
+
 /** Erreurs de lecture, distinguées pour un message clair (CDC 23). */
 sealed class BackupException(message: String) : Exception(message) {
     class NotABackup : BackupException("not-a-backup")
     class PasswordRequired : BackupException("password-required")
     class WrongPassword : BackupException("wrong-password")
     class Corrupted : BackupException("corrupted")
+
+    /** Fichier du mode 3 : il s'ouvre avec la clé du coffre de restauration, pas avec un mot de passe. */
+    class CleRequise : BackupException("key-required")
 }
 
 object BackupCodec {
@@ -206,6 +226,8 @@ object BackupCodec {
     private const val MODE_CLAIR = 0
     private const val MODE_GCM = 1
     private const val MODE_SEGMENTS = 2
+    private const val MODE_CLE = 3
+    private const val TAILLE_CLE = 32
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -270,9 +292,85 @@ object BackupCodec {
         if (bytes.size < 5 || !bytes.copyOfRange(0, 4).contentEquals(MAGIC)) throw BackupException.NotABackup()
         return when (bytes[4].toInt()) {
             MODE_CLAIR -> false
-            MODE_GCM, MODE_SEGMENTS -> true
+            MODE_GCM, MODE_SEGMENTS, MODE_CLE -> true
             else -> throw BackupException.Corrupted()
         }
+    }
+
+    /** Vrai pour un fichier du mode 3, chiffré par la clé du coffre de restauration. */
+    fun protegeParCle(bytes: ByteArray): Boolean =
+        bytes.size >= 5 && bytes.copyOfRange(0, 4).contentEquals(MAGIC) && bytes[4].toInt() == MODE_CLE
+
+    /**
+     * Mode 3 : la sauvegarde en ligne chiffrée par la clé aléatoire de 32 octets
+     * du coffre de restauration. Pas de PBKDF2 : la clé a déjà 256 bits de
+     * hasard, l'étirer ne protégerait rien et coûterait une seconde sur un
+     * téléphone modeste. Deux sous-clés en sont tirées par HMAC : l'une
+     * chiffre, l'autre forme le vérificateur, qui distingue une mauvaise clé
+     * (celle d'un autre compte retrouvée dans Block Store, coffre remplacé
+     * depuis) d'un fichier abîmé. L'en-tête est lié au contenu (données
+     * associées) : on ne peut pas le modifier sans que la lecture échoue.
+     */
+    fun encodeAvecCle(file: BackupFile, cle: ByteArray): ByteArray {
+        require(cle.size == TAILLE_CLE)
+        val brut = json.encodeToString(BackupFile.serializer(), file).toByteArray(Charsets.UTF_8)
+        val compresse = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(brut) } }.toByteArray()
+        val iv = ByteArray(IV).also(SecureRandom()::nextBytes)
+        val (chiffrement, verif) = sousCles(cle)
+        val entete = MAGIC + byteArrayOf(MODE_CLE.toByte()) + iv + verif
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(chiffrement, "AES"), GCMParameterSpec(128, iv))
+        cipher.updateAAD(entete)
+        return entete + cipher.doFinal(compresse)
+    }
+
+    /**
+     * Lit un fichier du mode 3. Une autre clé lève [BackupException.WrongPassword],
+     * un fichier d'un autre mode [BackupException.PasswordRequired] (ancien
+     * code de 20 caractères), un contenu abîmé [BackupException.Corrupted].
+     */
+    fun decodeAvecCle(bytes: ByteArray, cle: ByteArray): BackupFile {
+        if (!isEncrypted(bytes)) throw BackupException.PasswordRequired()
+        if (bytes[4].toInt() != MODE_CLE) throw BackupException.PasswordRequired()
+        val tete = 5 + IV + VERIFIER
+        if (bytes.size <= tete || cle.size != TAILLE_CLE) throw BackupException.Corrupted()
+        val iv = bytes.copyOfRange(5, 5 + IV)
+        val verifAttendu = bytes.copyOfRange(5 + IV, tete)
+        val (chiffrement, verif) = sousCles(cle)
+        if (!MessageDigest.isEqual(verif, verifAttendu)) throw BackupException.WrongPassword()
+        val compresse = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(chiffrement, "AES"), GCMParameterSpec(128, iv))
+            cipher.updateAAD(bytes, 0, tete)
+            cipher.doFinal(bytes, tete, bytes.size - tete)
+        } catch (_: AEADBadTagException) {
+            throw BackupException.Corrupted()
+        }
+        return try {
+            GZIPInputStream(ByteArrayInputStream(compresse)).use { json.decodeFromString(BackupFile.serializer(), it.readBytes().toString(Charsets.UTF_8)) }
+        } catch (_: Exception) {
+            throw BackupException.Corrupted()
+        }
+    }
+
+    /** La sauvegarde en ligne, chiffrée selon [protection]. */
+    fun encodeEnLigne(file: BackupFile, protection: ProtectionEnLigne): ByteArray = when (protection) {
+        is ProtectionEnLigne.Code -> encode(file, protection.code)
+        is ProtectionEnLigne.Cle -> encodeAvecCle(file, protection.cle)
+    }
+
+    fun decodeEnLigne(bytes: ByteArray, protection: ProtectionEnLigne): BackupFile = when (protection) {
+        is ProtectionEnLigne.Code -> decode(bytes, protection.code)
+        is ProtectionEnLigne.Cle -> decodeAvecCle(bytes, protection.cle)
+    }
+
+    private fun sousCles(cle: ByteArray): Pair<ByteArray, ByteArray> {
+        fun hmac(etiquette: String): ByteArray {
+            val mac = Mac.getInstance("HmacSHA256")
+            mac.init(SecretKeySpec(cle, "HmacSHA256"))
+            return mac.doFinal(etiquette.toByteArray(Charsets.UTF_8))
+        }
+        return hmac("Finday-sauvegarde-chiffrement-v1") to hmac("Finday-sauvegarde-verificateur-v1")
     }
 
     fun decode(bytes: ByteArray, password: String?): BackupFile = lire(ByteArrayInputStream(bytes), password)
@@ -304,6 +402,8 @@ object BackupCodec {
         val tete = lireExactement(d, 5, BackupException.NotABackup())
         val chiffre = isEncrypted(tete)
         if (!chiffre) return entree
+        // Sauvegarde en ligne du nouveau mode : aucun mot de passe ne l'ouvre, il lui faut la clé du coffre.
+        if (tete[4].toInt() == MODE_CLE) throw BackupException.CleRequise()
         if (password.isNullOrEmpty()) throw BackupException.PasswordRequired()
         val sel = lireExactement(d, SALT)
         return when (tete[4].toInt()) {

@@ -216,6 +216,22 @@ interface UniChatApi {
     @POST("api/finday/commandes/{id}")
     suspend fun findayResultat(@Path("id") id: String, @Body resultat: ResultatCommande)
 
+    // --- Coffre de restauration (docs/FINDAY.md §14) ------------------------------------
+
+    @GET("api/finday/coffre")
+    suspend fun findayCoffre(): EtatCoffre
+
+    /** Crée ou remplace (changement de code : même clé, nouveau code) ; les essais repartent à 10. */
+    @PUT("api/finday/coffre")
+    suspend fun findayDeposerCoffre(@Body depot: DepotCoffre): EtatCoffre
+
+    /** 403 code_incorrect (essaisRestants), 410 coffre_detruit, 404 sans coffre. */
+    @POST("api/finday/coffre/ouvrir")
+    suspend fun findayOuvrirCoffre(@Body ouverture: OuvertureCoffre): CleCoffre
+
+    @DELETE("api/finday/coffre")
+    suspend fun findaySupprimerCoffre()
+
     // --- Personnes et groupes -----------------------------------------------------------
 
     @GET("api/personnes/{id}")
@@ -310,7 +326,7 @@ class Reseau(serveur: String, stockage: StockageJeton) {
 }
 
 /** Une erreur du serveur, avec son code stable et son message en français. */
-class ErreurServeur(val statut: Int, val code: String, message: String) : Exception(message)
+class ErreurServeur(val statut: Int, val code: String, message: String, val essaisRestants: Int? = null) : Exception(message)
 
 /** Le message à montrer pour une erreur, réseau ou serveur (chaînes de strings_internet.xml). */
 fun messageErreur(contexte: Context, e: Throwable): String = when (e) {
@@ -327,7 +343,7 @@ suspend fun <T> appel(bloc: suspend () -> T): Result<T> = try {
 } catch (e: HttpException) {
     val corps = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
     val refus = corps?.let { runCatching { JsonUniChat.decodeFromString(RefusServeur.serializer(), it) }.getOrNull() }
-    Result.failure(ErreurServeur(e.code(), refus?.erreur ?: "inconnu", refus?.message ?: "Le serveur a répondu ${e.code()}."))
+    Result.failure(ErreurServeur(e.code(), refus?.erreur ?: "inconnu", refus?.message ?: "Le serveur a répondu ${e.code()}.", refus?.essaisRestants))
 } catch (e: kotlinx.coroutines.CancellationException) {
     throw e
 } catch (e: Exception) {

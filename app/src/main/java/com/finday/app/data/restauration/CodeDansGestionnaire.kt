@@ -15,7 +15,9 @@ import androidx.credentials.exceptions.GetCredentialException
  * Google, par Credential Manager. C'est ce qui rend la restauration simple :
  * le gestionnaire suit le compte Google, et sur le nouveau téléphone le code
  * revient tout seul dans le champ. Le contexte doit être celui d'une
- * activité, qui sert d'ancrage aux feuilles du système.
+ * activité, qui sert d'ancrage aux feuilles du système. Ancien mode
+ * seulement : le code à 6 chiffres se retient, et la clé du nouveau mode
+ * suit le compte Google par Block Store.
  */
 object CodeDansGestionnaire {
 

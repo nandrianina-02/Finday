@@ -8,7 +8,12 @@ import kotlinx.serialization.Serializable
 data class SessionNatif(val jeton: String)
 
 @Serializable
-data class RefusServeur(val erreur: String, val message: String)
+data class RefusServeur(
+    val erreur: String,
+    val message: String,
+    /** Coffre de restauration, refus code_incorrect : essais encore permis avant que la clé soit effacée. */
+    val essaisRestants: Int? = null,
+)
 
 @Serializable
 data class Moi(
@@ -257,6 +262,21 @@ data class ListeBlocs(val blocs: List<MetaBloc> = emptyList())
 
 @Serializable
 data class DepotBloc(val donnees: String)
+
+// --- Coffre de restauration de la sauvegarde en ligne (docs/FINDAY.md §14 d'UniChat) ---
+
+@Serializable
+data class EtatCoffre(val existe: Boolean = false, val detruit: Boolean = false, val essaisRestants: Int = 0)
+
+/** La clé de la sauvegarde (base64 « URL », 43 caractères) et le code à 6 chiffres qui l'ouvrira. */
+@Serializable
+data class DepotCoffre(val cle: String, val code: String)
+
+@Serializable
+data class OuvertureCoffre(val code: String)
+
+@Serializable
+data class CleCoffre(val cle: String)
 
 @Serializable
 data class MajBloc(val majLe: Long = 0)

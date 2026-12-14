@@ -3,10 +3,10 @@
     <string name="restau_titre">Sauvegarde en ligne</string>
 
     <string name="restau_activer">Activer la sauvegarde en ligne</string>
-    <string name="restau_activer_texte">Vos discussions Internet sont sauvegardées chaque jour en Wi-Fi dans votre Google Drive, chiffrées par un code de restauration que vous seul détenez. Ni Google ni Finday ne peuvent les lire.</string>
+    <string name="restau_activer_texte">Vos discussions Internet sont sauvegardées chaque jour en Wi-Fi dans votre Google Drive, chiffrées sur ce téléphone. Un code à 6 chiffres les ouvre sur un nouveau téléphone.</string>
     <string name="restau_restaurer">Restaurer vos discussions</string>
     <string name="restau_restaurer_court">Restaurer</string>
-    <string name="restau_restaurer_texte">Nouveau téléphone : retrouvez vos discussions depuis votre Google Drive avec votre code de restauration.</string>
+    <string name="restau_restaurer_texte">Nouveau téléphone : retrouvez vos discussions depuis votre Google Drive.</string>
     <string name="restau_aucune">Aucune sauvegarde de discussions dans ce compte Google.</string>
     <string name="restau_trouvee_titre">Une sauvegarde de vos discussions a été trouvée</string>
     <string name="restau_description">Sauvegarde : %1$s, %2$s.</string>
@@ -32,7 +32,6 @@
     <string name="restau_code_titre">Votre code de restauration</string>
     <string name="restau_code_avertissement">Ce code est le seul moyen de lire votre sauvegarde. Finday ne le connaît pas et ne pourra pas vous le renvoyer. Enregistrez-le dans le gestionnaire de mots de passe Google ou notez-le sur papier, et ne le communiquez à personne.</string>
     <string name="restau_code_remplace">La sauvegarde existante (%1$s) sera remplacée et ne pourra plus être restaurée.</string>
-    <string name="restau_code_garde">J\'ai gardé mon code</string>
     <string name="restau_copier">Copier</string>
     <string name="restau_copie">Code copié. Collez-le dans un endroit sûr, puis videz le presse-papiers.</string>
     <string name="restau_enregistrer">Enregistrer</string>
@@ -55,7 +54,7 @@
 
     <string name="restau_desactiver">Désactiver la sauvegarde en ligne</string>
     <string name="restau_desactiver_titre">Désactiver la sauvegarde en ligne ?</string>
-    <string name="restau_desactiver_texte">Ce téléphone ne sauvegardera plus vos discussions et oubliera le code. Vous pouvez garder la dernière sauvegarde dans Google Drive pour la restaurer plus tard, ou la supprimer.</string>
+    <string name="restau_desactiver_texte">Ce téléphone ne sauvegardera plus vos discussions. Vous pouvez garder la dernière sauvegarde dans Google Drive pour la restaurer plus tard, ou la supprimer avec sa clé de restauration.</string>
     <string name="restau_desactiver_garder">Désactiver</string>
     <string name="restau_desactiver_supprimer">Désactiver et supprimer de Drive</string>
 
@@ -64,7 +63,7 @@
     <string name="restau_erreur_autorisation">Google Drive demande une nouvelle autorisation. Réessayez.</string>
     <string name="restau_erreur_reseau">Pas de connexion. Réessayez une fois en ligne.</string>
     <string name="restau_erreur_drive">Google Drive n\'a pas pu traiter la demande. Réessayez plus tard.</string>
-    <string name="restau_erreur_coffre">Le code n\'a pas pu être rangé sur ce téléphone. Réessayez.</string>
+    <string name="restau_erreur_coffre">La clé n\'a pas pu être rangée sur ce téléphone. Réessayez.</string>
 
     <string name="restau_echec_autorisation">Google Drive demande une nouvelle autorisation. Touchez « Sauvegarder maintenant ».</string>
     <string name="restau_echec_reseau">La dernière sauvegarde n\'a pas pu partir faute de connexion. Nouvel essai au prochain passage en Wi-Fi.</string>
@@ -72,4 +71,32 @@
     <string name="restau_echec_code">Le code de restauration n\'est plus lisible sur ce téléphone. Désactivez puis réactivez la sauvegarde pour en créer un nouveau.</string>
     <string name="restau_echec_autre_telephone">Un autre téléphone sauvegarde maintenant vos discussions. La sauvegarde est arrêtée sur celui-ci.</string>
     <string name="restau_erreur_api_desactivee">L\'API Google Drive n\'est pas activée dans le projet Google de Finday. À activer dans la console Google Cloud (projet UniChat), puis réessayer quelques minutes plus tard.</string>
+
+    <!-- Code à 6 chiffres et coffre de restauration du serveur -->
+    <string name="restau_choisir_titre">Code de la sauvegarde</string>
+    <string name="restau_choisir_saisir">Choisissez un code à 6 chiffres.</string>
+    <string name="restau_choisir_confirmer">Saisissez-le de nouveau.</string>
+    <string name="restau_choisir_texte">%1$d essais au plus ; retenez-le, il protège vos discussions.</string>
+    <string name="restau_choisir_description">Code à 6 chiffres</string>
+    <string name="restau_choisir_facile">Code trop facile à deviner : évitez les suites et les répétitions.</string>
+    <string name="restau_choisir_differents">Les deux saisies ne correspondent pas. Recommencez.</string>
+    <string name="restau_suivant">Suivant</string>
+    <string name="restau_valider">Valider</string>
+    <string name="restau_code_enregistrement">Enregistrement du code</string>
+    <string name="restau_changer_code">Changer le code</string>
+    <string name="restau_changer_code_texte">Le code à 6 chiffres qui ouvre la sauvegarde sur un nouveau téléphone</string>
+    <string name="restau_code_change">Code changé.</string>
+    <string name="restau_passer_code_court">Passer à un code à 6 chiffres</string>
+    <string name="restau_passer_code_court_texte">Plus simple à retenir que le code de 20 caractères</string>
+    <string name="restau_saisir_texte">Saisissez le code à 6 chiffres choisi à l\'activation.</string>
+    <plurals name="restau_essais_restants">
+        <item quantity="one">Code incorrect. Dernier essai avant que la sauvegarde ne puisse plus être ouverte.</item>
+        <item quantity="other">Code incorrect. Encore %d essais.</item>
+    </plurals>
+    <string name="restau_coffre_detruit">%1$d essais dépassés : cette sauvegarde ne peut plus être ouverte.</string>
+    <string name="restau_coffre_absent">Aucune clé de restauration pour ce compte Internet. Connectez le compte qui a fait la sauvegarde.</string>
+    <string name="restau_cle_differente">La clé de ce compte n\'ouvre pas cette sauvegarde : elle a été remplacée depuis.</string>
+    <string name="restau_serveur_injoignable">Le serveur ne répond pas : rien n\'a été activé ni changé. Réessayez une fois en ligne.</string>
+    <string name="restau_coffre_indisponible">La protection des sauvegardes n\'est pas encore en service. Réessayez plus tard.</string>
+    <string name="restau_sans_compte">Connectez votre compte Internet pour utiliser la sauvegarde en ligne.</string>
 </resources>

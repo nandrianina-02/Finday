@@ -167,6 +167,8 @@ dependencies {
     // AuthorizationClient (Google Identity) : accès au dossier privé de Finday sur Drive pour la sauvegarde en ligne.
     implementation(libs.play.services.auth)
     implementation(libs.play.services.auth.api.phone)
+    // Block Store : la clé de la sauvegarde en ligne suit le compte Google (transfert de téléphone, sauvegarde Google).
+    implementation(libs.play.services.auth.blockstore)
     implementation(libs.googleid)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)

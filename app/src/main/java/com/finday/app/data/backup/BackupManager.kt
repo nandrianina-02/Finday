@@ -270,12 +270,13 @@ class BackupManager(private val context: Context) {
     }
 
     /**
-     * Les discussions Internet seules, chiffrées par le code de restauration,
-     * pour la sauvegarde en ligne : le même format que la sauvegarde locale
-     * (sel tiré à chaque fois, PBKDF2, AES-GCM), qui reconnaît un mauvais code.
-     * Rend les octets chiffrés et le nombre de messages qu'ils contiennent.
+     * Les discussions Internet seules, pour la sauvegarde en ligne, chiffrées
+     * selon [protection] : clé du coffre de restauration (mode 3), ou ancien
+     * code de 20 caractères (mode 1, sel tiré à chaque fois, PBKDF2). Les deux
+     * reconnaissent une mauvaise clé ou un mauvais code. Rend les octets
+     * chiffrés et le nombre de messages qu'ils contiennent.
      */
-    suspend fun exporterInternet(code: String): Pair<ByteArray, Int> = withContext(Dispatchers.IO) {
+    suspend fun exporterInternet(protection: ProtectionEnLigne): Pair<ByteArray, Int> = withContext(Dispatchers.IO) {
         val actuel = container.internet.messagesPourSauvegarde()?.let { (compte, messages) -> BackupInternet(compte, messages) }
         val anciens = container.internet.messagesAnciensPourSauvegarde().map { (compte, messages) -> BackupInternet(compte, messages) }
         val fichier = BackupFile(
@@ -285,17 +286,18 @@ class BackupManager(private val context: Context) {
             internetAnciens = anciens,
         )
         val nombre = (actuel?.messages?.size ?: 0) + anciens.sumOf { it.messages.size }
-        BackupCodec.encode(fichier, code) to nombre
+        BackupCodec.encodeEnLigne(fichier, protection) to nombre
     }
 
     /**
      * Range les discussions d'une sauvegarde en ligne. Toujours en fusion :
      * un message déjà présent n'est pas réécrit, si bien que relancer une
      * restauration interrompue ou déjà faite ne crée aucun doublon.
-     * Rend (ajoutés, déjà présents) ; un mauvais code lève WrongPassword.
+     * Rend (ajoutés, déjà présents) ; une mauvaise clé ou un mauvais code
+     * lève WrongPassword, un fichier d'un autre mode CleRequise ou PasswordRequired.
      */
-    suspend fun restaurerInternet(octets: ByteArray, code: String): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        val fichier = BackupCodec.decode(octets, code)
+    suspend fun restaurerInternet(octets: ByteArray, protection: ProtectionEnLigne): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val fichier = BackupCodec.decodeEnLigne(octets, protection)
         var ajoutes = 0
         var doublons = 0
         for (s in (listOfNotNull(fichier.internet) + fichier.internetAnciens).filter { it.messages.isNotEmpty() }) {

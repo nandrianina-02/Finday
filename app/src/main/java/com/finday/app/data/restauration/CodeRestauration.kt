@@ -19,6 +19,11 @@ import java.security.SecureRandom
  *
  * Les caractères confondables (0/O, 1/I) sont absents de l'alphabet : un code
  * recopié à la main ne peut pas être mal relu sur ces lettres-là.
+ *
+ * Ce code n'est plus créé : le serveur UniChat limite désormais les essais
+ * (coffre de restauration, voir CodeCoffre et CoffreServeur), ce qui rend sûr
+ * un code à 6 chiffres. Il reste lu pour les sauvegardes faites avant, que
+ * leurs propriétaires doivent pouvoir restaurer.
  */
 object CodeRestauration {
 

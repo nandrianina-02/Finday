@@ -44,6 +44,8 @@ fun normaliserCode(texte: String, longueur: Int = 6): String = texte.filter { it
  * cases ne font qu'afficher. Le curseur clignote dans la case à remplir.
  *
  * [description] est lue par TalkBack à la place des cases (CDC 20).
+ * [masquer] remplace les chiffres par des points : pour un code secret que
+ * l'on choisit soi-même, et non un code reçu par SMS qu'il faut recopier.
  */
 @Composable
 fun ChampCode(
@@ -54,6 +56,7 @@ fun ChampCode(
     longueur: Int = 6,
     enabled: Boolean = true,
     erreur: Boolean = false,
+    masquer: Boolean = false,
     onComplet: (String) -> Unit = {},
 ) {
     val source = remember { MutableInteractionSource() }
@@ -93,7 +96,7 @@ fun ChampCode(
         decorationBox = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(longueur) { i ->
-                    val chiffre = valeur.getOrNull(i)?.toString().orEmpty()
+                    val chiffre = valeur.getOrNull(i)?.let { if (masquer) "\u2022" else it.toString() }.orEmpty()
                     val courante = focalise && enabled && i == valeur.length.coerceAtMost(longueur - 1) && valeur.length < longueur
                     val bord = when {
                         erreur -> couleurs.error

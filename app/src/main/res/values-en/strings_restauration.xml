@@ -3,10 +3,10 @@
     <string name="restau_titre">Online backup</string>
 
     <string name="restau_activer">Turn on online backup</string>
-    <string name="restau_activer_texte">Your Internet chats are backed up every day over Wi-Fi to your Google Drive, encrypted with a recovery code that only you hold. Neither Google nor Finday can read them.</string>
+    <string name="restau_activer_texte">Your Internet chats are backed up every day over Wi-Fi to your Google Drive, encrypted on this phone. A 6-digit code opens them on a new phone.</string>
     <string name="restau_restaurer">Restore your chats</string>
     <string name="restau_restaurer_court">Restore</string>
-    <string name="restau_restaurer_texte">New phone: get your chats back from your Google Drive with your recovery code.</string>
+    <string name="restau_restaurer_texte">New phone: get your chats back from your Google Drive.</string>
     <string name="restau_aucune">No chat backup in this Google account.</string>
     <string name="restau_trouvee_titre">A backup of your chats was found</string>
     <string name="restau_description">Backup: %1$s, %2$s.</string>
@@ -32,7 +32,6 @@
     <string name="restau_code_titre">Your recovery code</string>
     <string name="restau_code_avertissement">This code is the only way to read your backup. Finday does not know it and cannot send it to you again. Save it to Google Password Manager or write it down on paper, and never share it.</string>
     <string name="restau_code_remplace">The existing backup (%1$s) will be replaced and can no longer be restored.</string>
-    <string name="restau_code_garde">I have kept my code</string>
     <string name="restau_copier">Copy</string>
     <string name="restau_copie">Code copied. Paste it somewhere safe, then clear the clipboard.</string>
     <string name="restau_enregistrer">Save</string>
@@ -55,7 +54,7 @@
 
     <string name="restau_desactiver">Turn off online backup</string>
     <string name="restau_desactiver_titre">Turn off online backup?</string>
-    <string name="restau_desactiver_texte">This phone will stop backing up your chats and will forget the code. You can keep the last backup in Google Drive to restore it later, or delete it.</string>
+    <string name="restau_desactiver_texte">This phone will stop backing up your chats. You can keep the last backup in Google Drive to restore it later, or delete it along with its recovery key.</string>
     <string name="restau_desactiver_garder">Turn off</string>
     <string name="restau_desactiver_supprimer">Turn off and delete from Drive</string>
 
@@ -64,7 +63,7 @@
     <string name="restau_erreur_autorisation">Google Drive needs a new authorization. Try again.</string>
     <string name="restau_erreur_reseau">No connection. Try again once online.</string>
     <string name="restau_erreur_drive">Google Drive could not handle the request. Try again later.</string>
-    <string name="restau_erreur_coffre">The code could not be stored on this phone. Try again.</string>
+    <string name="restau_erreur_coffre">The key could not be stored on this phone. Try again.</string>
 
     <string name="restau_echec_autorisation">Google Drive needs a new authorization. Tap \"Back up now\".</string>
     <string name="restau_echec_reseau">The last backup could not be sent because there was no connection. It will be retried next time the phone is on Wi-Fi.</string>
@@ -72,4 +71,32 @@
     <string name="restau_echec_code">The recovery code can no longer be read on this phone. Turn the backup off and on again to create a new one.</string>
     <string name="restau_echec_autre_telephone">Another phone now backs up your chats. Backup has stopped on this one.</string>
     <string name="restau_erreur_api_desactivee">The Google Drive API is not enabled in Finday\'s Google project. Enable it in the Google Cloud console (UniChat project), then try again a few minutes later.</string>
+
+    <!-- 6-digit code and server recovery vault -->
+    <string name="restau_choisir_titre">Backup code</string>
+    <string name="restau_choisir_saisir">Choose a 6-digit code.</string>
+    <string name="restau_choisir_confirmer">Enter it again.</string>
+    <string name="restau_choisir_texte">%1$d attempts at most; remember it, it protects your chats.</string>
+    <string name="restau_choisir_description">6-digit code</string>
+    <string name="restau_choisir_facile">Code too easy to guess: avoid sequences and repeats.</string>
+    <string name="restau_choisir_differents">The two entries do not match. Start again.</string>
+    <string name="restau_suivant">Next</string>
+    <string name="restau_valider">Confirm</string>
+    <string name="restau_code_enregistrement">Saving the code</string>
+    <string name="restau_changer_code">Change code</string>
+    <string name="restau_changer_code_texte">The 6-digit code that opens the backup on a new phone</string>
+    <string name="restau_code_change">Code changed.</string>
+    <string name="restau_passer_code_court">Switch to a 6-digit code</string>
+    <string name="restau_passer_code_court_texte">Easier to remember than the 20-character code</string>
+    <string name="restau_saisir_texte">Enter the 6-digit code chosen when you turned on the backup.</string>
+    <plurals name="restau_essais_restants">
+        <item quantity="one">Wrong code. Last attempt before the backup can no longer be opened.</item>
+        <item quantity="other">Wrong code. %d attempts left.</item>
+    </plurals>
+    <string name="restau_coffre_detruit">%1$d attempts exceeded: this backup can no longer be opened.</string>
+    <string name="restau_coffre_absent">No recovery key for this Internet account. Sign in with the account that made the backup.</string>
+    <string name="restau_cle_differente">This account\'s key does not open this backup: it has been replaced since.</string>
+    <string name="restau_serveur_injoignable">The server is not responding: nothing was turned on or changed. Try again once online.</string>
+    <string name="restau_coffre_indisponible">Backup protection is not in service yet. Try again later.</string>
+    <string name="restau_sans_compte">Sign in to your Internet account to use the online backup.</string>
 </resources>
