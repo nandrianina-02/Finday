@@ -1,6 +1,11 @@
 package com.finday.app.core.db
 
 import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
+import com.finday.app.R
+import com.finday.app.core.system.Language
+import java.util.Locale
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -402,9 +407,7 @@ interface EnregistrementDao {
 
 /**
  * Recharge envoyée depuis Finday : opérateur, ce qui a été rechargé, date et
- * réponse de l'opérateur. Jamais le code de la carte (CDC 17) : la réponse est
- * enregistrée après en avoir retiré toute longue suite de chiffres
- * ([com.finday.app.data.recharge.RechargeCode.reponseSansCode]).
+ * issue. Jamais le code de la carte ni le texte de la réponse USSD (CDC 17).
  */
 @Entity(tableName = "recharge")
 data class RechargeJournal(
@@ -416,7 +419,12 @@ data class RechargeJournal(
     /** Nom de l'offre achetée ; vide pour une recharge par carte. */
     val offre: String,
     val date: Long,
-    /** Réponse de l'opérateur ; null quand elle s'est affichée dans la fenêtre d'Android. */
+    /**
+     * Issue de la recharge, un code de [com.finday.app.data.recharge.IssueRecharge] ;
+     * null quand la réponse s'est affichée dans la fenêtre d'Android. La colonne
+     * garde son nom pour ne pas changer le schéma ; elle contenait le texte de la
+     * réponse avant la version 7, effacé par [MIGRATION_6_7].
+     */
     val reponse: String? = null,
 )
 
@@ -443,7 +451,7 @@ interface RechargeDao {
         StarredMessage::class, CallReminder::class, AppelInternetJournal::class,
         Enregistrement::class, RechargeJournal::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class FindayDatabase : RoomDatabase() {
@@ -465,20 +473,10 @@ abstract class FindayDatabase : RoomDatabase() {
         fun create(context: Context): FindayDatabase =
             Room.databaseBuilder(context, FindayDatabase::class.java, "finday.db")
                 .addCallback(object : Callback() {
-                    // Quelques réponses prêtes à l'emploi, modifiables dans les paramètres.
+                    // Quelques réponses prêtes à l'emploi, modifiables dans les paramètres,
+                    // écrites dans la langue de Finday ou de l'appareil (CDC 15).
                     override fun onCreate(db: SupportSQLiteDatabase) {
-                        val lignes = listOf(
-                            "reply" to "J'arrive.",
-                            "reply" to "Je te rappelle tout de suite.",
-                            "reply" to "D'accord, merci.",
-                            "reply" to "Je ne peux pas répondre maintenant.",
-                            "template" to "Je suis en route, j'arrive dans 10 minutes.",
-                            "template" to "Peux-tu me rappeler quand tu as un moment ?",
-                            "reject" to "Je ne peux pas répondre, je te rappelle.",
-                            "reject" to "Je suis en réunion, écris-moi.",
-                            "reject" to "Je suis sur la route, je te rappelle plus tard.",
-                        )
-                        lignes.forEachIndexed { i, (kind, text) ->
+                        reponsesParDefaut(context).forEachIndexed { i, (kind, text) ->
                             db.execSQL(
                                 "INSERT INTO quick_reply (kind, text, position) VALUES (?, ?, ?)",
                                 arrayOf<Any>(kind, text, i),
@@ -486,8 +484,39 @@ abstract class FindayDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
+
+        /** Genre et texte des réponses par défaut, dans l'ordre où elles s'affichent. */
+        internal val REPONSES_PAR_DEFAUT = listOf(
+            "reply" to R.string.donnees_rapide_arrive,
+            "reply" to R.string.donnees_rapide_rappelle,
+            "reply" to R.string.donnees_rapide_merci,
+            "reply" to R.string.donnees_rapide_occupe,
+            "template" to R.string.donnees_modele_en_route,
+            "template" to R.string.donnees_modele_rappeler,
+            "reject" to R.string.donnees_rejet_rappelle,
+            "reject" to R.string.donnees_rejet_reunion,
+            "reject" to R.string.donnees_rejet_route,
+        )
+
+        /**
+         * La base est créée depuis le contexte de l'application, qui ne suit pas
+         * toujours la langue choisie dans Finday (avant Android 13 notamment) : on
+         * lit les textes dans un contexte réglé sur cette langue, sinon sur celle
+         * de l'appareil.
+         */
+        private fun reponsesParDefaut(context: Context): List<Pair<String, String>> {
+            val tag = runCatching { Language.current(context) }.getOrDefault(Language.SYSTEM)
+            val res = if (tag.isEmpty()) {
+                context.resources
+            } else {
+                val config = Configuration(context.resources.configuration)
+                config.setLocales(LocaleList(Locale.forLanguageTag(tag)))
+                context.createConfigurationContext(config).resources
+            }
+            return REPONSES_PAR_DEFAUT.map { (kind, id) -> kind to res.getString(id) }
+        }
     }
 }
 
@@ -556,5 +585,20 @@ internal const val SQL_CREER_RECHARGE =
 internal val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(SQL_CREER_RECHARGE)
+    }
+}
+
+/** Remplace le texte des réponses déjà gardées par une issue sans contenu ; une constante pour le test. */
+internal const val SQL_EFFACER_REPONSES_RECHARGE =
+    "UPDATE `recharge` SET `reponse` = 'recue' WHERE `reponse` IS NOT NULL"
+
+/**
+ * Version 7 : les réponses USSD ne sont plus conservées (CDC 17). Le schéma ne
+ * change pas ; les textes déjà enregistrés sont remplacés par l'issue « reçue »,
+ * faute de pouvoir dire après coup si la recharge a réussi.
+ */
+internal val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(SQL_EFFACER_REPONSES_RECHARGE)
     }
 }

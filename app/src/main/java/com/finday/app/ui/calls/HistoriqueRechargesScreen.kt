@@ -57,6 +57,7 @@ import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.Operator
+import com.finday.app.data.recharge.IssueRecharge
 import com.finday.app.data.recharge.TypeRecharge
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.launch
@@ -206,8 +207,15 @@ private fun LigneRecharge(r: RechargeJournal, ouverte: Boolean, onToggle: () -> 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // Seule l'issue est gardée, jamais le texte de la réponse (CDC 17).
+                val issue = when (IssueRecharge.normaliser(r.reponse)) {
+                    IssueRecharge.REUSSIE -> stringResource(R.string.donnees_recharge_reussie)
+                    IssueRecharge.REFUSEE -> stringResource(R.string.donnees_recharge_refusee)
+                    IssueRecharge.RECUE -> stringResource(R.string.donnees_recharge_recue)
+                    else -> stringResource(R.string.recharge_historique_sans_reponse)
+                }
                 Text(
-                    r.reponse ?: stringResource(R.string.recharge_historique_sans_reponse),
+                    issue,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (ouverte) Int.MAX_VALUE else 2,

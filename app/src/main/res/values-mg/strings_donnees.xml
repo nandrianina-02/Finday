@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="donnees_rapide_arrive">Ho tonga aho.</string>
+    <string name="donnees_rapide_rappelle">Hiantso anao indray aho izao.</string>
+    <string name="donnees_rapide_merci">Eny, misaotra.</string>
+    <string name="donnees_rapide_occupe">Tsy afaka mamaly aho izao.</string>
+    <string name="donnees_modele_en_route">Eny an-dalana aho, ho tonga afaka 10 minitra.</string>
+    <string name="donnees_modele_rappeler">Afaka miantso ahy ve ianao rehefa malalaka ?</string>
+    <string name="donnees_rejet_rappelle">Tsy afaka mamaly aho, hiantso anao aho avy eo.</string>
+    <string name="donnees_rejet_reunion">Am-pivoriana aho, mandefasa hafatra.</string>
+    <string name="donnees_rejet_route">Eny an-dalana aho, hiantso anao aho rehefa avy eo.</string>
+
+    <string name="donnees_recharge_reussie">Tafiditra ny fahana</string>
+    <string name="donnees_recharge_refusee">Nolavin\'ny opérateur ny fahana</string>
+    <string name="donnees_recharge_recue">Voaray ny valin\'ny opérateur, tsy notehirizina</string>
+</resources>
