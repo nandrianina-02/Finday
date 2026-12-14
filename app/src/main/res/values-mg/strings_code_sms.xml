@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Saisie du code de vérification reçu par SMS, en six cases. -->
+    <string name="code_sms_champ">Kaody isa 6 voaray tamin\'ny SMS</string>
+    <string name="code_sms_detecte">Hita ho azy ny kaody, hamarinina…</string>
+    <string name="code_sms_saisie">Raha tsy hita ho azy ny kaody, soraty na apetaho ao anaty efajoro.</string>
+</resources>
