@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="restau_titre">Sauvegarde en ligne</string>
+
+    <string name="restau_activer">Activer la sauvegarde en ligne</string>
+    <string name="restau_activer_texte">Vos discussions Internet sont sauvegardées chaque jour en Wi-Fi dans votre Google Drive, chiffrées par un code de restauration que vous seul détenez. Ni Google ni Finday ne peuvent les lire.</string>
+    <string name="restau_restaurer">Restaurer vos discussions</string>
+    <string name="restau_restaurer_court">Restaurer</string>
+    <string name="restau_restaurer_texte">Nouveau téléphone : retrouvez vos discussions depuis votre Google Drive avec votre code de restauration.</string>
+    <string name="restau_aucune">Aucune sauvegarde de discussions dans ce compte Google.</string>
+    <string name="restau_trouvee_titre">Une sauvegarde de vos discussions a été trouvée</string>
+    <string name="restau_description">Sauvegarde : %1$s, %2$s.</string>
+    <string name="restau_description_appareil">Sauvegarde : %1$s, depuis %2$s, %3$s.</string>
+    <string name="restau_date_inconnue">date inconnue</string>
+    <plurals name="restau_messages">
+        <item quantity="one">%d message</item>
+        <item quantity="other">%d messages</item>
+    </plurals>
+
+    <string name="restau_derniere">Dernière sauvegarde</string>
+    <string name="restau_derniere_detail">%1$s · %2$s · %3$s</string>
+    <string name="restau_derniere_aucune">Pas encore de sauvegarde. La première part dès que le téléphone est en Wi-Fi.</string>
+    <string name="restau_sauvegarder_maintenant">Sauvegarder maintenant</string>
+    <string name="restau_sauvegarder_texte">Sinon, la sauvegarde se fait chaque jour en Wi-Fi.</string>
+    <string name="restau_sauvegarde_faite">Sauvegarde terminée.</string>
+    <string name="restau_rien_a_sauvegarder">Aucun message à sauvegarder pour l\'instant.</string>
+    <string name="restau_reprendre">Reprendre la sauvegarde sur ce téléphone</string>
+    <string name="restau_reprendre_texte">La sauvegarde de l\'autre téléphone sera remplacée par celle-ci.</string>
+
+    <string name="restau_code">Code de restauration</string>
+    <string name="restau_code_texte">Afficher, copier ou enregistrer dans le gestionnaire de mots de passe Google</string>
+    <string name="restau_code_titre">Votre code de restauration</string>
+    <string name="restau_code_avertissement">Ce code est le seul moyen de lire votre sauvegarde. Finday ne le connaît pas et ne pourra pas vous le renvoyer. Enregistrez-le dans le gestionnaire de mots de passe Google ou notez-le sur papier, et ne le communiquez à personne.</string>
+    <string name="restau_code_remplace">La sauvegarde existante (%1$s) sera remplacée et ne pourra plus être restaurée.</string>
+    <string name="restau_code_garde">J\'ai gardé mon code</string>
+    <string name="restau_copier">Copier</string>
+    <string name="restau_copie">Code copié. Collez-le dans un endroit sûr, puis videz le presse-papiers.</string>
+    <string name="restau_enregistrer">Enregistrer</string>
+    <string name="restau_enregistre">Code enregistré dans le gestionnaire de mots de passe.</string>
+    <string name="restau_gestionnaire_indisponible">Le gestionnaire de mots de passe n\'est pas disponible. Copiez le code ou notez-le.</string>
+
+    <string name="restau_code_saisie">Code de restauration</string>
+    <string name="restau_code_compte">%1$d / %2$d caractères</string>
+    <string name="restau_chercher_gestionnaire">Chercher dans le gestionnaire de mots de passe</string>
+    <string name="restau_code_perdu">Code perdu : créer un nouveau code</string>
+    <string name="restau_code_incorrect">Ce code ne correspond pas à cette sauvegarde.</string>
+    <string name="restau_illisible">Cette sauvegarde est illisible.</string>
+    <string name="restau_restauration_en_cours">Restauration en cours</string>
+    <string name="restau_restauree">Restauration terminée. Messages ajoutés : %1$d. Déjà présents : %2$d.</string>
+    <string name="restau_plus_tard">Plus tard</string>
+
+    <string name="restau_nouveau_code_court">Créer un nouveau code</string>
+    <string name="restau_remplacer_titre">Remplacer la sauvegarde ?</string>
+    <string name="restau_remplacer_texte">Sans son code, la sauvegarde existante ne peut être lue par personne. Un nouveau code la remplacera par les discussions de ce téléphone, et les anciennes seront perdues.</string>
+
+    <string name="restau_desactiver">Désactiver la sauvegarde en ligne</string>
+    <string name="restau_desactiver_titre">Désactiver la sauvegarde en ligne ?</string>
+    <string name="restau_desactiver_texte">Ce téléphone ne sauvegardera plus vos discussions et oubliera le code. Vous pouvez garder la dernière sauvegarde dans Google Drive pour la restaurer plus tard, ou la supprimer.</string>
+    <string name="restau_desactiver_garder">Désactiver</string>
+    <string name="restau_desactiver_supprimer">Désactiver et supprimer de Drive</string>
+
+    <string name="restau_autorisation_refusee">Accès à Google Drive refusé.</string>
+    <string name="restau_erreur_google">Les services Google ne répondent pas. Réessayez plus tard.</string>
+    <string name="restau_erreur_autorisation">Google Drive demande une nouvelle autorisation. Réessayez.</string>
+    <string name="restau_erreur_reseau">Pas de connexion. Réessayez une fois en ligne.</string>
+    <string name="restau_erreur_drive">Google Drive n\'a pas pu traiter la demande. Réessayez plus tard.</string>
+    <string name="restau_erreur_coffre">Le code n\'a pas pu être rangé sur ce téléphone. Réessayez.</string>
+
+    <string name="restau_echec_autorisation">Google Drive demande une nouvelle autorisation. Touchez « Sauvegarder maintenant ».</string>
+    <string name="restau_echec_reseau">La dernière sauvegarde n\'a pas pu partir faute de connexion. Nouvel essai au prochain passage en Wi-Fi.</string>
+    <string name="restau_echec_drive">Google Drive a refusé la dernière sauvegarde. Vérifiez l\'espace libre de votre compte Google.</string>
+    <string name="restau_echec_code">Le code de restauration n\'est plus lisible sur ce téléphone. Désactivez puis réactivez la sauvegarde pour en créer un nouveau.</string>
+    <string name="restau_echec_autre_telephone">Un autre téléphone sauvegarde maintenant vos discussions. La sauvegarde est arrêtée sur celui-ci.</string>
+</resources>

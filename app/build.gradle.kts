@@ -164,6 +164,8 @@ dependencies {
     // Connexion avec un compte Google (Credential Manager), comme dans UniChat.
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
+    // AuthorizationClient (Google Identity) : accès au dossier privé de Finday sur Drive pour la sauvegarde en ligne.
+    implementation(libs.play.services.auth)
     implementation(libs.googleid)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)

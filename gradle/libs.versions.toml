@@ -28,6 +28,7 @@ mlkitTexte = "16.0.1"
 googleServices = "4.4.2"
 credentials = "1.3.0"
 googleid = "1.1.1"
+playServicesAuth = "21.2.0"
 firebaseBom = "33.7.0"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
@@ -77,6 +78,7 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 mlkit-texte = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTexte" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }

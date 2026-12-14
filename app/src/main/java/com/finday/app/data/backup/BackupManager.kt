@@ -241,6 +241,44 @@ class BackupManager(private val context: Context) {
         rapport
     }
 
+    /**
+     * Les discussions Internet seules, chiffrées par le code de restauration,
+     * pour la sauvegarde en ligne : le même format que la sauvegarde locale
+     * (sel tiré à chaque fois, PBKDF2, AES-GCM), qui reconnaît un mauvais code.
+     * Rend les octets chiffrés et le nombre de messages qu'ils contiennent.
+     */
+    suspend fun exporterInternet(code: String): Pair<ByteArray, Int> = withContext(Dispatchers.IO) {
+        val actuel = container.internet.messagesPourSauvegarde()?.let { (compte, messages) -> BackupInternet(compte, messages) }
+        val anciens = container.internet.messagesAnciensPourSauvegarde().map { (compte, messages) -> BackupInternet(compte, messages) }
+        val fichier = BackupFile(
+            createdAt = System.currentTimeMillis(),
+            device = "${Build.MANUFACTURER} ${Build.MODEL}",
+            internet = actuel,
+            internetAnciens = anciens,
+        )
+        val nombre = (actuel?.messages?.size ?: 0) + anciens.sumOf { it.messages.size }
+        BackupCodec.encode(fichier, code) to nombre
+    }
+
+    /**
+     * Range les discussions d'une sauvegarde en ligne. Toujours en fusion :
+     * un message déjà présent n'est pas réécrit, si bien que relancer une
+     * restauration interrompue ou déjà faite ne crée aucun doublon.
+     * Rend (ajoutés, déjà présents) ; un mauvais code lève WrongPassword.
+     */
+    suspend fun restaurerInternet(octets: ByteArray, code: String): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val fichier = BackupCodec.decode(octets, code)
+        var ajoutes = 0
+        var doublons = 0
+        for (s in (listOfNotNull(fichier.internet) + fichier.internetAnciens).filter { it.messages.isNotEmpty() }) {
+            val (a, d) = container.internet.restaurerMessages(s.compte, s.messages, false)
+            ajoutes += a
+            doublons += d
+        }
+        Journal.event("sauvegarde-en-ligne", "restauration $ajoutes ajoutés, $doublons déjà présents")
+        ajoutes to doublons
+    }
+
     // --- Lecture ---
 
     private fun readSms(): List<BackupSms> =
