@@ -175,7 +175,7 @@ private sealed interface UssdState {
     data class Failure(val message: Int, val code: Int? = null) : UssdState
 }
 
-private data class Suggestion(val contact: Contact, val number: String)
+internal data class Suggestion(val contact: Contact, val number: String)
 
 /** Clavier téléphonique : lettre vers chiffre, pour la recherche T9. */
 private fun t9(texte: String): String {
@@ -195,11 +195,14 @@ private fun t9(texte: String): String {
 }
 
 /** Contacts correspondant à la saisie, par numéro ou par nom tapé au clavier (CDC 4). */
-private fun suggestions(saisie: String, contacts: List<Contact>): List<Suggestion> {
+internal fun suggestions(saisie: String, contacts: List<Contact>): List<Suggestion> {
     val chiffres = saisie.filter { it.isDigit() }
     if (chiffres.isEmpty()) return emptyList()
     val out = ArrayList<Suggestion>()
+    // Un contact n'est proposé qu'une fois : la liste exige une clé unique par ligne.
+    val vus = HashSet<Long>()
     for (c in contacts) {
+        if (!vus.add(c.id)) continue
         val parNumero = c.phones.firstOrNull { it.number.filter(Char::isDigit).contains(chiffres) }
         if (parNumero != null) {
             out += Suggestion(c, parNumero.number)
@@ -493,7 +496,7 @@ fun DialerScreen(number: String?) {
                     }
                 } else if (propositions.isNotEmpty()) {
                     item(key = "sug") { SectionHeader(stringResource(R.string.call_dial_suggestions)) }
-                    items(propositions, key = { "s" + it.contact.id + it.number }) { s ->
+                    items(propositions, key = { "s" + it.contact.id }) { s ->
                         SuggestionRow(
                             title = s.contact.name,
                             subtitle = PhoneNumbers.pretty(s.number),
@@ -717,7 +720,10 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
     var doigt by remember { mutableStateOf<Offset?>(null) }
     // Abscisse affichée du curseur : elle glisse vers sa place au lieu de sauter.
     val xCurseur = remember { Animatable(Float.NaN) }
-    val cible = mise?.takeIf { affiche.isNotEmpty() || position == 0 }?.getCursorRect(position.coerceIn(0, affiche.length))
+    // `mise` date de la mise en page précédente : son texte peut être plus court que
+    // `affiche` (2e chiffre tapé), donc la position se borne à SON texte.
+    val cible = mise?.takeIf { affiche.isNotEmpty() || position == 0 }
+        ?.let { it.getCursorRect(position.coerceIn(0, it.layoutInput.text.length)) }
     LaunchedEffect(cible?.left, doigt == null) {
         val c = cible ?: return@LaunchedEffect
         if (doigt != null) return@LaunchedEffect
@@ -808,7 +814,7 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
                     return@drawWithContent
                 }
                 if (visible < 0.5f) return@drawWithContent
-                val r = m.getCursorRect(position.coerceIn(0, affiche.length))
+                val r = m.getCursorRect(position.coerceIn(0, m.layoutInput.text.length))
                 val x = (if (xCurseur.value.isNaN()) r.left else xCurseur.value) + 1.dp.toPx()
                 drawLine(couleurCurseur, Offset(x, r.top + 3.dp.toPx()), Offset(x, r.bottom - 3.dp.toPx()), strokeWidth = epaisseur)
             },
