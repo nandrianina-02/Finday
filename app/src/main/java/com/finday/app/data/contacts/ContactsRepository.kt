@@ -370,6 +370,20 @@ class ContactsRepository(private val context: Context, scope: CoroutineScope) {
         }
     }
 
+    /**
+     * Le numéro est-il dans le répertoire ? Contrairement à [lookup], distingue
+     * « inconnu » (false) de « impossible à savoir » (null : lecture des contacts
+     * refusée ou fournisseur indisponible). Les décisions qui pénalisent un
+     * inconnu (suppression, refus d'appel, rangement en spam) ne doivent rien
+     * faire dans ce second cas, sinon tous les proches deviennent des inconnus.
+     */
+    suspend fun estConnu(number: String?): Boolean? = withContext(Dispatchers.IO) {
+        if (number.isNullOrBlank() || !canRead()) return@withContext null
+        if (index.value.find(number) != null) return@withContext true
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+        resolver.safeQuery(uri, arrayOf(ContactsContract.PhoneLookup._ID))?.use { c -> c.moveToFirst() }
+    }
+
     /** Recherche par nom, numéro ou e-mail (CDC 10). */
     suspend fun search(query: String): List<Contact> = withContext(Dispatchers.Default) {
         val q = query.trim()
