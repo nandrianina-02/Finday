@@ -8,8 +8,6 @@ import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import com.finday.app.app
 import com.finday.app.core.log.Journal
-import com.finday.app.core.util.PhoneNumbers
-import com.finday.app.data.block.BlockRepository
 import com.finday.app.sync.MoteurSync
 import com.finday.app.unichat.CodesVerification
 import com.finday.app.unichat.EtatCompte
@@ -79,19 +77,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         // que la personne ouvre le message. Jamais journalisé (CDC 17).
                         CodesVerification.signaler(corps)?.let { code -> verifierEnArrierePlan(context, code) }
                         val fil = uri?.let { c.sms.threadIdOf(it) }?.takeIf { it > 0 } ?: c.sms.threadIdFor(listOf(adresse))
-                        val reglages = c.prefs.current()
-                        when {
-                            // Numéro bloqué : rangé dans les spams, sans notification (CDC 6).
-                            c.blocks.isBlocked(adresse) -> if (fil > 0) c.sms.setSpam(listOf(fil), true)
-                            // Numéro absent du répertoire, si l'utilisateur l'a demandé (CDC 6) :
-                            // jamais pour un service (expéditeur alphanumérique ou numéro court),
-                            // et seulement si le répertoire est lisible, sinon tout serait inconnu.
-                            reglages.unknownSmsToSpam && PhoneNumbers.isDialable(adresse) && !PhoneNumbers.isShortCode(adresse) &&
-                                c.contacts.canRead() && c.contacts.lookup(adresse) == null -> if (fil > 0) c.sms.setSpam(listOf(fil), true)
-                            reglages.spamFilter && c.contacts.lookup(adresse) == null &&
-                                BlockRepository.matchesSpam(corps, c.db.spamWords().all().map { it.word }) -> Unit
-                            else -> c.messageNotifier.notifyIncoming(fil, adresse)
-                        }
+                        // Mêmes règles que les SMS reçus avant le premier déverrouillage (CDC 6).
+                        FiltrageReception.traiter(context, fil, adresse, corps)
                     } catch (e: Exception) {
                         Journal.error("sms-recu", e)
                     }

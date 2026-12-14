@@ -11,10 +11,8 @@ import com.finday.app.data.block.BlockRepository
  * l'utilisateur l'a demandé, mots du filtre anti-spam sans notification.
  *
  * Les SMS reçus avant le premier déverrouillage ([LockedReception]) doivent
- * passer par les mêmes règles que les autres une fois le téléphone déverrouillé.
- * Cette logique est recopiée de SmsDeliverReceiver, qui ne l'appelle pas
- * encore : toute modification doit être reportée dans les deux, jusqu'à ce que
- * SmsDeliverReceiver appelle [traiter] à son tour.
+ * passer par les mêmes règles que les autres une fois le téléphone déverrouillé :
+ * SmsDeliverReceiver et LockedReception appellent tous deux [traiter].
  */
 object FiltrageReception {
 
