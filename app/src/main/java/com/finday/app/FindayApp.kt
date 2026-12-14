@@ -196,7 +196,7 @@ class FindayApp : Application() {
             .distinctUntilChanged()
             .flatMapLatest { connecte ->
                 if (!connecte) {
-                    kotlinx.coroutines.flow.flowOf(null)
+                    kotlinx.coroutines.flow.flowOf<Set<String>?>(null)
                 } else {
                     kotlinx.coroutines.flow.combine(
                         container.contacts.contacts,
