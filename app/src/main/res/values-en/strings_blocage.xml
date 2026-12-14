@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blocage_bloquer">Block</string>
+    <string name="blocage_debloquer">Unblock</string>
+    <string name="blocage_signaler">Report</string>
+    <string name="blocage_bloquer_internet">Block Internet account</string>
+    <string name="blocage_debloquer_internet">Unblock Internet account</string>
+    <string name="blocage_signaler_internet">Report Internet account</string>
+
+    <string name="blocage_confirmer_titre">Block %1$s?</string>
+    <string name="blocage_confirmer_texte">This account will no longer be able to message you, call you over the Internet, add you to a group or find you. It will not be notified. Groups you share stay as they are.</string>
+    <string name="blocage_debloquer_titre">Unblock %1$s?</string>
+    <string name="blocage_debloquer_texte">This account will be able to message and call you over the Internet again.</string>
+    <string name="blocage_fait">Account blocked</string>
+    <string name="blocage_leve">Account unblocked</string>
+
+    <string name="blocage_bandeau">You blocked this account.</string>
+    <string name="blocage_bandeau_sms">You blocked this Internet account. Messages are sent by SMS.</string>
+
+    <string name="signalement_titre">Report %1$s</string>
+    <string name="signalement_motif">Reason</string>
+    <string name="signalement_motif_spam">Spam or scam</string>
+    <string name="signalement_motif_harcelement">Harassment</string>
+    <string name="signalement_motif_inapproprie">Inappropriate content</string>
+    <string name="signalement_motif_usurpation">Impersonation</string>
+    <string name="signalement_motif_autre">Other</string>
+    <string name="signalement_details">Details (optional)</string>
+    <string name="signalement_details_autre">Say it in a few words</string>
+    <plurals name="signalement_joindre">
+        <item quantity="one">Attach the last message received from this account</item>
+        <item quantity="other">Attach the last %1$d messages received from this account</item>
+    </plurals>
+    <string name="signalement_joindre_aide">They are end-to-end encrypted: only these will be sent unencrypted to the UniChat team for review.</string>
+    <string name="signalement_aucun_message">No message received from this account to attach.</string>
+    <string name="signalement_bloquer_aussi">Also block this account</string>
+    <string name="signalement_envoyer">Send report</string>
+    <string name="signalement_envoye">Report sent. It will be reviewed.</string>
+    <string name="signalement_envoye_bloque">Report sent, account blocked.</string>
+
+    <string name="comptes_bloques_titre">Blocked accounts</string>
+    <string name="comptes_bloques_aide">They cannot message or call you over the Internet</string>
+    <string name="comptes_bloques_vide">No blocked accounts</string>
+    <string name="comptes_bloques_vide_texte">Block an account from the menu of an Internet conversation.</string>
+    <string name="comptes_bloques_erreur">List unavailable right now.</string>
+    <string name="comptes_bloques_reessayer">Retry</string>
+</resources>

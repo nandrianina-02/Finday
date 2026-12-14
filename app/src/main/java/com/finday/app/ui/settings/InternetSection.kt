@@ -721,6 +721,7 @@ internal fun InternetSection() {
                         },
                     )
                 }
+                item { LigneComptesBloques() }
                 item {
                     // Désactivé par défaut : prévenir d'une inscription est facultatif.
                     var annonce by remember { mutableStateOf(c.arrivants.annonceActivee()) }

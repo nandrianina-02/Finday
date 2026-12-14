@@ -151,11 +151,21 @@ internal class ConversationViewModel(
         _forcerSms.value = !_forcerSms.value
     }
 
+    /**
+     * Compte Internet de la discussion que j'ai bloqué : le serveur refuserait
+     * mes envois, la saisie par Internet est donc retirée (bandeau à la place).
+     */
+    val compteBloque: StateFlow<Boolean> =
+        (
+            idCompteInterne?.let { c.internet.blocages.estBloque(it) }
+                ?: contactInternet.flatMapLatest { ci -> ci?.let { c.internet.blocages.estBloque(it.utilisateurId) } ?: flowOf(false) }
+            ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Canal automatique : Internet si le correspondant y est joignable et le chiffrement prêt, sinon SMS. */
     val parInternet: StateFlow<Boolean> =
-        combine(contactInternet, c.internet.chiffrement, _forcerSms, c.internet.messagerieAutorisee) { ci, chiffrement, force, autorisee ->
-            // Messagerie Internet suspendue par l'administration : tout part par SMS.
-            ci != null && chiffrement == EtatChiffrement.PRET && !force && autorisee
+        combine(contactInternet, c.internet.chiffrement, _forcerSms, c.internet.messagerieAutorisee, compteBloque) { ci, chiffrement, force, autorisee, bloque ->
+            // Messagerie Internet suspendue par l'administration, ou compte bloqué : tout part par SMS.
+            ci != null && chiffrement == EtatChiffrement.PRET && !force && autorisee && !bloque
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val messagesInternet = contactInternet.flatMapLatest { ci ->
