@@ -105,14 +105,19 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         app.sims.refresh()
         com.finday.app.core.system.Foreground.resumed()
-        app.internet.demarrer()
+        // Une boîte de dialogue (permission, biométrie) ou une rotation fait repasser par onResume
+        // sans que la messagerie ait été arrêtée : la redémarrer relirait le coffre et relancerait
+        // la connexion pour rien. Seul un vrai retour de l'arrière-plan la démarre.
+        if (!app.internet.auPremierPlan) app.internet.demarrer()
         app.agent.surReprise()
         app.commandes.surReprise()
     }
 
     override fun onStop() {
         super.onStop()
-        app.internet.arreter()
+        // Rotation ou changement de thème : l'activité est recréée aussitôt ; arrêter fermerait
+        // la WebSocket pour la rouvrir une seconde plus tard.
+        if (!isChangingConfigurations) app.internet.arreter()
     }
 
     override fun onDestroy() {
