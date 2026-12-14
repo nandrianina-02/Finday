@@ -211,7 +211,10 @@ data class ScheduledMessage(
     /** Heure d'envoi prévue, en millisecondes. */
     val at: Long,
     val createdAt: Long,
-    /** « pending », « sent » ou « failed ». */
+    /**
+     * « pending », « sending » (réservé par un envoi en cours, voir
+     * [ScheduledDao.reserver]), « sent » ou « failed ».
+     */
     val state: String = "pending",
 )
 
@@ -234,6 +237,22 @@ interface ScheduledDao {
 
     @Query("DELETE FROM scheduled_message WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /**
+     * Réserve le message pour l'envoyer : une seule requête, atomique pour
+     * SQLite. Rend 0 si un autre chemin (alarme, changement d'heure, bouton
+     * « Envoyer maintenant ») l'a déjà pris : il ne doit pas partir deux fois.
+     */
+    @Query("UPDATE scheduled_message SET state = 'sending' WHERE id = :id AND state IN ('pending', 'failed')")
+    suspend fun reserver(id: Long): Int
+
+    /** Change l'état sans recréer une ligne supprimée entre-temps (message annulé pendant l'envoi). */
+    @Query("UPDATE scheduled_message SET state = :state WHERE id = :id")
+    suspend fun setState(id: Long, state: String)
+
+    /** Envois interrompus par la mort du processus : on ne sait pas s'ils sont partis, ils sont montrés en échec. */
+    @Query("UPDATE scheduled_message SET state = 'failed' WHERE state = 'sending'")
+    suspend fun envoisInterrompus(): Int
 }
 
 /** Message marqué comme important. Le texte est copié, chiffré : il reste lisible même si le SMS est supprimé. */
