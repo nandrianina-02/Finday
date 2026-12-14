@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Conformité Google Play : rôles par défaut, code SMS par consentement, découverte des contacts, émojis animés. -->
+    <string name="conf_sms_role_texte">Pour afficher vos conversations, Finday doit être votre application SMS par défaut : la lecture des SMS lui est réservée.</string>
+    <string name="conf_calllog_role_texte">Pour afficher vos appels récents, Finday doit être votre application Téléphone par défaut : le journal d\'appels lui est réservé.</string>
+    <string name="conf_money_role_texte">Le carnet se calcule à partir des SMS de MVola, Orange Money et Airtel Money. La lecture des SMS est réservée à l\'application SMS par défaut : définissez Finday comme application SMS.</string>
+    <string name="conf_sms_role_court">Accordé avec le rôle d\'application SMS par défaut</string>
+    <string name="conf_calllog_role_court">Accordé avec le rôle d\'application Téléphone par défaut</string>
+    <string name="conf_code_consentement">À l\'arrivée du SMS, Android vous demandera si Finday peut lire ce seul message : acceptez pour que le code se remplisse seul.</string>
+    <string name="conf_decouverte_activation">En activant, vous acceptez que Finday envoie au serveur, à la connexion puis régulièrement, les 6 premiers caractères de l\'empreinte de chaque numéro de votre répertoire et de vos correspondants SMS, pour trouver ceux qui utilisent Finday. Ce ne sont pas les numéros, mais un fragment ne correspond qu\'à quelques numéros possibles.</string>
+    <string name="conf_emojis_google_titre">Animations d\'émojis de Google</string>
+    <string name="conf_emojis_google_texte">Un message fait seulement d\'émojis s\'anime avec les dessins de Google, téléchargés depuis ses serveurs, qui reçoivent le code de l\'émoji mais jamais le message. Désactivé : animation intégrée, sans connexion.</string>
+</resources>

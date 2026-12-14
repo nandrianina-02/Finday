@@ -90,6 +90,7 @@ import com.finday.app.ui.messages.ComposeScreen
 import com.finday.app.ui.messages.ConversationScreen
 import com.finday.app.ui.messages.ConversationsScreen
 import com.finday.app.ui.onboarding.OnboardingScreen
+import com.finday.app.ui.settings.LanceurConsentementSms
 import com.finday.app.ui.search.SearchScreen
 import com.finday.app.ui.settings.SettingsScreen
 import com.finday.app.ui.settings.SettingsSectionScreen
@@ -354,6 +355,8 @@ fun FindayNavHost(
     }
 
     val haptics = rememberHaptics()
+    // Fenêtre d'accord pour le SMS de vérification, quand Finday n'est pas l'application SMS.
+    LanceurConsentementSms()
     // Grand écran (tablette, pliable ouvert) : rail latéral au lieu de la barre du bas (CDC 14.2).
     val large = LocalConfiguration.current.screenWidthDp >= 600
 

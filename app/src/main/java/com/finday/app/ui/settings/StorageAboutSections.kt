@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.imageLoader
 import com.finday.app.BuildConfig
 import com.finday.app.R
+import com.finday.app.core.system.Distribution
 import com.finday.app.app
 import com.finday.app.core.log.Journal
 import com.finday.app.core.ui.ConfirmDialog
@@ -234,10 +235,12 @@ internal fun AboutSection() {
         }
         item { SectionHeader(stringResource(R.string.set_privacy_policy)) }
         item {
+            // Google Play exige la politique de confidentialité dans l'application elle-même.
             SettingRow(
                 title = stringResource(R.string.set_privacy_local),
                 subtitle = stringResource(R.string.set_privacy_local_text),
                 icon = Icons.Outlined.Shield,
+                onClick = { com.finday.app.core.ui.Actions.openUrl(context, Distribution.POLITIQUE) },
             )
         }
         item { ListDivider() }

@@ -44,7 +44,7 @@
     <string name="perm_open_settings">Open settings</string>
     <string name="perm_denied_forever">Permission denied. You can grant it in Android settings.</string>
     <string name="perm_contacts_title">Access to contacts</string>
-    <string name="perm_contacts_text">Finday reads your contacts to show names and photos. Nothing leaves the phone.</string>
+    <string name="perm_contacts_text">Finday reads your contacts to show names and photos. They stay on the phone, unless you turn on Internet messaging (number fingerprint fragments) or Finday on the web (encrypted copy).</string>
     <string name="perm_calllog_title">Access to call history</string>
     <string name="perm_calllog_text">To show your recent and missed calls and how long they lasted.</string>
     <string name="perm_sms_title">Access to SMS</string>

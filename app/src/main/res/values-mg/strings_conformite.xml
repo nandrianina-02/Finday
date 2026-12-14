@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conf_sms_role_texte">Mba hanehoana ny resakao, tsy maintsy Finday no fampiharana SMS fototra : ho azy ihany ny famakiana SMS.</string>
+    <string name="conf_calllog_role_texte">Mba hanehoana ny antso farany, tsy maintsy Finday no fampiharana Telefaonina fototra : ho azy ihany ny tantaran\'ny antso.</string>
+    <string name="conf_money_role_texte">Avy amin\'ireo SMS MVola, Orange Money ary Airtel Money no anaovana ny kaonty. Ho an\'ny fampiharana SMS fototra ihany ny famakiana SMS : ataovy fampiharana SMS i Finday.</string>
+    <string name="conf_sms_role_court">Omena miaraka amin\'ny maha fampiharana SMS fototra</string>
+    <string name="conf_calllog_role_court">Omena miaraka amin\'ny maha fampiharana Telefaonina fototra</string>
+    <string name="conf_code_consentement">Rehefa tonga ny SMS, hanontany anao i Android raha azon\'i Finday vakiana io hafatra io ihany : ekeo mba ho feno ho azy ny kaody.</string>
+    <string name="conf_decouverte_activation">Raha alefanao, manaiky ianao fa alefan\'i Finday any amin\'ny mpizara, rehefa miditra ary tsy tapaka avy eo, ny litera 6 voalohany amin\'ny dian\'ny laharana tsirairay ao amin\'ny lisitry ny mpifandray sy ny resaka SMS, hahitana izay mampiasa Finday. Tsy ny laharana izy ireo, saingy laharana vitsivitsy ihany no mety mifanaraka amin\'ny sombiny iray.</string>
+    <string name="conf_emojis_google_titre">Emoji mihetsika avy amin\'i Google</string>
+    <string name="conf_emojis_google_texte">Mihetsika amin\'ny sarin\'i Google ny hafatra misy emoji fotsiny, alaina avy amin\'ny mpizarany, izay mahazo ny kaodin\'ny emoji fa tsy ny hafatra mihitsy. Raha tsy alefa : fihetsika anatiny, tsy mila fifandraisana.</string>
+</resources>

@@ -105,7 +105,7 @@ import com.finday.app.core.ui.FullScreenLoader
 import com.finday.app.core.ui.InfoBanner
 import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SearchPill
-import com.finday.app.core.ui.rememberPermissionState
+import com.finday.app.core.ui.rememberAccesParRole
 import com.finday.app.core.util.Category
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.Conversation
@@ -172,7 +172,9 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
     val c = context.app
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    val perm = rememberPermissionState(Perms.SMS_READ) { ok -> if (ok) refreshSmsProvider(context) }
+    // Lecture des SMS : seulement avec le rôle SMS par défaut, sinon le rôle est proposé (règle Google Play).
+    val acces = rememberAccesParRole(Roles.SMS, Perms.SMS_READ) { ok -> if (ok) refreshSmsProvider(context) }
+    val perm = acces.etat
     // SMS et messagerie Internet réunis dans une même liste.
     val all by remember { conversationsAvecInternet(c) }.collectAsStateWithLifecycle(null)
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
@@ -442,8 +444,9 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
             !perm.granted -> PermissionRequest(
                 icon = Icons.Outlined.Sms,
                 title = stringResource(R.string.perm_sms_title),
-                text = stringResource(R.string.perm_sms_text),
+                text = stringResource(if (acces.roleTenu) R.string.perm_sms_text else R.string.conf_sms_role_texte),
                 state = perm,
+                actionLabel = if (acces.roleTenu) null else stringResource(R.string.role_sms_action),
             )
             all == null -> FullScreenLoader()
             else -> LazyColumn(

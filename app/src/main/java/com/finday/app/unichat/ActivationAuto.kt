@@ -10,6 +10,7 @@ import android.telephony.TelephonyManager
 import com.finday.app.R
 import com.finday.app.core.log.Journal
 import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
 import com.finday.app.core.util.Otp
 import com.finday.app.core.util.changes
 import com.finday.app.core.util.long
@@ -54,7 +55,8 @@ private fun tic(ms: Long) = flow {
  * tout le reste est fait par Finday :
  * - le numéro vient de la carte SIM ou de la fiche « Moi » du téléphone ;
  * - le code de vérification est lu dans le SMS qui arrive, Finday étant
- *   l'application SMS ;
+ *   l'application SMS, ou transmis par Android avec l'accord de la personne
+ *   dans le cas contraire ([ConsentementSms]) ;
  * - le nom vient de la fiche « Moi », et un nom d'utilisateur est attribué.
  *
  * La découverte des contacts qui utilisent Finday ou UniChat démarre seule
@@ -91,6 +93,8 @@ class ActivationAuto(
     private suspend fun executer(numero: String) {
         // Quelques secondes de marge : l'horloge du téléphone et celle de l'opérateur diffèrent.
         val depuis = System.currentTimeMillis() - 5_000L
+        // Avant la demande : l'écoute du SMS par consentement ne voit que les messages arrivés après elle.
+        ConsentementSms.demarrer(context)
         val demande = internet.demanderCode(numero)
         if (demande is Resultat.Echec) {
             _erreur.value = demande.message
@@ -127,6 +131,7 @@ class ActivationAuto(
 
     private suspend fun executerSecondaire(numero: String) {
         val depuis = System.currentTimeMillis() - 5_000L
+        ConsentementSms.demarrer(context)
         val demande = internet.ajouterNumeroSecondaire(numero)
         if (demande is Resultat.Echec) {
             _erreur.value = demande.message
@@ -152,14 +157,17 @@ class ActivationAuto(
     /**
      * Code du SMS de vérification, ou null s'il n'arrive pas à temps. Il vient
      * d'abord du récepteur de SMS, à l'instant de la réception
-     * ([CodesVerification]), ou de la saisie de la personne dans les cases ;
-     * la boîte de réception est relue en secours (changement signalé, ou
-     * toutes les quelques secondes), car tous les téléphones ne signalent pas
-     * l'arrivée d'un SMS aux observateurs de la boîte.
+     * ([CodesVerification]), de la fenêtre d'accord d'Android quand Finday
+     * n'est pas l'application SMS ([ConsentementSms]), ou de la saisie de la
+     * personne dans les cases. Application SMS par défaut, Finday relit aussi
+     * la boîte de réception en secours (changement signalé, ou toutes les
+     * quelques secondes), car tous les téléphones ne signalent pas l'arrivée
+     * d'un SMS aux observateurs de la boîte. Hors de ce rôle, la boîte n'est
+     * jamais lue : Google Play le réserve à l'application SMS par défaut.
      */
     private suspend fun attendreCode(depuis: Long): String? = withTimeoutOrNull(ATTENTE_CODE) {
         val recus = CodesVerification.dernier.map { CodesVerification.aPrendre(it, depuis) }
-        val boite = if (Perms.granted(context, Perms.SMS_READ)) {
+        val boite = if (Roles.isDefaultSms(context) && Perms.granted(context, Perms.SMS_READ)) {
             merge(context.contentResolver.changes(Telephony.Sms.CONTENT_URI), tic(RELECTURE_BOITE))
                 .map {
                     withContext(Dispatchers.IO) { codeRecu(context, depuis) }

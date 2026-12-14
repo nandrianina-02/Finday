@@ -12,13 +12,13 @@
     <string name="internet_notifications_indisponibles">Notifications cannot be turned on right now.</string>
     <string name="internet_notif_nouveau_message">New message</string>
     <string name="internet_title">Internet messaging</string>
-    <string name="internet_intro">Write for free over the Internet, even with little data, to contacts who use Finday. Others still get an SMS. Messages are end-to-end encrypted. When off, Finday stays entirely on your phone.</string>
+    <string name="internet_intro">Write for free over the Internet, even with little data, to contacts who use Finday. Others still get an SMS. Messages are end-to-end encrypted. When off, your messages, calls and contacts stay on your phone.</string>
     <string name="internet_settings_subtitle_off">Off</string>
     <string name="internet_settings_subtitle_on">Connected: %1$s</string>
     <string name="internet_phone">Your number</string>
     <string name="internet_phone_hint">Android does not know your SIM card number: enter it. The verification code will arrive by SMS on this phone, so the phone must carry this number.</string>
     <string name="internet_send_code">Get the code</string>
-    <string name="internet_code_sent">Code sent by SMS to %1$s. Finday reads it as soon as it arrives.</string>
+    <string name="internet_code_sent">Code sent by SMS to %1$s. It fills in by itself as soon as it arrives.</string>
     <string name="internet_name_intro">Last step: the name your contacts will see, and a username.</string>
     <string name="internet_name">Display name</string>
     <string name="internet_username">Username</string>
@@ -73,8 +73,8 @@
     <string name="onb_internet_title">Internet messaging</string>
     <string name="onb_internet_point1">Write over the Internet to contacts who use Finday, with no SMS charges</string>
     <string name="onb_internet_point2">End-to-end encrypted messages, in the same conversations as your SMS</string>
-    <string name="onb_internet_point3">Your contacts are recognised without your address book leaving the phone</string>
-    <string name="onb_internet_hint">Finday reads the SMS code by itself. You can turn it off at any time in Settings.</string>
+    <string name="onb_internet_point3">Your contacts who use Finday are recognised by a fragment of their number\'s fingerprint, never by your address book in clear</string>
+    <string name="onb_internet_hint">The SMS code fills in by itself, with your consent if Finday is not your SMS app. You can turn it off at any time in Settings.</string>
     <string name="onb_internet_done">Internet messaging turned on</string>
     <string name="agent_welcome">Welcome to Finday Internet messaging. Here, Finday tells you about its updates and new features. You cannot reply to these messages.</string>
     <string name="agent_updated">Finday is up to date (version %1$s). What is new:</string>
@@ -97,9 +97,9 @@
     <string name="agent_update_required">A Finday update is required to keep using Internet messaging and web sync. Install the latest version.</string>
     <string name="web_title">Finday on the web</string>
     <string name="web_sync_title">Sync with Finday on the web</string>
-    <string name="web_sync_hint">SMS, calls and contact names, encrypted on the phone, unreadable by the server</string>
+    <string name="web_sync_hint">SMS, calls, contacts (names, numbers, photos) and SIM cards, encrypted on the phone, unreadable by the server</string>
     <string name="web_consent_title">Turn on sync?</string>
-    <string name="web_consent_text">Finday will put a copy of your SMS, call log and contact names for the last twelve months on its server, so you can read them and send SMS from Finday on the web. Everything is encrypted on this phone with a key the server does not know: it cannot read anything. You can turn it off at any time, which deletes the copies.</string>
+    <string name="web_consent_text">Finday will put on its server a copy of your SMS from the last twelve months (text, numbers, dates, status, SIM), your call log (numbers, dates, durations), your contacts (names, numbers, small photos) and your SIM cards (carrier, name, number, default SIM), so you can read them and send SMS from Finday on the web. Everything is encrypted on this phone with a key the server does not know: it cannot read anything. Private conversations are never copied. You can turn it off at any time, which deletes the copies.</string>
     <string name="web_consent_confirm">Turn on</string>
     <string name="web_link_title">Link a browser</string>
     <string name="web_link_hint">Read the code shown by Finday on the web</string>
@@ -108,7 +108,7 @@
     <string name="web_erase_title">Delete the server copies</string>
     <string name="web_erase_hint">Removes everything Finday uploaded and turns sync off</string>
     <string name="web_erase_confirm_title">Delete the copies?</string>
-    <string name="web_erase_confirm_text">The encrypted SMS, calls and contact names stored on the server are deleted and sync is turned off. Nothing is deleted from this phone.</string>
+    <string name="web_erase_confirm_text">The encrypted SMS, calls, contacts and SIM card details stored on the server are deleted and sync is turned off. Nothing is deleted from this phone.</string>
     <string name="web_erase_confirm">Delete</string>
     <string name="web_erase_failed">The server did not answer: the deletion will be retried as soon as possible.</string>
     <string name="web_state_never">Not synced yet</string>
@@ -120,7 +120,7 @@
     <string name="web_state_erreur">Last attempt failed, a new try is planned</string>
     <string name="web_last">Last sync: %1$s</string>
     <string name="web_link_warn_title">Link a browser</string>
-    <string name="web_link_warn_text">This browser will be able to read your SMS, calls and contact names, and send SMS from this phone. Only scan the code shown on your own screen, never one someone else shows you.</string>
+    <string name="web_link_warn_text">This browser will be able to read your SMS, calls and contacts, and send SMS from this phone. Only scan the code shown on your own screen, never one someone else shows you.</string>
     <string name="web_link_warn_confirm">Scan the code</string>
     <string name="devices_title">Connected devices</string>
     <string name="devices_this">This device</string>
@@ -175,8 +175,6 @@
     <string name="internet_sim_choose">Choose the SIM card number to use</string>
     <string name="internet_sim_hint">A verification code will be sent by SMS to this phone.</string>
     <string name="internet_waiting_sms">Waiting for the verification SMS on this phone…</string>
-    <string name="internet_sms_permission">Finday must be able to read the verification SMS to make sure the number is the one of this phone.</string>
-    <string name="internet_sms_permission_action">Allow reading SMS</string>
     <string name="internet_code_not_arrived">The code did not arrive on this phone. The number must be the one of this phone\'s SIM card.</string>
     <string name="internet_resend_code">Resend the code</string>
     <string name="internet_change_number">Change number</string>

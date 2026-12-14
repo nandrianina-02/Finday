@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import com.finday.app.appels.NotificationsAppel
 import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
+import com.finday.app.unichat.ConsentementSms
 import com.finday.app.unichat.donnees.normaliserTelephone
 import com.finday.app.unichat.nombreSimActives
 import com.finday.app.unichat.numerosSim
@@ -93,6 +95,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.flow.merge
 import com.finday.app.core.ui.ChampCode
 import com.finday.app.unichat.CodesVerification
@@ -512,6 +515,9 @@ internal fun InternetSection() {
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                         )
                     }
+                    // Information avant le geste de consentement : la découverte des contacts
+                    // part seule dès la connexion (Internet.kt), par numéro comme par Google.
+                    NoteText(stringResource(R.string.conf_decouverte_activation))
                     // Un seul geste : code demandé, lu dans le SMS, nom rempli (ActivationAuto).
                     Connexion(
                         enCours = enCours || activationEnCours,
@@ -553,7 +559,10 @@ internal fun InternetSection() {
                         enCours = enCours,
                         erreur = erreur,
                         libelle = stringResource(R.string.internet_send_code),
-                        onEnvoyer = { numero -> lancer { internet.ajouterNumero(numero) } },
+                        onEnvoyer = { numero ->
+                            ConsentementSms.demarrer(context)
+                            lancer { internet.ajouterNumero(numero) }
+                        },
                     )
                 }
                 item {
@@ -580,7 +589,10 @@ internal fun InternetSection() {
                     enCours = enCours,
                     erreur = erreur,
                     onCode = { code -> lancer { internet.verifierNumero(code) } },
-                    onRenvoyer = { lancer { internet.ajouterNumero(e.numero) } },
+                    onRenvoyer = {
+                        ConsentementSms.demarrer(context)
+                        lancer { internet.ajouterNumero(e.numero) }
+                    },
                     onAutreNumero = {
                         erreur = null
                         internet.annulerNumero()
@@ -1111,11 +1123,14 @@ private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvo
 }
 
 /**
- * Saisie du code reçu par SMS. Finday étant l'application SMS, elle le reçoit
+ * Saisie du code reçu par SMS. Quand Finday est l'application SMS, elle le reçoit
  * elle-même : le récepteur le transmet dès l'arrivée du message
  * ([CodesVerification]), sans qu'il faille l'ouvrir, et les cases se
- * remplissent seules. La boîte de réception est relue en secours. Si rien
- * n'est détecté, la personne tape ou colle le code dans les cases.
+ * remplissent seules ; la boîte de réception est relue en secours. Sinon,
+ * Finday ne lit jamais la boîte (Google Play réserve READ_SMS à l'application
+ * SMS par défaut) : Android demande l'accord de transmettre ce seul SMS
+ * ([ConsentementSms]). Si rien n'est détecté, la personne tape ou colle le
+ * code dans les cases.
  */
 @Composable
 private fun AttenteSms(
@@ -1128,10 +1143,13 @@ private fun AttenteSms(
     lectureAuto: Boolean = true,
 ) {
     val context = LocalContext.current
-    var autorise by remember { mutableStateOf(Perms.granted(context, Perms.SMS_READ)) }
-    val demandeSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        autorise = Perms.granted(context, Perms.SMS_READ)
+    var parDefaut by remember { mutableStateOf(Roles.isDefaultSms(context)) }
+    LifecycleResumeEffect(Unit) {
+        parDefaut = Roles.isDefaultSms(context)
+        onPauseOrDispose { }
     }
+    // Lecture de la boîte en secours : seulement pour l'application SMS par défaut.
+    val autorise = parDefaut && Perms.granted(context, Perms.SMS_READ)
     // Un nouvel envoi repart d'une page blanche : minuteur, SMS attendus, cases et essai de lecture.
     var envoi by remember { mutableIntStateOf(0) }
     var expire by remember { mutableStateOf(false) }
@@ -1143,6 +1161,9 @@ private fun AttenteSms(
         expire = false
         lu = false
         detecte = false
+        // Écoute par consentement (sans effet si Finday est l'application SMS). Déjà lancée
+        // avant la demande du code : relancée seulement si elle a expiré entre-temps.
+        ConsentementSms.demarrer(context, relancer = false)
         delay(DELAI_SMS)
         expire = true
     }
@@ -1229,11 +1250,13 @@ private fun AttenteSms(
                 )
             }
         }
-        if (!autorise) {
+        if (!parDefaut && !detecte) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.internet_sms_permission), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { demandeSms.launch(Perms.SMS_READ) }) { Text(stringResource(R.string.internet_sms_permission_action)) }
+            Text(
+                stringResource(R.string.conf_code_consentement),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

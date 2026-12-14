@@ -116,7 +116,7 @@ import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SearchPill
 import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.rememberCallLauncher
-import com.finday.app.core.ui.rememberPermissionState
+import com.finday.app.core.ui.rememberAccesParRole
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.unichat.AdresseInterne
@@ -217,7 +217,9 @@ fun CallsScreen() {
     val navigator = LocalNavigator.current
     val appeler = rememberCallLauncher()
     val scope = rememberCoroutineScope()
-    val perm = rememberPermissionState(Perms.CALL_LOG)
+    // Journal d'appels : seulement avec le rôle Téléphone par défaut, sinon le rôle est proposé (règle Google Play).
+    val acces = rememberAccesParRole(Roles.DIALER, Perms.CALL_LOG)
+    val perm = acces.etat
     val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -429,8 +431,9 @@ fun CallsScreen() {
                 !perm.granted -> PermissionRequest(
                     icon = Icons.Rounded.Call,
                     title = stringResource(R.string.perm_calllog_title),
-                    text = stringResource(R.string.perm_calllog_text),
+                    text = stringResource(if (acces.roleTenu) R.string.perm_calllog_text else R.string.conf_calllog_role_texte),
                     state = perm,
+                    actionLabel = if (acces.roleTenu) null else stringResource(R.string.role_dialer_action),
                 )
                 entries == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                 else -> LazyColumn(

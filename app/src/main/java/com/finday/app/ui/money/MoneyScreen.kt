@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.finday.app.R
 import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FindayLoader
@@ -69,7 +70,7 @@ import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.rememberHaptics
-import com.finday.app.core.ui.rememberPermissionState
+import com.finday.app.core.ui.rememberAccesParRole
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
@@ -110,7 +111,9 @@ fun MoneyScreen() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val haptics = rememberHaptics()
-    val perm = rememberPermissionState(Perms.SMS_READ)
+    // Lecture des SMS : seulement avec le rôle SMS par défaut, sinon le rôle est proposé (règle Google Play).
+    val acces = rememberAccesParRole(Roles.SMS, Perms.SMS_READ)
+    val perm = acces.etat
     val depot = remember { MoneyRepository(context) }
     val operations by produceState<List<MoneyTx>?>(null, perm.granted) {
         value = if (perm.granted) depot.load() else emptyList()
@@ -153,8 +156,9 @@ fun MoneyScreen() {
                 !perm.granted -> PermissionRequest(
                     icon = Icons.Rounded.AccountBalanceWallet,
                     title = stringResource(R.string.perm_sms_title),
-                    text = stringResource(R.string.money_perm_text),
+                    text = stringResource(if (acces.roleTenu) R.string.money_perm_text else R.string.conf_money_role_texte),
                     state = perm,
+                    actionLabel = if (acces.roleTenu) null else stringResource(R.string.role_sms_action),
                 )
                 operations == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                 resumes.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

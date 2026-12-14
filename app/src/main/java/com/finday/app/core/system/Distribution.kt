@@ -26,6 +26,9 @@ object Distribution {
     /** Dernière version validée de la variante « direct ». */
     private const val APK_DIRECT = "https://github.com/nandrianina-02/Finday/releases/download/stable/finday.apk"
 
+    /** Politique de confidentialité publiée (docs/ du dépôt, GitHub Pages). */
+    const val POLITIQUE = "https://nandrianina-02.github.io/Finday/politique-de-confidentialite.html"
+
     /** Vrai pour la variante distribuée par Google Play. */
     val viaPlay: Boolean get() = !BuildConfig.MISE_A_JOUR_INTEGREE
 

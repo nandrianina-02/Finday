@@ -48,7 +48,7 @@
     <string name="perm_open_settings">Ouvrir les paramètres</string>
     <string name="perm_denied_forever">Autorisation refusée. Vous pouvez l\'accorder dans les paramètres d\'Android.</string>
     <string name="perm_contacts_title">Accès aux contacts</string>
-    <string name="perm_contacts_text">Finday lit votre répertoire pour afficher les noms et photos. Rien ne quitte le téléphone.</string>
+    <string name="perm_contacts_text">Finday lit votre répertoire pour afficher les noms et photos. Il reste sur le téléphone, sauf si vous activez la messagerie Internet (fragments d\'empreinte des numéros) ou Finday sur le web (copie chiffrée).</string>
     <string name="perm_calllog_title">Accès au journal d\'appels</string>
     <string name="perm_calllog_text">Pour afficher vos appels récents, manqués et leur durée.</string>
     <string name="perm_sms_title">Accès aux SMS</string>

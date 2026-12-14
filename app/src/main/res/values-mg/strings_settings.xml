@@ -123,7 +123,7 @@
     <string name="set_crash_section">Tatitra momba ny fiatoana</string>
     <string name="set_crash_reports">Alefaso ny tatitra momba ny fiatoana</string>
     <string name="set_crash_reports_text">Raha miato tampoka i Finday, dia haterina rehefa mandeha indray ny tatitra tsy mitonona anarana: môdely ny findainao, kinova Android sy Finday, anaran\'ny fiasana voakasik\'izany. Tsy misy hafatra, laharana, olona fantatra na kaonty ao anatiny. Tsy mandeha ho azy.</string>
-    <string name="set_your_data_text">Mijanona ao amin\'ny Android ny SMS, antso ary mpifandray: mamaky sy manova azy ireo i Finday raha manaiky ianao, tsy mandika azy. Ny angony manokana ihany no tehirizin\'i Finday (fandrindrana, drafitra voaaro, valiny haingana, sokajy), amin\'ity finday ity ihany.</string>
+    <string name="set_your_data_text">Mijanona ao amin\'ny Android ny SMS, antso ary mpifandray: mamaky sy manova azy ireo i Finday raha manaiky ianao. Tsy mivoaka izy ireo raha tsy alefanao ny Finday amin\'ny tranonkala, amin\'ny kopia voaaro. Ny angony manokana (fandrindrana, drafitra voaaro, valiny haingana, sokajy) no tehirizin\'i Finday amin\'ity finday ity.</string>
     <string name="set_finday_data_delete">Fafao ny angon\'i Finday</string>
     <string name="set_finday_data_delete_hint">Fandrindrana, drafitra, valiny haingana, sokajy, cache</string>
     <string name="set_finday_data_delete_text">Ho voafafa ny angona manokan\'i Finday. Tsy voakasika ny SMS, antso ary mpifandray.</string>
@@ -149,8 +149,8 @@
     <string name="set_storage_android_text">Ny Android no mitahiry ny SMS, MMS, antso ary mpifandray, fa tsy i Finday. Hita ao amin\'ny fandrindrana fitehirizan\'ny finday ny haben\'izy ireo.</string>
 
     <string name="set_privacy_policy">Tsiambaratelo</string>
-    <string name="set_privacy_local">Mijanona amin\'ity finday ity ny zava-drehetra</string>
-    <string name="set_privacy_local_text">Tsy misy kaonty, tsy misy serveur, tsy misy dokam-barotra na fanaraha-maso. Tsy alefa any amin\'ny toerana hafa mihitsy ny hafatra, antso ary mpifandray.</string>
+    <string name="set_privacy_local">Fepetra momba ny fiainana manokana</string>
+    <string name="set_privacy_local_text">Eto an-toerana raha tsy ovaina, tsy misy dokam-barotra na fanaraha-maso. Izay alefan\'ny asa Internet tsy voatery, sy ny fomba hamafana ny kaontinao.</string>
     <string name="set_help">Fanampiana sy famahana olana</string>
     <string name="set_battery">Fitsitsiana bateria</string>
     <string name="set_battery_text">Avelao tsy ho voafetra i Finday mba handraisana SMS sy antso tsy misy hataraka</string>
@@ -245,8 +245,8 @@
     <string name="onb_finish">Vita</string>
     <string name="onb_welcome_title">Tongasoa eto amin\'i Finday</string>
     <string name="onb_welcome_text">Ny antso, SMS ary mpifandray, amin\'ny toerana iray.</string>
-    <string name="onb_promise_local">Mijanona ao amin\'ny findainao ny zava-drehetra</string>
-    <string name="onb_promise_local_text">Tsy misy kaonty, tsy misy serveur, tsy misy dokam-barotra.</string>
+    <string name="onb_promise_local">Eto an-toerana raha tsy ovaina</string>
+    <string name="onb_promise_local_text">Mijanona ao amin\'ny finday ny SMS, antso ary mpifandray. Tsy voatery ny asa Internet. Tsy misy dokam-barotra.</string>
     <string name="onb_promise_unified">Antso, SMS ary mpifandray miaraka</string>
     <string name="onb_promise_unified_text">Tantara iraisana ho an\'ny olona tsirairay.</string>
     <string name="onb_promise_ussd">Kaody USSD sy mobile money</string>
@@ -261,7 +261,7 @@
     <string name="onb_dialer_point3">Azo atao foana ny antso vonjy maika.</string>
     <string name="onb_role_done">Vita.</string>
     <string name="onb_perms_title">Ny ilain\'i Finday</string>
-    <string name="onb_perms_text">Samy manana ny asany ny fidirana tsirairay. Tsy misy mivoaka ny finday.</string>
+    <string name="onb_perms_text">Samy manana ny asany ny fidirana tsirairay. Mijanona ao amin\'ny finday ireo angona ireo raha tsy alefanao ny asa Internet.</string>
     <string name="onb_perm_sim">Karatra SIM</string>
     <string name="onb_perm_sim_text">Mba hisafidianana ny SIM ho an\'ny antso na SMS.</string>
     <string name="onb_perm_missing">Tsy nomena</string>
@@ -326,7 +326,7 @@
     <string name="backup_auto_failed_text">Tsy azo idirana intsony ny lahatahiry fitahirizana. Safidio indray ao amin\'ny Fandrindrana, Tahiry.</string>
     <string name="set_update_section">Fanavaozana</string>
     <string name="set_update_auto">Mitady dikan-teny vaovao</string>
-    <string name="set_update_auto_text">Fifandraisana tokana ataon\'i Finday : indray mandeha isan\'andro, mamaky ny laharan\'ny dikan-teny farany ao amin\'ny GitHub izy. Tsy misy angona alefa.</string>
+    <string name="set_update_auto_text">Indray mandeha isan\'andro, mamaky ny laharan\'ny dikan-teny farany ao amin\'ny GitHub i Finday. Tsy misy angona momba anao alefa.</string>
     <string name="set_update_now">Mitady izao</string>
     <string name="set_update_checking">Mitady</string>
     <string name="set_update_uptodate">Vaovao i Finday (%1$s)</string>

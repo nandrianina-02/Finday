@@ -87,6 +87,11 @@ data class Settings(
     val autoBackupFolder: String = "",
     /** Thème sombre noir profond, économe sur les écrans AMOLED. */
     val pureBlack: Boolean = false,
+    /**
+     * Animations Noto des émojis, téléchargées sur fonts.gstatic.com : désactivées par défaut,
+     * pour qu'aucune requête ne parte vers Google sans choix de la personne (politique de confidentialité).
+     */
+    val animationsEmojisGoogle: Boolean = false,
     /** Vérification des nouvelles versions : seule connexion de Finday, désactivée par défaut. */
     val updateCheck: Boolean = false,
     /** Date de la dernière vérification de mise à jour. */
@@ -151,6 +156,7 @@ class Preferences(private val context: Context) {
         val autoBackupDays = intPreferencesKey("auto_backup_days")
         val autoBackupFolder = stringPreferencesKey("auto_backup_folder")
         val pureBlack = booleanPreferencesKey("pure_black")
+        val animationsEmojisGoogle = booleanPreferencesKey("animations_emojis_google")
         val updateCheck = booleanPreferencesKey("update_check")
         val lastUpdateCheck = longPreferencesKey("last_update_check")
         val rechargeYas = stringPreferencesKey("recharge_yas")
@@ -196,6 +202,7 @@ class Preferences(private val context: Context) {
                 autoBackupDays = p[K.autoBackupDays] ?: d.autoBackupDays,
                 autoBackupFolder = p[K.autoBackupFolder] ?: d.autoBackupFolder,
                 pureBlack = p[K.pureBlack] ?: d.pureBlack,
+                animationsEmojisGoogle = p[K.animationsEmojisGoogle] ?: d.animationsEmojisGoogle,
                 updateCheck = p[K.updateCheck] ?: d.updateCheck,
                 lastUpdateCheck = p[K.lastUpdateCheck] ?: d.lastUpdateCheck,
                 rechargeYas = p[K.rechargeYas] ?: d.rechargeYas,
@@ -244,6 +251,7 @@ class Preferences(private val context: Context) {
     suspend fun setAutoBackupDays(v: Int) = context.dataStore.edit { it[K.autoBackupDays] = v }
     suspend fun setAutoBackupFolder(v: String) = context.dataStore.edit { it[K.autoBackupFolder] = v }
     suspend fun setPureBlack(v: Boolean) = context.dataStore.edit { it[K.pureBlack] = v }
+    suspend fun setAnimationsEmojisGoogle(v: Boolean) = context.dataStore.edit { it[K.animationsEmojisGoogle] = v }
     suspend fun setUpdateCheck(v: Boolean) = context.dataStore.edit { it[K.updateCheck] = v }
     suspend fun setLastUpdateCheck(v: Long) = context.dataStore.edit { it[K.lastUpdateCheck] = v }
     suspend fun setRechargeYas(v: String) = context.dataStore.edit { it[K.rechargeYas] = v }
