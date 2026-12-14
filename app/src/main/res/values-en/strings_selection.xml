@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Menu d'un message : entrée dans la sélection de plusieurs messages -->
+    <string name="msg_selectionner">Select</string>
+</resources>

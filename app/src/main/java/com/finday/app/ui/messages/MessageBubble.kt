@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.ContactPage
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -197,7 +198,7 @@ internal fun MessageItem(
     /** Sélection de messages en cours : un toucher choisit le message au lieu d'agir. */
     selectionActive: Boolean = false,
     selectionne: Boolean = false,
-    /** Ajoute ou retire ce message de la sélection ; null : pas de sélection, l'appui long ouvre le menu. */
+    /** Ajoute ou retire ce message de la sélection ; null : pas de sélection possible (pas d'entrée « Sélectionner »). */
     onSelectionner: (() -> Unit)? = null,
     /** Menu du message demandé depuis la barre de sélection (« Plus d'options »). */
     menuDemande: Boolean = false,
@@ -211,11 +212,12 @@ internal fun MessageItem(
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
-    // Appui long : vibration puis sélection du message (barre d'actions en haut) ;
-    // sans sélection possible, menu du message (copier, partager, supprimer).
+    // Appui long : vibration puis menu du message (réactions, répondre, copier…, et
+    // « Sélectionner » pour choisir plusieurs messages). Une sélection déjà en cours
+    // coche ou décoche simplement le message, comme le toucher.
     val ouvrirMenu: () -> Unit = {
         haptics.longPress()
-        if (onSelectionner != null) onSelectionner() else menu = true
+        if (selectionActive && onSelectionner != null) onSelectionner() else menu = true
     }
     // Toucher simple : ne fait rien hors sélection (les liens ont leur propre toucher).
     val toucher: () -> Unit = { if (selectionActive) onSelectionner?.invoke() }
@@ -519,6 +521,17 @@ internal fun MessageItem(
                         onDetails()
                     },
                 )
+                // Entrée dans la sélection de plusieurs messages, ce message déjà choisi.
+                if (onSelectionner != null && !selectionActive) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.msg_selectionner)) },
+                        leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) },
+                        onClick = {
+                            menu = false
+                            onSelectionner()
+                        },
+                    )
+                }
             }
         }
 
