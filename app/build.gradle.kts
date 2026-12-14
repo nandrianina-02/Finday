@@ -166,6 +166,7 @@ dependencies {
     implementation(libs.androidx.credentials.play.services)
     // AuthorizationClient (Google Identity) : accès au dossier privé de Finday sur Drive pour la sauvegarde en ligne.
     implementation(libs.play.services.auth)
+    implementation(libs.play.services.auth.api.phone)
     implementation(libs.googleid)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
