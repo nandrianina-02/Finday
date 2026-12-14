@@ -1,10 +1,20 @@
 package com.finday.app.unichat
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
+import com.finday.app.Channels
+import com.finday.app.MainActivity
+import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.log.Journal
 import kotlinx.coroutines.Dispatchers
@@ -35,10 +45,14 @@ class InternetActionReceiver : BroadcastReceiver() {
                         val parti = c.internet.repondreEnArrierePlan(utilisateur, groupe, texte)
                         Journal.event("internet_reponse_notification", if (parti) "envoyee" else "refusee")
                         // Réponse partie : la notification se retire, sans quoi Android l'afficherait en attente.
-                        // Refusée (déconnecté, clés absentes), elle reste pour qu'on puisse ouvrir la conversation.
-                        if (parti) NotificationManagerCompat.from(context).cancel(identifiant)
+                        if (parti) {
+                            NotificationManagerCompat.from(context).cancel(identifiant)
+                        } else {
+                            signalerEchec(context, identifiant, utilisateur, groupe)
+                        }
                     } catch (e: Exception) {
                         Journal.error("internet_reponse_notification", e)
+                        signalerEchec(context, identifiant, utilisateur, groupe)
                     } finally {
                         enCours.finish()
                     }
@@ -57,6 +71,52 @@ class InternetActionReceiver : BroadcastReceiver() {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Réponse refusée (déconnecté, clés absentes) ou en erreur : tant que la notification
+     * n'est pas republiée, Android garde l'indicateur d'envoi sous la saisie et l'utilisateur
+     * croit le message parti. On la remplace par un échec explicite, sans le texte saisi
+     * (CDC 17), qui ouvre la conversation pour réessayer (CDC 22 : signalé, jamais simulé).
+     */
+    @SuppressLint("MissingPermission")
+    private fun signalerEchec(context: Context, identifiant: Int, utilisateur: String?, groupe: String?) {
+        val autorise = (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!autorise) {
+            // Sans droit de publier, au moins retirer la notification : l'indicateur ne tourne plus.
+            runCatching { NotificationManagerCompat.from(context).cancel(identifiant) }
+            return
+        }
+        runCatching {
+            val adresse = if (groupe != null) {
+                AdresseInterne.groupe(groupe)
+            } else {
+                com.finday.app.appels.NotificationsAppel.adresseConversation(context, utilisateur.orEmpty())
+            }
+            val ouvrir = PendingIntent.getActivity(
+                context,
+                identifiant,
+                MainActivity.groupIntent(context, adresse),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notification = NotificationCompat.Builder(context, Channels.MESSAGES)
+                // Même identifiant que la notification d'origine : elle est remplacée sans nouveau son.
+                .setOnlyAlertOnce(true)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.finday_bleu))
+                .setContentTitle(context.getString(R.string.internet_reponse_echec_titre))
+                .setContentText(context.getString(R.string.internet_reponse_echec_texte))
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setContentIntent(ouvrir)
+                .setAutoCancel(true)
+                .build()
+            NotificationManagerCompat.from(context).notify(identifiant, notification)
+        }.onFailure { e ->
+            Journal.error("internet_reponse_echec", e)
+            runCatching { NotificationManagerCompat.from(context).cancel(identifiant) }
         }
     }
 }

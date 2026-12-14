@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Réponse depuis la notification d'un message Internet, refusée ou en erreur. -->
+    <string name="internet_reponse_echec_titre">Réponse non envoyée</string>
+    <string name="internet_reponse_echec_texte">Votre réponse n\'est pas partie. Touchez pour ouvrir la conversation et réessayer.</string>
+</resources>

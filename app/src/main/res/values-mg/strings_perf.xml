@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="internet_reponse_echec_titre">Tsy lasa ny valiny</string>
+    <string name="internet_reponse_echec_texte">Tsy lasa ny valinao. Tsindrio raha hanokatra ny resaka sy hanandrana indray.</string>
+</resources>
