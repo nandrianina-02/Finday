@@ -19,12 +19,16 @@ import com.finday.app.data.contacts.ContactsRepository
 import com.finday.app.unichat.donnees.normaliserTelephone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,6 +36,17 @@ import kotlin.random.Random
 
 /** Délai laissé au SMS de vérification pour arriver ; au-delà, l'écran de saisie du code reste ouvert. */
 private const val ATTENTE_CODE = 3 * 60_000L
+
+/** Relecture de secours de la boîte de réception pendant l'attente du code. */
+private const val RELECTURE_BOITE = 4_000L
+
+/** Un signal toutes les [ms] millisecondes. */
+private fun tic(ms: Long) = flow {
+    while (true) {
+        delay(ms)
+        emit(Unit)
+    }
+}
 
 /**
  * Activation de la messagerie Internet en un seul geste. Le consentement
@@ -134,15 +149,26 @@ class ActivationAuto(
     }
 
 
-    /** Code lu dans le SMS de vérification, ou null s'il n'arrive pas à temps (saisie manuelle). */
-    private suspend fun attendreCode(depuis: Long): String? {
-        if (!Perms.granted(context, Perms.SMS_READ)) return null
-        return withTimeoutOrNull(ATTENTE_CODE) {
-            context.contentResolver.changes(Telephony.Sms.Inbox.CONTENT_URI)
-                .map { withContext(Dispatchers.IO) { codeRecu(context, depuis) } }
-                .filterNotNull()
-                .first()
+    /**
+     * Code du SMS de vérification, ou null s'il n'arrive pas à temps. Il vient
+     * d'abord du récepteur de SMS, à l'instant de la réception
+     * ([CodesVerification]), ou de la saisie de la personne dans les cases ;
+     * la boîte de réception est relue en secours (changement signalé, ou
+     * toutes les quelques secondes), car tous les téléphones ne signalent pas
+     * l'arrivée d'un SMS aux observateurs de la boîte.
+     */
+    private suspend fun attendreCode(depuis: Long): String? = withTimeoutOrNull(ATTENTE_CODE) {
+        val recus = CodesVerification.dernier.map { CodesVerification.aPrendre(it, depuis) }
+        val boite = if (Perms.granted(context, Perms.SMS_READ)) {
+            merge(context.contentResolver.changes(Telephony.Sms.CONTENT_URI), tic(RELECTURE_BOITE))
+                .map {
+                    withContext(Dispatchers.IO) { codeRecu(context, depuis) }
+                        ?.takeIf { CodesVerification.consommer(it) }
+                }
+        } else {
+            emptyFlow()
         }
+        merge(recus, boite).filterNotNull().first()
     }
 
     /**

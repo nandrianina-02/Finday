@@ -11,6 +11,8 @@ import com.finday.app.core.log.Journal
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.block.BlockRepository
 import com.finday.app.sync.MoteurSync
+import com.finday.app.unichat.CodesVerification
+import com.finday.app.unichat.EtatCompte
 import com.finday.app.widget.FindayWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,6 +27,25 @@ import kotlinx.coroutines.launch
  * contenu, voir [LockedReception].
  */
 class SmsDeliverReceiver : BroadcastReceiver() {
+
+    /**
+     * Écran de vérification fermé : le code reçu est vérifié tout de suite.
+     * L'activation en un geste lit le code elle-même ; l'écran ouvert aussi,
+     * et [CodesVerification.consommer] empêche un double envoi.
+     */
+    private fun verifierEnArrierePlan(context: Context, code: String) {
+        val c = context.app
+        // L'activation en un geste et l'écran de saisie visible prennent le code eux-mêmes.
+        if (c.activation.enCours.value || CodesVerification.ecranVisible) return
+        val etat = c.internet.etat.value
+        if (etat !is EtatCompte.NumeroEnVerification && etat !is EtatCompte.CodeEnvoye) return
+        if (!CodesVerification.consommer(code)) return
+        c.scope.launch {
+            runCatching {
+                if (etat is EtatCompte.NumeroEnVerification) c.internet.verifierNumero(code) else c.internet.verifierCode(code)
+            }
+        }
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
@@ -50,6 +71,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     val uri = c.sms.insertIncoming(adresse, corps, System.currentTimeMillis(), envoi, sim)
                     // Le journal note l'événement, jamais l'expéditeur ni le contenu (CDC 17).
                     Journal.event("sms-recu", if (uri != null) "enregistré" else "non enregistré")
+                    // Code de vérification du compte Internet : transmis dès la réception, sans attendre
+                    // que la personne ouvre le message. Jamais journalisé (CDC 17).
+                    CodesVerification.signaler(corps)?.let { code -> verifierEnArrierePlan(context, code) }
                     val fil = uri?.let { c.sms.threadIdOf(it) }?.takeIf { it > 0 } ?: c.sms.threadIdFor(listOf(adresse))
                     val reglages = c.prefs.current()
                     when {

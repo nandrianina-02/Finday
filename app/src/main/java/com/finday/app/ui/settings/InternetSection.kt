@@ -90,6 +90,12 @@ import com.finday.app.sync.EtatSync
 import com.finday.app.unichat.donnees.EtatChiffrement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlinx.coroutines.flow.merge
+import com.finday.app.core.ui.ChampCode
+import com.finday.app.unichat.CodesVerification
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1102,8 +1108,11 @@ private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvo
 }
 
 /**
- * Saisie du code reçu par SMS. Finday étant l'application SMS, elle le lit
- * elle-même dans le message qui arrive : l'utilisateur n'a rien à taper.
+ * Saisie du code reçu par SMS. Finday étant l'application SMS, elle le reçoit
+ * elle-même : le récepteur le transmet dès l'arrivée du message
+ * ([CodesVerification]), sans qu'il faille l'ouvrir, et les cases se
+ * remplissent seules. La boîte de réception est relue en secours. Si rien
+ * n'est détecté, la personne tape ou colle le code dans les cases.
  */
 @Composable
 private fun AttenteSms(
@@ -1120,48 +1129,108 @@ private fun AttenteSms(
     val demandeSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         autorise = Perms.granted(context, Perms.SMS_READ)
     }
-    // Un nouvel envoi repart d'une page blanche : minuteur, SMS attendus et essai de lecture.
+    // Un nouvel envoi repart d'une page blanche : minuteur, SMS attendus, cases et essai de lecture.
     var envoi by remember { mutableIntStateOf(0) }
     var expire by remember { mutableStateOf(false) }
     var lu by remember { mutableStateOf(false) }
+    var detecte by remember { mutableStateOf(false) }
+    var saisie by remember(numero, envoi) { mutableStateOf("") }
     var depuis by remember { mutableLongStateOf(System.currentTimeMillis() - 60_000L) }
     LaunchedEffect(numero, envoi) {
         expire = false
         lu = false
+        detecte = false
         delay(DELAI_SMS)
         expire = true
     }
+    // Code détecté : il remplit les cases et, sauf si l'activation en un geste
+    // s'en charge déjà, part aussitôt à la vérification. Il n'est jamais
+    // journalisé (CDC 17) ; s'il a déjà été vérifié en arrière-plan par le
+    // récepteur, consommer() évite de l'envoyer une seconde fois.
+    val onCodeActuel by rememberUpdatedState(onCode)
+    fun recu(code: String) {
+        detecte = true
+        saisie = code
+        if (lectureAuto && !lu && CodesVerification.consommer(code)) {
+            lu = true
+            onCodeActuel(code)
+        }
+    }
+    // Tant que l'écran est visible, c'est lui qui vérifie le code (et affiche un
+    // éventuel refus) ; caché, il laisse le récepteur vérifier en arrière-plan.
+    LifecycleStartEffect(Unit) {
+        CodesVerification.ecranAffiche()
+        onStopOrDispose { CodesVerification.ecranMasque() }
+    }
+    val dernier by CodesVerification.dernier.collectAsStateWithLifecycle()
+    LaunchedEffect(dernier, depuis) {
+        val r = dernier ?: return@LaunchedEffect
+        if (!r.manuel && r.recuLe >= depuis) recu(r.code)
+    }
     LaunchedEffect(numero, lectureAuto, autorise, envoi) {
-        if (!lectureAuto || !autorise) return@LaunchedEffect
-        context.contentResolver.changes(Telephony.Sms.Inbox.CONTENT_URI).collectLatest {
-            val code = withContext(Dispatchers.IO) { codeRecu(context, depuis) }
-            // Jamais affiché ni journalisé : il part directement à la vérification (CDC 17).
-            if (code != null && !lu) {
-                lu = true
-                onCode(code)
+        if (!autorise) return@LaunchedEffect
+        val releve = flow {
+            while (true) {
+                delay(RELECTURE_BOITE)
+                emit(Unit)
             }
+        }
+        merge(context.contentResolver.changes(Telephony.Sms.CONTENT_URI), releve).collectLatest {
+            if (detecte) return@collectLatest
+            val code = withContext(Dispatchers.IO) { codeRecu(context, depuis) } ?: return@collectLatest
+            recu(code)
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         Text(stringResource(R.string.internet_code_sent, PhoneNumbers.pretty(numero)), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(16.dp))
+        ChampCode(
+            valeur = saisie,
+            onValeur = { saisie = it },
+            description = stringResource(R.string.code_sms_champ),
+            enabled = !enCours,
+            erreur = erreur != null,
+            onComplet = { code ->
+                // Saisie manuelle : pendant l'activation en un geste, c'est elle
+                // qui attend le code ; sinon il part directement à la vérification.
+                lu = true
+                if (lectureAuto) onCode(code) else CodesVerification.saisir(code)
+            },
+        )
         Spacer(Modifier.height(12.dp))
         val bloque = erreur != null || (expire && !enCours)
-        if (!autorise) {
-            Text(stringResource(R.string.internet_sms_permission), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { demandeSms.launch(Perms.SMS_READ) }) { Text(stringResource(R.string.internet_sms_permission_action)) }
-        } else if (bloque) {
+        if (bloque) {
             Text(
                 erreur ?: stringResource(R.string.internet_code_not_arrived),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
+        } else if (detecte) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FindayLoader(size = 22.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.code_sms_detecte), style = MaterialTheme.typography.bodyMedium)
+            }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FindayLoader(size = 22.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.internet_waiting_sms), style = MaterialTheme.typography.bodyMedium)
             }
+            if (!enCours) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.code_sms_saisie),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (!autorise) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.internet_sms_permission), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { demandeSms.launch(Perms.SMS_READ) }) { Text(stringResource(R.string.internet_sms_permission_action)) }
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1182,6 +1251,9 @@ private fun AttenteSms(
 
 /** Délai laissé au SMS de vérification (le même que celui de l'activation en un geste). */
 private const val DELAI_SMS = 3 * 60_000L
+
+/** Relecture de secours de la boîte de réception pendant l'attente du code. */
+private const val RELECTURE_BOITE = 4_000L
 
 @Composable
 private fun ChoixNom(enCours: Boolean, erreur: String?, onValider: (String, String) -> Unit) {

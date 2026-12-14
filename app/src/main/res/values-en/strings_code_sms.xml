@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Saisie du code de vérification reçu par SMS, en six cases. -->
+    <string name="code_sms_champ">6-digit code received by SMS</string>
+    <string name="code_sms_detecte">Code detected automatically, verifying…</string>
+    <string name="code_sms_saisie">If the code is not detected, type or paste it into the boxes.</string>
+</resources>
