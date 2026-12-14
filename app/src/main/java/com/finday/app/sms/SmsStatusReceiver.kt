@@ -14,7 +14,7 @@ import com.finday.app.sync.MoteurSync
 /**
  * Retours d'envoi et de remise d'un SMS (CDC 7, 9). Un message découpé en
  * plusieurs parties est marqué échoué dès qu'une partie échoue, et envoyé
- * quand la dernière partie l'est.
+ * seulement quand toutes ses parties l'ont été ([SuiviParties]).
  */
 class SmsStatusReceiver : BroadcastReceiver() {
 
@@ -25,16 +25,18 @@ class SmsStatusReceiver : BroadcastReceiver() {
         val total = intent.getIntExtra(EXTRA_TOTAL, 1)
         when (intent.action) {
             ACTION_SENT -> {
-                if (resultCode == Activity.RESULT_OK) {
-                    if (part == total - 1) {
-                        container.sms.updateMessage(uri, ContentValues().apply {
-                            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-                        })
+                val reussie = resultCode == Activity.RESULT_OK
+                if (!reussie) Journal.event("envoi-sms", "échec code $resultCode")
+                val essai = intent.getLongExtra(EXTRA_ESSAI, 0L)
+                when (suivre(context, uri.toString(), essai, part, total, reussie)) {
+                    SuiviParties.Decision.MARQUER_ENVOYE -> container.sms.updateMessage(uri, ContentValues().apply {
+                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                    })
+                    SuiviParties.Decision.MARQUER_ECHOUE -> {
+                        container.smsSender.markFailed(uri, resultCode)
+                        container.messageNotifier.notifySendFailed(uri)
                     }
-                } else {
-                    Journal.event("envoi-sms", "échec code $resultCode")
-                    container.smsSender.markFailed(uri, resultCode)
-                    container.messageNotifier.notifySendFailed(uri)
+                    SuiviParties.Decision.RIEN -> Unit
                 }
             }
             ACTION_DELIVERED -> {
@@ -58,7 +60,35 @@ class SmsStatusReceiver : BroadcastReceiver() {
         MoteurSync.declencher(context)
     }
 
+    /**
+     * État des parties gardé sur disque (écriture synchrone) : un échec sur la
+     * première partie doit encore compter si le processus est tué avant le
+     * retour de la dernière. On n'y garde que l'adresse interne du message
+     * (« content://sms/… »), jamais son texte ni son destinataire (CDC 17).
+     */
+    private fun suivre(context: Context, cle: String, essai: Long, part: Int, total: Int, reussie: Boolean): SuiviParties.Decision =
+        synchronized(VERROU) {
+            val prefs = context.getSharedPreferences(FICHIER, Context.MODE_PRIVATE)
+            val r = SuiviParties.appliquer(SuiviParties.decoder(prefs.getString(cle, null)), essai, part, total, reussie)
+            val edition = prefs.edit()
+            if (r.etat == null) edition.remove(cle) else edition.putString(cle, r.etat.encoder())
+            // Les envois échoués ou jamais conclus ne s'accumulent pas indéfiniment.
+            val limite = System.currentTimeMillis() - CONSERVATION
+            prefs.all.forEach { (k, v) ->
+                if (k != cle) {
+                    val e = SuiviParties.decoder(v as? String)
+                    if (e == null || e.essai < limite) edition.remove(k)
+                }
+            }
+            edition.commit()
+            r.decision
+        }
+
     companion object {
+        private const val FICHIER = "finday_envoi_parties"
+        private const val CONSERVATION = 7 * 86_400_000L
+        private val VERROU = Any()
+        const val EXTRA_ESSAI = "essai"
         const val ACTION_SENT = "com.finday.app.SMS_SENT"
         const val ACTION_DELIVERED = "com.finday.app.SMS_DELIVERED"
         const val EXTRA_PART = "part"

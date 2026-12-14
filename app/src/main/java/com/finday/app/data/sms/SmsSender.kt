@@ -91,9 +91,11 @@ class SmsSender(private val context: Context, private val sms: SmsRepository) {
         val total = parts.size
         val sent = ArrayList<PendingIntent>(total)
         val delivered = ArrayList<PendingIntent>(total)
+        // Identifie cet essai : les retours tardifs d'un essai précédent du même message ne s'y mêlent pas.
+        val essai = System.currentTimeMillis()
         for (i in 0 until total) {
-            sent += statusIntent(SmsStatusReceiver.ACTION_SENT, uri, i, total)
-            delivered += statusIntent(SmsStatusReceiver.ACTION_DELIVERED, uri, i, total)
+            sent += statusIntent(SmsStatusReceiver.ACTION_SENT, uri, i, total, essai)
+            delivered += statusIntent(SmsStatusReceiver.ACTION_DELIVERED, uri, i, total, essai)
         }
         if (total > 1) {
             sm.sendMultipartTextMessage(address, null, parts, sent, delivered)
@@ -102,11 +104,12 @@ class SmsSender(private val context: Context, private val sms: SmsRepository) {
         }
     }
 
-    private fun statusIntent(action: String, uri: Uri?, part: Int, total: Int): PendingIntent {
+    private fun statusIntent(action: String, uri: Uri?, part: Int, total: Int, essai: Long): PendingIntent {
         val i = Intent(context, SmsStatusReceiver::class.java)
             .setAction(action)
             .putExtra(SmsStatusReceiver.EXTRA_PART, part)
             .putExtra(SmsStatusReceiver.EXTRA_TOTAL, total)
+            .putExtra(SmsStatusReceiver.EXTRA_ESSAI, essai)
         uri?.let { i.data = it }
         return PendingIntent.getBroadcast(
             context, requetes.incrementAndGet(), i,
