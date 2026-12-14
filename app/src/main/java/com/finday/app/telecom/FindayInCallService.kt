@@ -5,7 +5,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.finday.app.core.prefs.Settings as Reglages
 import com.finday.app.R
@@ -48,8 +48,16 @@ class FindayInCallService : InCallService() {
     /** Réglages de blocage gardés en mémoire : la décision se prend avant la sonnerie. */
     private var reglages: Reglages? = null
 
+    private companion object {
+        /** Au-delà, l'appel sonne : mieux vaut un appel indésirable qu'un appel attendu perdu. */
+        const val DELAI_DECISION = 2_000L
+    }
+
     /** Appels refusés d'office : ils ne passent ni par l'écran ni par le résumé de fin. */
     private val refuses = mutableSetOf<Int>()
+
+    /** Appels entrants dont la décision de blocage n'est pas encore prise (fil principal seulement). */
+    private val enExamen = mutableSetOf<Int>()
 
     override fun onCreate() {
         super.onCreate()
@@ -79,13 +87,28 @@ class FindayInCallService : InCallService() {
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         if (autogere(call)) return
-        motifDeRefus(call)?.let { motif ->
-            refuses += System.identityHashCode(call)
-            runCatching { call.reject(false, null) }
-            Journal.event("appel", "refusé d'office")
-            app.callNotifier.notifyRefused(motif)
-            return
+        val id = System.identityHashCode(call)
+        enExamen += id
+        // Le fil principal n'est jamais bloqué : quand réglages, blocages et
+        // répertoire sont déjà en mémoire, la coroutine (Main.immediate) décide
+        // sans se suspendre, donc avant toute sonnerie. Au démarrage à froid, elle
+        // attend leur lecture, bornée par DELAI_DECISION, puis laisse sonner.
+        portee.launch {
+            val motif = withTimeoutOrNull(DELAI_DECISION) { motifDeRefus(call) }
+            // Appel raccroché par l'appelant pendant l'examen : plus rien à montrer.
+            if (!enExamen.remove(id)) return@launch
+            if (motif != null) {
+                refuses += id
+                runCatching { call.reject(false, null) }
+                Journal.event("appel", "refusé d'office")
+                app.callNotifier.notifyRefused(motif)
+                return@launch
+            }
+            accueillir(call)
         }
+    }
+
+    private fun accueillir(call: Call) {
         CallManager.add(call)
         Journal.event("appel", "ajout")
         update()
@@ -103,7 +126,10 @@ class FindayInCallService : InCallService() {
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
         if (autogere(call)) return
-        if (refuses.remove(System.identityHashCode(call))) return
+        val id = System.identityHashCode(call)
+        // Terminé avant la fin de l'examen : jamais ajouté, rien à retirer.
+        if (enExamen.remove(id)) return
+        if (refuses.remove(id)) return
         CallManager.remove(call)
         Journal.event("appel", "fin")
         update()
@@ -127,23 +153,31 @@ class FindayInCallService : InCallService() {
      * l'avis de refus, ou null pour laisser sonner. Un numéro d'urgence n'est
      * jamais refusé, et un appel sortant jamais concerné.
      */
-    private fun motifDeRefus(call: Call): String? {
+    private suspend fun motifDeRefus(call: Call): String? {
         if (CallManager.stateOf(call) != Call.STATE_RINGING) return null
         val d = call.details ?: return null
         val numero = d.handle?.schemeSpecificPart.orEmpty()
         val masque = d.handlePresentation != TelecomManager.PRESENTATION_ALLOWED || numero.isBlank()
         if (!masque && estUrgence(numero)) return null
-        val s = reglages ?: runBlocking { withTimeoutOrNull(300) { app.prefs.current() } } ?: Reglages()
+        val s = reglages ?: withContext(Dispatchers.IO) { app.prefs.current() }
         return when {
             masque -> if (s.blockHiddenCalls) getString(R.string.common_private_number) else null
-            app.blocks.isBlockedLocally(numero) -> PhoneNumbers.pretty(numero)
-            s.blockUnknownCalls -> {
-                val index = app.contacts.index.value
-                // Sans accès au répertoire, on ne sait pas qui est inconnu : on laisse sonner.
-                if (!index.isEmpty && index.find(numero) == null) PhoneNumbers.pretty(numero) else null
-            }
+            app.blocks.estBloqueParFinday(numero) -> PhoneNumbers.pretty(numero)
+            // Sans accès au répertoire (estConnu null), on ne sait pas qui est inconnu : on laisse sonner.
+            s.blockUnknownCalls -> if (estInconnu(numero)) PhoneNumbers.pretty(numero) else null
             else -> null
         }
+    }
+
+    /**
+     * L'index en mémoire suffit quand il connaît le numéro ; sinon on interroge
+     * le répertoire directement : au démarrage à froid l'index peut être vide ou
+     * avoir été lu avant le premier déverrouillage, ce qui faisait laisser
+     * sonner tous les inconnus.
+     */
+    private suspend fun estInconnu(numero: String): Boolean {
+        if (app.contacts.index.value.find(numero) != null) return false
+        return app.contacts.estConnu(numero) == false
     }
 
     private fun estUrgence(numero: String): Boolean = runCatching {

@@ -15,6 +15,10 @@ import com.finday.app.core.util.changes
 import com.finday.app.core.util.long
 import com.finday.app.core.util.safeQuery
 import com.finday.app.core.util.str
+import com.finday.app.core.log.Journal
+import com.finday.app.core.system.Deverrouillage
+import kotlinx.coroutines.delay
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -43,16 +47,46 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
 
     /**
      * Copie en mémoire des blocages propres à Finday. Le service d'appel doit
-     * décider avant la sonnerie, sans attendre une lecture de la base.
+     * décider avant la sonnerie, sans attendre une lecture de la base. Null tant
+     * qu'elle n'a pas été lue : une liste vide ne veut pas dire « rien de bloqué »
+     * quand la base était encore illisible (processus lancé avant le premier
+     * déverrouillage par un SMS, CDC 19).
      */
     @Volatile
-    private var cache: List<LocalBlock> = emptyList()
+    private var cache: List<LocalBlock>? = null
 
     init {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { db.localBlocks().observeAll().collect { cache = it } }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { suivreBlocages() }
+    }
+
+    /**
+     * Abonnement à la table des blocages, repris après un échec. Avant le premier
+     * déverrouillage, Room ne peut pas ouvrir la base : on attend le déverrouillage
+     * puis on relit, au lieu de garder une copie vide pour toute la vie du processus.
+     */
+    private suspend fun suivreBlocages() {
+        var attente = 1_000L
+        while (true) {
+            try {
+                db.localBlocks().observeAll().collect { cache = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Journal.error("blocage_liste", e)
+            }
+            Deverrouillage.attendre(context)
+            // Une base qui reste illisible une fois déverrouillé (disque plein,
+            // fichier abîmé) ne doit pas faire tourner la boucle à vide.
+            delay(attente)
+            attente = (attente * 2).coerceAtMost(60_000L)
         }
     }
+
+    /** Blocages propres à Finday : la copie en mémoire si elle est prête, sinon une lecture directe. */
+    private suspend fun blocagesLocaux(): List<LocalBlock>? =
+        cache ?: withContext(Dispatchers.IO) {
+            runCatching { db.localBlocks().all() }.getOrNull()?.also { if (cache == null) cache = it }
+        }
 
     fun canUseSystem(): Boolean =
         runCatching { BlockedNumberContract.canCurrentUserBlockNumbers(context) }.getOrDefault(false)
@@ -86,24 +120,19 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
 
     suspend fun isBlocked(address: String?): Boolean = withContext(Dispatchers.IO) {
         if (address.isNullOrBlank()) return@withContext false
-        val key = PhoneNumbers.key(address)
-        val locaux = db.localBlocks().all()
-        if (locaux.any { it.addressKey == key }) return@withContext true
-        if (locaux.any { it.addressKey.startsWith(PREFIX) && matchesPrefix(address, it.addressKey.removePrefix(PREFIX)) }) return@withContext true
+        if (correspond(address, db.localBlocks().all())) return@withContext true
         if (canUseSystem()) runCatching { BlockedNumberContract.isBlocked(context, address) }.getOrDefault(false) else false
     }
 
     /**
-     * Décision immédiate pour un appel entrant, sur la copie en mémoire : numéro
-     * bloqué par Finday ou préfixe bloqué. Le blocage système, lui, est déjà
-     * appliqué par Android avant que l'appel n'arrive à Finday.
+     * Décision pour un appel entrant : numéro bloqué par Finday ou préfixe
+     * bloqué. Le blocage système, lui, est déjà appliqué par Android avant que
+     * l'appel n'arrive à Finday. Sans suspension quand la copie en mémoire est
+     * prête ; sinon une lecture de la base (démarrage à froid).
      */
-    fun isBlockedLocally(address: String?): Boolean {
+    suspend fun estBloqueParFinday(address: String?): Boolean {
         if (address.isNullOrBlank()) return false
-        val key = PhoneNumbers.key(address)
-        return cache.any { b ->
-            if (b.addressKey.startsWith(PREFIX)) matchesPrefix(address, b.addressKey.removePrefix(PREFIX)) else b.addressKey == key
-        }
+        return correspond(address, blocagesLocaux().orEmpty())
     }
 
     /** Bloque tous les numéros commençant par [prefix] (« +225 », « 0261 »…). */
@@ -181,6 +210,14 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
             }
             val sansPlus = p.removePrefix("+")
             return formes.any { it.startsWith(p) || (p.startsWith("+") && it.startsWith(sansPlus) && !it.startsWith("0")) }
+        }
+
+        /** Le numéro figure-t-il dans les blocages locaux, en entier ou par préfixe ? */
+        fun correspond(address: String, blocages: List<LocalBlock>): Boolean {
+            val key = PhoneNumbers.key(address)
+            return blocages.any { b ->
+                if (b.addressKey.startsWith(PREFIX)) matchesPrefix(address, b.addressKey.removePrefix(PREFIX)) else b.addressKey == key
+            }
         }
 
         fun matchesSpam(body: String?, words: Collection<String>): Boolean {

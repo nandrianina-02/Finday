@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="donnees_rapide_arrive">On my way.</string>
+    <string name="donnees_rapide_rappelle">I\'ll call you right back.</string>
+    <string name="donnees_rapide_merci">OK, thanks.</string>
+    <string name="donnees_rapide_occupe">I can\'t answer right now.</string>
+    <string name="donnees_modele_en_route">I\'m on my way, I\'ll be there in 10 minutes.</string>
+    <string name="donnees_modele_rappeler">Can you call me back when you have a moment?</string>
+    <string name="donnees_rejet_rappelle">I can\'t answer, I\'ll call you back.</string>
+    <string name="donnees_rejet_reunion">I\'m in a meeting, text me.</string>
+    <string name="donnees_rejet_route">I\'m driving, I\'ll call you back later.</string>
+
+    <string name="donnees_recharge_reussie">Top-up successful</string>
+    <string name="donnees_recharge_refusee">Top-up refused by the operator</string>
+    <string name="donnees_recharge_recue">Operator reply received, not kept</string>
+</resources>

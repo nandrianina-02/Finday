@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Réponses rapides écrites à la création de la base, dans la langue du moment ; modifiables ensuite. -->
+    <string name="donnees_rapide_arrive">J\'arrive.</string>
+    <string name="donnees_rapide_rappelle">Je te rappelle tout de suite.</string>
+    <string name="donnees_rapide_merci">D\'accord, merci.</string>
+    <string name="donnees_rapide_occupe">Je ne peux pas répondre maintenant.</string>
+    <string name="donnees_modele_en_route">Je suis en route, j\'arrive dans 10 minutes.</string>
+    <string name="donnees_modele_rappeler">Peux-tu me rappeler quand tu as un moment ?</string>
+    <string name="donnees_rejet_rappelle">Je ne peux pas répondre, je te rappelle.</string>
+    <string name="donnees_rejet_reunion">Je suis en réunion, écris-moi.</string>
+    <string name="donnees_rejet_route">Je suis sur la route, je te rappelle plus tard.</string>
+
+    <!-- Historique des recharges : l'issue seule, jamais le texte de la réponse (CDC 17). -->
+    <string name="donnees_recharge_reussie">Recharge réussie</string>
+    <string name="donnees_recharge_refusee">Recharge refusée par l\'opérateur</string>
+    <string name="donnees_recharge_recue">Réponse de l\'opérateur reçue, non conservée</string>
+</resources>

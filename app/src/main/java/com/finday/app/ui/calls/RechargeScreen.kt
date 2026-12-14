@@ -109,6 +109,7 @@ import com.finday.app.core.db.RechargeJournal
 import com.finday.app.data.recharge.CardReader
 import com.finday.app.data.recharge.OffreYas
 import com.finday.app.core.log.Journal
+import com.finday.app.data.recharge.IssueRecharge
 import com.finday.app.data.recharge.RechargeCode
 import com.finday.app.data.recharge.ScanTimer
 import com.finday.app.data.recharge.StableReading
@@ -228,9 +229,11 @@ fun RechargeScreen() {
     }
 
     /**
-     * Historique des recharges : opérateur, type, date et réponse, jamais le code de la
-     * carte (CDC 17). Écrit dans la portée de l'application : une réponse qui arrive
-     * après la fermeture de l'écran est quand même gardée.
+     * Historique des recharges : opérateur, type, date et issue. Ni le code de la carte
+     * ni le texte de la réponse USSD (CDC 17, comme au clavier) : la réponse s'affiche
+     * à l'écran puis s'oublie, seule son issue ([IssueRecharge]) est gardée. Écrit dans
+     * la portée de l'application : une réponse qui arrive après la fermeture de
+     * l'écran est quand même notée.
      */
     fun noter(op: Operator, type: TypeRecharge, reponse: String?, offre: String = "") {
         val ligne = RechargeJournal(
@@ -238,7 +241,7 @@ fun RechargeScreen() {
             type = type.name,
             offre = offre,
             date = System.currentTimeMillis(),
-            reponse = reponse?.let { RechargeCode.reponseSansCode(it) }?.takeIf { it.isNotEmpty() },
+            reponse = IssueRecharge.classer(reponse),
         )
         c.scope.launch {
             runCatching {

@@ -15,6 +15,8 @@ import com.finday.app.data.sms.SmsSender
 import com.finday.app.sms.ScheduledSendReceiver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Message programmé tel qu'affiché : texte déchiffré. */
 data class Scheduled(
@@ -39,6 +41,11 @@ class ScheduledRepository(
     private val sender: SmsSender,
 ) {
     private val alarmes = context.getSystemService(AlarmManager::class.java)
+
+    private companion object {
+        /** Un seul envoi programmé à la fois dans le processus. */
+        val verrou = Mutex()
+    }
 
     fun observe(): Flow<List<Scheduled>> = db.scheduled().observeOpen().map { l -> l.mapNotNull(::lire) }
 
@@ -95,26 +102,42 @@ class ScheduledRepository(
         return envoyer(id)
     }
 
-    /** Appelé par l'alarme. Retourne vrai si l'envoi a été confié au réseau. */
-    suspend fun envoyer(id: Long): Boolean {
+    /**
+     * Appelé par l'alarme. Retourne vrai si l'envoi a été confié au réseau, ou
+     * s'il l'est déjà par un autre chemin : seul un échec réel doit être signalé.
+     */
+    suspend fun envoyer(id: Long): Boolean = verrou.withLock { envoyerSousVerrou(id) }
+
+    /**
+     * L'alarme et un changement d'heure (rearmAll) peuvent arriver ensemble : la
+     * lecture, l'envoi et la suppression n'étaient ni verrouillés ni atomiques, et
+     * le SMS partait deux fois. Le verrou sérialise les envois du processus, et
+     * la réservation en base ([com.finday.app.core.db.ScheduledDao.reserver])
+     * garantit qu'une entrée n'est prise qu'une fois.
+     */
+    private suspend fun envoyerSousVerrou(id: Long): Boolean {
         val m = db.scheduled().get(id) ?: return false
         if (m.state == "sent") return true
+        if (db.scheduled().reserver(id) == 0) return true
         val s = lire(m) ?: run {
-            db.scheduled().upsert(m.copy(state = "failed"))
+            db.scheduled().setState(id, "failed")
             return false
         }
-        val res = sender.send(s.addresses, s.text, s.subscriptionId)
-        val ok = res == SendResult.Queued
-        if (ok) db.scheduled().delete(id) else db.scheduled().upsert(m.copy(state = "failed"))
+        val ok = runCatching { sender.send(s.addresses, s.text, s.subscriptionId) }.getOrNull() == SendResult.Queued
+        if (ok) db.scheduled().delete(id) else db.scheduled().setState(id, "failed")
         Journal.event("envoi-programme", if (ok) "envoyé" else "échec")
         return ok
     }
 
     /** Après un redémarrage, les alarmes sont perdues : on les repose, et l'on envoie ce qui est en retard. */
-    suspend fun rearmAll() {
+    suspend fun rearmAll() = verrou.withLock {
+        // Sous le verrou, aucun envoi de ce processus n'est en cours : une entrée
+        // encore réservée vient d'un processus mort en plein envoi. On ne sait pas
+        // si le SMS est parti : il est montré en échec plutôt que renvoyé.
+        db.scheduled().envoisInterrompus()
         val maintenant = System.currentTimeMillis()
         db.scheduled().pending().forEach { m ->
-            if (m.at <= maintenant) envoyer(m.id) else armer(m.id, m.at)
+            if (m.at <= maintenant) envoyerSousVerrou(m.id) else armer(m.id, m.at)
         }
     }
 

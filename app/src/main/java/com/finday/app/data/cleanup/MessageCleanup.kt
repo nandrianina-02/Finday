@@ -54,6 +54,12 @@ object MessageCleanup {
         val limiteCodes = if (s.autoCleanOtpHours > 0) maintenant - s.autoCleanOtpHours * 3_600_000L else null
         val limitePromos = if (s.autoCleanPromoDays > 0) maintenant - s.autoCleanPromoDays * 86_400_000L else null
         val plusRecente = listOfNotNull(limiteCodes, limitePromos).maxOrNull() ?: return@withContext 0
+        // Sans répertoire lisible, chaque proche passerait pour un inconnu et ses
+        // messages pour des promotions : on ne supprime rien plutôt que de se tromper.
+        if (!c.contacts.canRead()) {
+            Journal.event("nettoyage", "répertoire illisible, rien supprimé")
+            return@withContext 0
+        }
 
         val importants = c.db.starred().all().map { it.key }.toSet()
         val epinglees = c.db.threadMeta().all().filter { it.pinned }.map { it.threadId }.toSet()
@@ -76,8 +82,9 @@ object MessageCleanup {
                 val date = cur.long(Telephony.Sms.DATE)
                 val cle = PhoneNumbers.key(adresse)
                 // Recherche directe dans le répertoire : dans un travail en arrière-plan,
-                // l'index des contacts n'est pas forcément encore chargé.
-                val estContact = contacts[cle] ?: (c.contacts.lookup(adresse) != null).also { contacts[cle] = it }
+                // l'index des contacts n'est pas forcément encore chargé. Réponse
+                // impossible (fournisseur indisponible) : le message est gardé.
+                val estContact = contacts[cle] ?: c.contacts.estConnu(adresse)?.also { contacts[cle] = it } ?: continue
                 val categorie = corrections[cle] ?: Categorizer.categorize(adresse, cur.str(Telephony.Sms.BODY), estContact)
                 val perime = when (categorie) {
                     Category.CODES -> limiteCodes != null && date < limiteCodes
