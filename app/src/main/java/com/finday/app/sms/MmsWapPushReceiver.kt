@@ -36,6 +36,9 @@ class MmsWapPushReceiver : BroadcastReceiver() {
                 if (!(c.mms.shouldAutoDownload() && c.mms.download(id))) {
                     c.messageNotifier.notifyIncoming(thread, de)
                 }
+            } catch (e: Exception) {
+                // SQLiteException, ou SecurityException si le rôle SMS a été retiré entre-temps.
+                Journal.error("mms-avis", e)
             } finally {
                 enCours.finish()
             }

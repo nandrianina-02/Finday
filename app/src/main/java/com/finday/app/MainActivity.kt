@@ -22,11 +22,13 @@ import com.finday.app.data.mms.Attachments
 import com.finday.app.data.mms.PendingShare
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.finday.app.core.prefs.Settings
+import com.finday.app.core.security.Verrouillage
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.ui.lock.LockScreen
 import com.finday.app.ui.navigation.DeepLink
@@ -60,9 +62,27 @@ class MainActivity : FragmentActivity() {
         // L'écran de démarrage reste affiché le temps de lire les réglages
         // (quelques millisecondes) : on évite un éclair de mauvais thème.
         splash.setKeepOnScreenCondition { reglages.value == null }
+        // Restauré avant toute lecture des réglages : une activité recréée (rotation, multi-fenêtre,
+        // thème) pendant que Finday est verrouillée ne doit jamais montrer les conversations.
+        val etaitVerrouillee = savedInstanceState?.getBoolean(CLE_VERROUILLEE, false) == true
+        if (etaitVerrouillee) verrouille.value = true
         lifecycleScope.launch {
             val premiers = container.prefs.settings.first()
-            if (premiers.appLock && savedInstanceState == null) verrouille.value = true
+            val verrouiller = Verrouillage.aLaCreation(
+                active = premiers.appLock,
+                nouvelleActivite = savedInstanceState == null,
+                etaitVerrouillee = etaitVerrouillee,
+                sessionOuverte = sessionOuverte,
+            )
+            if (verrouiller) {
+                verrouille.value = true
+            } else if (!premiers.appLock) {
+                // Sans verrouillage au lancement, la session est ouverte : l'activer ensuite dans les
+                // réglages ne doit pas verrouiller Finday à la prochaine rotation.
+                sessionOuverte = true
+            }
+            // Finday déjà au premier plan : le retour a eu lieu avant cette lecture, il est compté ici.
+            if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) verifierRetour(premiers)
             reglages.value = premiers
             container.prefs.settings.collect { reglages.value = it }
         }
@@ -88,7 +108,10 @@ class MainActivity : FragmentActivity() {
                     com.finday.app.core.ui.RoleHelpHost()
                     com.finday.app.core.system.ArrierePlanHost(actif = !locked && settings.onboardingDone)
                     androidx.compose.animation.AnimatedVisibility(locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(220))) {
-                        LockScreen(onUnlocked = { verrouille.value = false })
+                        LockScreen(onUnlocked = {
+                            sessionOuverte = true
+                            verrouille.value = false
+                        })
                     }
                 }
               }
@@ -99,6 +122,11 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(CLE_VERROUILLEE, verrouille.value)
     }
 
     override fun onResume() {
@@ -125,19 +153,30 @@ class MainActivity : FragmentActivity() {
         super.onDestroy()
     }
 
-    /** Reverrouillage après un passage en arrière-plan plus long que le délai choisi (CDC 17). */
+    /**
+     * Reverrouillage après un passage en arrière-plan plus long que le délai choisi (CDC 17).
+     * L'heure du départ est celle du processus, pas de l'activité : recréée en arrière-plan
+     * (changement de thème la nuit), une nouvelle instance l'aurait sinon oubliée.
+     */
     private val verrouillage = object : DefaultLifecycleObserver {
-        private var depart = 0L
         override fun onStop(owner: LifecycleOwner) {
-            depart = SystemClock.elapsedRealtime()
+            departArrierePlan = SystemClock.elapsedRealtime()
         }
 
         override fun onStart(owner: LifecycleOwner) {
-            val s = reglages.value ?: return
-            if (s.appLock && depart > 0 && SystemClock.elapsedRealtime() - depart > s.appLockDelaySeconds * 1000L) {
-                verrouille.value = true
-            }
+            // Réglages pas encore lus (activité recréée au retour) : la lecture fera la vérification.
+            reglages.value?.let(::verifierRetour)
         }
+    }
+
+    private fun verifierRetour(s: Settings) {
+        if (Verrouillage.auRetour(s.appLock, departArrierePlan, SystemClock.elapsedRealtime(), s.appLockDelaySeconds)) {
+            sessionOuverte = false
+            verrouille.value = true
+        }
+        // Remis à zéro une fois compté : l'observateur d'une activité recréée reçoit aussitôt un
+        // onStart de rattrapage, qui ne doit pas compter de nouveau le même passage en arrière-plan.
+        departArrierePlan = 0L
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -213,6 +252,14 @@ class MainActivity : FragmentActivity() {
     }
 
     companion object {
+        private const val CLE_VERROUILLEE = "finday_verrouillee"
+
+        // Propres au processus : un processus neuf (Finday tuée puis rouverte depuis les récents)
+        // repart verrouillé même si l'activité restaurée se croyait ouverte. Lus et écrits sur le
+        // fil principal seulement (création, cycle de vie, écran de verrouillage).
+        private var sessionOuverte = false
+        private var departArrierePlan = 0L
+
         const val ACTION_COMPOSE = "com.finday.app.action.COMPOSE"
         const val ACTION_DIALPAD = "com.finday.app.action.DIALPAD"
         const val ACTION_NEW_CONTACT = "com.finday.app.action.NEW_CONTACT"

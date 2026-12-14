@@ -2,7 +2,6 @@ package com.finday.app.unichat
 
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.ui.messages.numeroRattache
-import kotlin.math.abs
 
 /**
  * Notifications des messages Internet : la partie pure (identifiants, clés, adresse
@@ -20,8 +19,8 @@ object NotificationsInternet {
     fun cleDiscussion(utilisateurId: String, groupeId: String?): String =
         if (groupeId != null) "g:$groupeId" else "d:$utilisateurId"
 
-    /** Stable par discussion (les suivants remplacent la précédente), hors des plages d'identifiants de NotificationIds. */
-    fun identifiant(discussion: String): Int = 2_000_000 + abs(discussion.hashCode() % 1_000_000)
+    /** Stable par discussion (les suivants remplacent la précédente), dans la plage que lui réserve NotificationIds. */
+    fun identifiant(discussion: String): Int = com.finday.app.NotificationIds.internetDiscussion(discussion)
 
     /** Un code de requête par action d'une même notification, sinon Android confond les PendingIntent. */
     fun codeRequete(discussion: String, action: Int): Int = identifiant(discussion) * 4 + action

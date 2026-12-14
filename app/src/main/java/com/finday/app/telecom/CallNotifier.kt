@@ -22,7 +22,7 @@ import com.finday.app.core.util.PhoneNumbers
 class CallNotifier(private val context: Context) {
 
     private companion object {
-        const val NOTIFICATION_REFUSED = 41
+        const val NOTIFICATION_REFUSED = NotificationIds.CALL_REFUSED
     }
 
     private val nm = NotificationManagerCompat.from(context)

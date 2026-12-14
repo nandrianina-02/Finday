@@ -274,7 +274,7 @@ class MessageNotifier(private val context: Context) {
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_CODE = "code"
         const val KEY_REPLY = "reponse"
-        private const val NOTIFICATION_MMS = 8
+        private const val NOTIFICATION_MMS = NotificationIds.MMS_FAILED
 
         /** Conversation affichée à l'écran : ses messages ne sont pas notifiés. */
         @Volatile

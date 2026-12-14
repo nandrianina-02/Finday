@@ -14,6 +14,7 @@ import com.finday.app.Channels
 import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.log.Journal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -27,11 +28,17 @@ class ScheduledSendReceiver : BroadcastReceiver() {
         val c = context.app
         val enCours = goAsync()
         c.scope.launch(Dispatchers.IO) {
+            var fil: Long? = null
             try {
                 val message = c.db.scheduled().get(id)
+                fil = message?.threadId
                 val ok = c.scheduled.envoyer(id)
                 // Un envoi programmé qui échoue doit se voir : l'utilisateur n'est pas devant l'écran.
-                if (!ok && message != null) notifierEchec(context, message.threadId)
+                if (!ok && fil != null) notifierEchec(context, fil)
+            } catch (e: Exception) {
+                // Base illisible ou rôle SMS retiré depuis la programmation : l'échec se voit quand même.
+                Journal.error("envoi-programme", e)
+                fil?.let { runCatching { notifierEchec(context, it) } }
             } finally {
                 enCours.finish()
             }
@@ -78,6 +85,8 @@ class ScheduleRestoreReceiver : BroadcastReceiver() {
                 c.scheduled.rearmAll()
                 // Les rappels « Me rappeler de rappeler » suivent la même règle.
                 com.finday.app.telecom.CallReminders.rearmAll(context)
+            } catch (e: Exception) {
+                Journal.error("envoi-programme-alarmes", e)
             } finally {
                 enCours.finish()
             }

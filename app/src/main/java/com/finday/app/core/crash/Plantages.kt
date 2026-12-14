@@ -24,25 +24,42 @@ object Plantages {
     private const val ROUTE = "https://unichat.unichat-server.workers.dev/api/finday-plantages"
     private const val DELAI_MS = 10_000
 
+    /** Fichier du rapport, connu une fois [installer] appelé. */
+    @Volatile
+    private var fichierRapport: File? = null
+
     /** À appeler après Journal.init : le gestionnaire précédent (journal local) termine le travail. */
     fun installer(context: Context) {
         val fichier = File(context.filesDir, FICHIER)
+        fichierRapport = fichier
         val avant = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching {
-                val corps = RapportPlantage.json(
-                    id = UUID.randomUUID().toString(),
-                    date = System.currentTimeMillis(),
-                    versionCode = BuildConfig.VERSION_CODE,
-                    versionNom = BuildConfig.VERSION_NAME,
-                    appareil = Build.MANUFACTURER + " " + Build.MODEL,
-                    android = Build.VERSION.SDK_INT,
-                    trace = RapportPlantage.trace(e),
-                )
-                fichier.writeText(corps, Charsets.UTF_8)
-            }
+            runCatching { ecrire(fichier, e) }
             avant?.uncaughtException(t, e)
         }
+    }
+
+    /**
+     * Exception rattrapée par la portée de l'application : le processus continue, mais le
+     * rapport (même règle : jamais de message) aide à corriger la cause. Un rapport de vrai
+     * plantage déjà en attente n'est pas écrasé, il est plus utile.
+     */
+    fun signaler(e: Throwable) {
+        val fichier = fichierRapport ?: return
+        runCatching { if (!fichier.exists()) ecrire(fichier, e) }
+    }
+
+    private fun ecrire(fichier: File, e: Throwable) {
+        val corps = RapportPlantage.json(
+            id = UUID.randomUUID().toString(),
+            date = System.currentTimeMillis(),
+            versionCode = BuildConfig.VERSION_CODE,
+            versionNom = BuildConfig.VERSION_NAME,
+            appareil = Build.MANUFACTURER + " " + Build.MODEL,
+            android = Build.VERSION.SDK_INT,
+            trace = RapportPlantage.trace(e),
+        )
+        fichier.writeText(corps, Charsets.UTF_8)
     }
 
     /** Au lancement : envoie le rapport en attente si l'utilisateur l'a autorisé, sinon l'efface. */

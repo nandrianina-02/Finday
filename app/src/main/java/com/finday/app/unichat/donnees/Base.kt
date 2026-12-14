@@ -13,7 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /**
@@ -71,11 +71,19 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         _version.value += 1
     }
 
+    /**
+     * Contenu rangé, relu. Une ligne illisible (historique importé abîmé, écriture coupée)
+     * est traitée comme absente : elle ne doit ni faire échouer l'application d'un lot du
+     * journal, ni vider tout un écran.
+     */
+    private fun lire(contenu: String?): JsonObject? =
+        contenu?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }
+
     // --- Messages -------------------------------------------------------------------
 
     fun message(id: String): JsonObject? =
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE id = ?", arrayOf(id)).use { c ->
-            if (c.moveToFirst()) Json.parseToJsonElement(c.getString(0)).jsonObject else null
+            if (c.moveToFirst()) lire(c.getString(0)) else null
         }
 
     fun ecrireMessage(m: JsonObject, db: SQLiteDatabase = writableDatabase) {
@@ -83,9 +91,9 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
             put("id", m.texte("id"))
             put("conversation", m.texte("conversation"))
             put("de", m.texte("de"))
-            put("le", m["le"]!!.jsonPrimitive.longOrNull ?: 0L)
-            put("lu", if (m["lu"]?.jsonPrimitive?.booleanOrNull == false) 0 else 1)
-            put("indechiffrable", if (m["indechiffrable"]?.jsonPrimitive?.booleanOrNull == true) 1 else 0)
+            put("le", (m["le"] as? JsonPrimitive)?.longOrNull ?: 0L)
+            put("lu", if ((m["lu"] as? JsonPrimitive)?.booleanOrNull == false) 0 else 1)
+            put("indechiffrable", if ((m["indechiffrable"] as? JsonPrimitive)?.booleanOrNull == true) 1 else 0)
             put("contenu", m.toString())
         }
         db.insertWithOnConflict("messages", null, valeurs, SQLiteDatabase.CONFLICT_REPLACE)
@@ -100,7 +108,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         readableDatabase.rawQuery(
             "SELECT contenu FROM (SELECT contenu, le FROM messages WHERE conversation = ? ORDER BY le DESC LIMIT ?) ORDER BY le",
             arrayOf(conversation, limite.toString()),
-        ).use { c -> buildList { while (c.moveToNext()) add(Json.parseToJsonElement(c.getString(0)).jsonObject) } }
+        ).use { c -> buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } } }
 
     /**
      * Une ligne par discussion : son dernier message et ses non-lus. Les
@@ -110,7 +118,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
     fun discussions(moi: String, maintenant: Long = System.currentTimeMillis()): List<ApercuDiscussion> {
         val reglages = HashMap<String, JsonObject>()
         readableDatabase.rawQuery("SELECT id, contenu FROM conversations", null).use { c ->
-            while (c.moveToNext()) reglages[c.getString(0)] = Json.parseToJsonElement(c.getString(1)).jsonObject
+            while (c.moveToNext()) lire(c.getString(1))?.let { reglages[c.getString(0)] = it }
         }
         fun avecReglages(a: ApercuDiscussion): ApercuDiscussion {
             val r = reglages[a.conversation]?.objet("reglages") ?: return a
@@ -151,11 +159,11 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
             null,
         ).use { c ->
             val vues = HashSet<String>()
-            buildList {
+            buildList<ApercuDiscussion> {
                 while (c.moveToNext()) {
                     // Deux messages à la même milliseconde : un seul représente la discussion.
                     if (!vues.add(c.getString(0))) continue
-                    add(ApercuDiscussion(c.getString(0), Json.parseToJsonElement(c.getString(1)).jsonObject, nonLus[c.getString(0)] ?: 0))
+                    lire(c.getString(1))?.let { add(ApercuDiscussion(c.getString(0), it, nonLus[c.getString(0)] ?: 0)) }
                 }
             }
         }
@@ -168,20 +176,20 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
      */
     fun enAttente(moi: String): List<JsonObject> =
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE de = ? AND contenu LIKE '%\"attente\"%' ORDER BY le", arrayOf(moi)).use { c ->
-            buildList { while (c.moveToNext()) add(Json.parseToJsonElement(c.getString(0)).jsonObject) }
+            buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } }
         }.filter { it.texteOuNul("etat") == "attente" }
 
     /** Messages reçus pas encore lus, du plus ancien au plus récent : ce que la notification d'un réveil annonce. */
     fun nonLus(moi: String): List<JsonObject> =
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE lu = 0 AND de <> ? ORDER BY le", arrayOf(moi)).use { c ->
-            buildList { while (c.moveToNext()) add(Json.parseToJsonElement(c.getString(0)).jsonObject) }
+            buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } }
         }
 
     /** Messages reçus d'une discussion marqués lus sur cet appareil ; rend leurs identifiants et auteurs. */
     fun marquerLus(conversation: String, moi: String): List<Pair<String, String>> {
         val db = writableDatabase
         val lus = db.rawQuery("SELECT id, de, contenu FROM messages WHERE conversation = ? AND lu = 0 AND de <> ?", arrayOf(conversation, moi)).use { c ->
-            buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), Json.parseToJsonElement(c.getString(2)).jsonObject)) }
+            buildList<Triple<String, String, JsonObject>> { while (c.moveToNext()) lire(c.getString(2))?.let { add(Triple(c.getString(0), c.getString(1), it)) } }
         }
         if (lus.isEmpty()) return emptyList()
         db.beginTransaction()
@@ -199,7 +207,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
 
     private fun lireObjet(table: String, id: String): JsonObject? =
         readableDatabase.rawQuery("SELECT contenu FROM $table WHERE id = ?", arrayOf(id)).use { c ->
-            if (c.moveToFirst()) Json.parseToJsonElement(c.getString(0)).jsonObject else null
+            if (c.moveToFirst()) lire(c.getString(0)) else null
         }
 
     private fun ecrireObjet(table: String, id: String, contenu: JsonObject) {
@@ -227,7 +235,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
             val ids = db.rawQuery("SELECT id, contenu FROM messages WHERE conversation = ? AND le <= ?", arrayOf(conversation, avant.toString())).use { c ->
                 buildList {
                     while (c.moveToNext()) {
-                        if (Json.parseToJsonElement(c.getString(1)).jsonObject.texteOuNul("etat") != "attente") add(c.getString(0))
+                        if (lire(c.getString(1))?.texteOuNul("etat") != "attente") add(c.getString(0))
                     }
                 }
             }
@@ -273,7 +281,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
      */
     fun messagesASauvegarder(): List<JsonObject> =
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE indechiffrable = 0 ORDER BY le", null).use { c ->
-            buildList { while (c.moveToNext()) add(Json.parseToJsonElement(c.getString(0)).jsonObject) }
+            buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } }
         }.filter { it.texteOuNul("etat") != "attente" }
 
     /**
@@ -323,7 +331,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         return curseur.use { c ->
             buildList {
                 while (size < limite && c.moveToNext()) {
-                    val m = Json.parseToJsonElement(c.getString(0)).jsonObject
+                    val m = lire(c.getString(0)) ?: continue
                     val type = m.texteOuNul("type")
                     if ((type == null || type == "texte") && !m.vrai("supprime") && !m.vrai("indechiffrable") &&
                         m.texte("texte").contains(q, ignoreCase = true)

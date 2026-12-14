@@ -45,6 +45,9 @@ class MessageActionReceiver : BroadcastReceiver() {
                     try {
                         if (fil > 0) c.sms.markRead(fil)
                         c.messageNotifier.cancel(fil)
+                    } catch (e: Exception) {
+                        // Rôle SMS retiré entre-temps (SecurityException) : la notification reste, rien ne plante.
+                        Journal.error("lu-notification", e)
                     } finally {
                         enCours.finish()
                     }

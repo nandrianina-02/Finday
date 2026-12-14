@@ -73,7 +73,7 @@ class ArrivantsFinday(context: Context) {
         val nom = repertoire?.find(c.numero)?.name?.takeIf { it.isNotBlank() }
             ?: c.nom.takeIf { it.isNotBlank() }
             ?: contexte.getString(R.string.internet_compte_sans_nom)
-        val id = NOTIF_BASE + (c.utilisateurId.hashCode() and 0xFFFF)
+        val id = com.finday.app.NotificationIds.newOnFinday(c.utilisateurId)
         // Ouvre la discussion avec ce numéro (même chemin que la notification d'un groupe).
         val ouvrir = PendingIntent.getActivity(
             contexte,
@@ -100,8 +100,5 @@ class ArrivantsFinday(context: Context) {
         const val CLE_CONNUS = "connus"
         const val CLE_INVITATION_FERMEE = "invitation_fermee"
         const val CANAL = "nouveaux_sur_finday"
-
-        // Au-dessus des identifiants réservés et des notifications par conversation.
-        const val NOTIF_BASE = 2_000_000
     }
 }

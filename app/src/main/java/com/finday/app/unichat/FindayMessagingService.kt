@@ -303,7 +303,6 @@ class FindayMessagingService : FirebaseMessagingService() {
         /** Lecture locale du nom de l'expéditeur : au-delà, la synchronisation affichera tout d'un coup. */
         const val DELAI_APERCU = 3_000L
 
-        /** Hors des plages de NotificationIds et des notifications par discussion (2 000 000 et plus). */
-        const val ID_ESSAI = 1_999_999
+        const val ID_ESSAI = com.finday.app.NotificationIds.INTERNET_TEST
     }
 }

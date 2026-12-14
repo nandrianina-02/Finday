@@ -27,6 +27,7 @@ import com.finday.app.data.sms.SmsRepository
 import com.finday.app.data.sms.SmsSender
 import com.finday.app.sms.MessageNotifier
 import com.finday.app.telecom.CallNotifier
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +38,19 @@ import kotlinx.coroutines.launch
  * reste légère (CDC 19) et chaque dépôt est créé une seule fois.
  */
 class AppContainer(val context: Context) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /**
+     * Portée de toute l'application. Sans gestionnaire, une exception non rattrapée dans
+     * l'une de ses tâches (base illisible, rôle SMS retiré entre-temps) ferait planter le
+     * processus entier, réception des SMS comprise. Le SupervisorJob isole déjà les tâches
+     * entre elles ; le gestionnaire note le type de l'exception, jamais son message qui peut
+     * porter un numéro ou un texte (CDC 17), et prépare le rapport de plantage facultatif.
+     */
+    val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+            Journal.error("portee_application", e)
+            com.finday.app.core.crash.Plantages.signaler(e)
+        },
+    )
     val prefs = Preferences(context)
     val db = FindayDatabase.create(context)
     val sims = SimRepository(context)
@@ -305,7 +318,27 @@ object Channels {
     const val BACKUP = "sauvegarde"
 }
 
-/** Identifiants de notification réservés, pour ne pas se chevaucher entre fonctions. */
+/**
+ * Tous les identifiants de notification de Finday, en un seul endroit. Deux fonctions qui
+ * partagent un identifiant se remplacent l'une l'autre sans prévenir : une mise à jour
+ * disponible effaçait l'avis d'un appel Internet en cours, l'agent celui de l'enregistrement,
+ * et la notification d'un service de premier plan remplacée laisse le service sans avis.
+ * Aucun fichier ne doit plus écrire un identifiant en dur : il ajoute une constante ici, ou
+ * une plage disjointe des autres (vérifié par NotificationIdsTest).
+ *
+ * Plages, bornes incluses :
+ * - 1 à 999 : identifiants fixes ci-dessous ;
+ * - 1 000 à 1 999 : SMS envoyés sur commande de Finday web, un avis par envoi ;
+ * - 10 000 à 1 009 999 : une notification par conversation SMS ;
+ * - 1 100 000 à 1 199 999 : anniversaires, une par contact ;
+ * - 1 200 000 à 1 209 999 : rappels « Me rappeler de rappeler » ;
+ * - 2 000 000 à 2 999 999 : une notification par discussion Internet (appels manqués compris) ;
+ * - 3 000 000 à 3 065 535 : correspondants du répertoire arrivés sur Finday.
+ *
+ * Les plages des conversations SMS et des discussions Internet gardent leurs anciennes
+ * formules : une notification affichée avant la mise à jour de Finday s'efface encore à la
+ * lecture. Les autres ont été déplacées parce qu'elles tombaient dans celle des conversations.
+ */
 object NotificationIds {
     const val MISSED_CALLS = 2
     const val INCOMING_CALL = 3
@@ -315,9 +348,55 @@ object NotificationIds {
     const val USSD = 7
     const val INTERNET_CALL = 8
     const val RECORDING = 9
+    const val UPDATE_AVAILABLE = 11
+    const val MMS_FAILED = 12
+    const val AGENT = 13
+    const val LOCKED_RECEPTION = 14
+    /** Synchronisation web lancée en service de premier plan (travail « expedited » avant Android 12). */
+    const val WEB_SYNC = 15
+    const val INTERNET_TEST = 16
+    const val CALL_REFUSED = 41
 
-    /** Une notification par conversation. */
-    fun conversation(threadId: Long): Int = 10_000 + (threadId % 1_000_000).toInt()
+    /** Les identifiants fixes, pour vérifier qu'ils restent distincts et dans leur plage. */
+    val FIXED: List<Int> = listOf(
+        MISSED_CALLS, INCOMING_CALL, ONGOING_CALL, BACKUP, SEND_FAILED, USSD, INTERNET_CALL, RECORDING,
+        UPDATE_AVAILABLE, MMS_FAILED, AGENT, LOCKED_RECEPTION, WEB_SYNC, INTERNET_TEST, CALL_REFUSED,
+    )
+
+    val FIXED_RANGE = 1..999
+    val WEB_COMMANDS = 1_000..1_999
+    val CONVERSATIONS = 10_000..1_009_999
+    val BIRTHDAYS = 1_100_000..1_199_999
+    val CALL_REMINDERS = 1_200_000..1_209_999
+    val INTERNET_DISCUSSIONS = 2_000_000..2_999_999
+    val NEW_ON_FINDAY = 3_000_000..3_065_535
+
+    /** Toutes les plages, pour vérifier qu'elles ne se chevauchent pas. */
+    val RANGES: List<IntRange> = listOf(
+        FIXED_RANGE, WEB_COMMANDS, CONVERSATIONS, BIRTHDAYS, CALL_REMINDERS, INTERNET_DISCUSSIONS, NEW_ON_FINDAY,
+    )
+
+    // floorMod plutôt que % : une valeur négative (identifiant inattendu du fournisseur,
+    // horloge) donnerait sinon un reste négatif, sorti de sa plage.
+
+    /** Une notification par conversation. Même formule qu'avant pour un fil positif. */
+    fun conversation(threadId: Long): Int = CONVERSATIONS.first + Math.floorMod(threadId, 1_000_000L).toInt()
+
+    /** Un avis par SMS envoyé depuis le web : plusieurs envois restent tous visibles. */
+    fun webCommand(instant: Long): Int = WEB_COMMANDS.first + Math.floorMod(instant, 1_000L).toInt()
+
+    fun birthday(contactId: Long): Int = BIRTHDAYS.first + Math.floorMod(contactId, 100_000L).toInt()
+
+    fun callReminder(id: Long): Int = CALL_REMINDERS.first + Math.floorMod(id, 10_000L).toInt()
+
+    /**
+     * Stable par discussion : les messages suivants remplacent la notification précédente.
+     * La formule (valeur absolue du reste) est celle d'avant la centralisation, gardée telle
+     * quelle pour retrouver les notifications déjà affichées.
+     */
+    fun internetDiscussion(cle: String): Int = INTERNET_DISCUSSIONS.first + kotlin.math.abs(cle.hashCode() % 1_000_000)
+
+    fun newOnFinday(utilisateurId: String): Int = NEW_ON_FINDAY.first + (utilisateurId.hashCode() and 0xFFFF)
 }
 
 val Context.app: AppContainer get() = (applicationContext as FindayApp).container

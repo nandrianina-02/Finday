@@ -12,12 +12,14 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.finday.app.Channels
 import com.finday.app.NotificationIds
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.log.Journal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,6 +47,8 @@ class ServiceAppel : Service() {
     private var suivi: Job? = null
     private var eveilPrevu: Job? = null
     private var eveil: PowerManager.WakeLock? = null
+    /** Notification publiée sans premier plan (refusé par Android) : à retirer à la fin du service. */
+    private var publieeHorsPremierPlan = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -67,6 +71,8 @@ class ServiceAppel : Service() {
     override fun onDestroy() {
         surveillerEcran(sonne = false)
         portee.cancel()
+        // Celle d'un service de premier plan part avec lui ; publiée à part, elle resterait affichée.
+        if (publieeHorsPremierPlan) runCatching { NotificationManagerCompat.from(this).cancel(NotificationIds.INTERNET_CALL) }
         super.onDestroy()
     }
 
@@ -74,16 +80,46 @@ class ServiceAppel : Service() {
     private fun afficher(a: AppelInternet?) {
         val sonne = a != null && a.etat == EtatAppel.ENTRANT && !a.accepte
         val notification = if (sonne) NotificationsAppel.entrant(this, a!!) else enCours(a)
-        val complet = typeService(avecMicro = !sonne)
-        try {
-            ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, complet)
-        } catch (e: SecurityException) {
-            // Le micro n'est pas permis depuis cet état : l'appel reste tenu par le type « phoneCall ».
-            ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, typeService(avecMicro = false))
-        } catch (e: IllegalStateException) {
-            ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, typeService(avecMicro = false))
+        if (passerAuPremierPlan(notification, typeService(avecMicro = !sonne))) {
+            publieeHorsPremierPlan = false
+        } else {
+            // Android refuse le premier plan : l'appel continue tant que son écran est visible, et
+            // le prochain changement d'état retente. La notification est publiée quand même, sinon
+            // l'appel entrant sonnerait sans Répondre ni Refuser, et l'appel en cours sans Raccrocher.
+            publieeHorsPremierPlan = publierSansPremierPlan(notification)
         }
         surveillerEcran(sonne)
+    }
+
+    /**
+     * Le type complet d'abord, puis « phoneCall » seul : le micro peut ne pas être permis depuis
+     * cet état (SecurityException), ou Android refuser ce type en arrière-plan
+     * (ForegroundServiceStartNotAllowedException, une IllegalStateException). Le repli était
+     * lui-même appelé hors de toute protection : refusé à son tour, il faisait planter Finday
+     * en plein appel. Faux si les deux sont refusés.
+     */
+    private fun passerAuPremierPlan(notification: Notification, complet: Int): Boolean {
+        for (type in listOf(complet, typeService(avecMicro = false)).distinct()) {
+            try {
+                ServiceCompat.startForeground(this, NotificationIds.INTERNET_CALL, notification, type)
+                return true
+            } catch (e: SecurityException) {
+                Journal.error("appel_premier_plan", e)
+            } catch (e: IllegalStateException) {
+                Journal.error("appel_premier_plan", e)
+            }
+        }
+        return false
+    }
+
+    // Permission vérifiée juste en dessous.
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun publierSansPremierPlan(notification: Notification): Boolean {
+        val nm = NotificationManagerCompat.from(this)
+        val permise = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!permise || !nm.areNotificationsEnabled()) return false
+        return runCatching { nm.notify(NotificationIds.INTERNET_CALL, notification) }.isSuccess
     }
 
     /**

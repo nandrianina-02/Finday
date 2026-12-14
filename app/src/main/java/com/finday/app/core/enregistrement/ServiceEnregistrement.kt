@@ -14,6 +14,7 @@ import com.finday.app.Channels
 import com.finday.app.NotificationIds
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.log.Journal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,22 +39,39 @@ class ServiceEnregistrement : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_ARRETER) app.enregistreur.arreter()
-        // startForeground d'abord, quoi qu'il arrive : Android l'exige dans les secondes qui suivent le démarrage.
+        if (intent?.action == ACTION_ARRETER) {
+            // Arrivé par l'action de la notification (startService, jamais startForegroundService) :
+            // aucun premier plan n'est dû. Le redemander ici, Finday en arrière-plan, avec le type
+            // microphone, serait refusé pour rien. Le suivi ferme le service dès l'arrêt constaté.
+            app.enregistreur.arreter()
+            suivre()
+            return START_NOT_STICKY
+        }
+        // startForeground d'abord : Android l'exige dans les secondes qui suivent le démarrage.
         val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST
         try {
             ServiceCompat.startForeground(this, NotificationIds.RECORDING, notification(), type)
         } catch (e: Exception) {
-            // Démarrage de premier plan refusé : l'enregistrement continue tant que l'écran d'appel est visible.
+            // Refusé (micro hors de l'état « en cours d'utilisation », démarrage en arrière-plan) :
+            // l'enregistrement continue tant que l'écran d'appel est visible. Android lève ces refus
+            // après avoir levé l'obligation de premier plan née de startForegroundService ; s'arrêter
+            // tout de suite est donc sûr, et rester démarré sans premier plan ne servirait à rien.
+            // Seul le type de l'exception est noté.
+            Journal.error("enregistrement_premier_plan", e)
             stopSelf()
             return START_NOT_STICKY
         }
+        suivre()
+        return START_NOT_STICKY
+    }
+
+    /** Ferme le service dès que l'enregistrement n'est plus actif (valeur courante comprise). */
+    private fun suivre() {
         if (suivi == null) {
             suivi = portee.launch {
                 app.enregistreur.etat.collect { if (!it.actif) stopSelf() }
             }
         }
-        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
