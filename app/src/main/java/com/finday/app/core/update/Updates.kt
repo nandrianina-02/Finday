@@ -109,7 +109,9 @@ object Updates {
             }
         }.onFailure { Journal.event("mise-a-jour", "fiche illisible : ${it.javaClass.simpleName}") }
             .getOrNull()
-            .also { context.app.prefs.setLastUpdateCheck(System.currentTimeMillis()) }
+            // Seule une vérification aboutie compte : après un échec (réseau, fiche illisible),
+            // la date de la dernière vérification ne doit pas faire croire que tout est à jour.
+            ?.also { context.app.prefs.setLastUpdateCheck(System.currentTimeMillis()) }
     }
 
     /** APK qui correspond à l'application installée : version de test ou version légère. */
