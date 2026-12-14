@@ -42,6 +42,7 @@ import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.SettingRow
 import com.finday.app.core.ui.SwitchRow
 import com.finday.app.core.ui.openAppSettings
+import com.finday.app.core.ui.rememberAccesParRole
 import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.ui.lock.Biometrics
 import kotlinx.coroutines.Dispatchers
@@ -181,8 +182,9 @@ internal fun PermissionsSection() {
     val context = LocalContext.current
     val roles = rememberRoleState()
     val contacts = rememberPermissionState(Perms.CONTACTS)
-    val journal = rememberPermissionState(Perms.CALL_LOG)
-    val sms = rememberPermissionState(Perms.SMS)
+    // SMS et journal d'appels : accordés avec le rôle par défaut ; sans lui, c'est le rôle qui est proposé (règle Google Play).
+    val journal = rememberAccesParRole(Roles.DIALER, Perms.CALL_LOG)
+    val sms = rememberAccesParRole(Roles.SMS, Perms.SMS)
     val telephone = rememberPermissionState(Perms.PHONE)
     val notifications = rememberPermissionState(Perms.NOTIFICATIONS)
 
@@ -202,8 +204,24 @@ internal fun PermissionsSection() {
         item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_permissions_section)) }
         item { PermissionRow(Icons.Outlined.Contacts, stringResource(R.string.perm_contacts_title), stringResource(R.string.perm_contacts_text), contacts) }
-        item { PermissionRow(Icons.Outlined.Call, stringResource(R.string.perm_calllog_title), stringResource(R.string.perm_calllog_text), journal) }
-        item { PermissionRow(Icons.Outlined.Sms, stringResource(R.string.perm_sms_title), stringResource(R.string.perm_sms_text), sms) }
+        item {
+            PermissionRow(
+                Icons.Outlined.Call,
+                stringResource(R.string.perm_calllog_title),
+                stringResource(if (journal.roleTenu) R.string.perm_calllog_text else R.string.conf_calllog_role_court),
+                journal.etat,
+                if (journal.roleTenu) null else stringResource(R.string.role_dialer_action),
+            )
+        }
+        item {
+            PermissionRow(
+                Icons.Outlined.Sms,
+                stringResource(R.string.perm_sms_title),
+                stringResource(if (sms.roleTenu) R.string.perm_sms_text else R.string.conf_sms_role_court),
+                sms.etat,
+                if (sms.roleTenu) null else stringResource(R.string.role_sms_action),
+            )
+        }
         item { PermissionRow(Icons.Outlined.PhoneAndroid, stringResource(R.string.perm_phone_title), stringResource(R.string.perm_phone_text), telephone) }
         if (Perms.NOTIFICATIONS.isNotEmpty()) {
             item {
@@ -222,7 +240,7 @@ internal fun PermissionsSection() {
 }
 
 @Composable
-private fun PermissionRow(icon: ImageVector, title: String, text: String, state: PermissionState) {
+private fun PermissionRow(icon: ImageVector, title: String, text: String, state: PermissionState, actionLabel: String? = null) {
     SettingRow(
         title = title,
         subtitle = if (state.granted) stringResource(R.string.set_perm_granted) else text,
@@ -231,7 +249,7 @@ private fun PermissionRow(icon: ImageVector, title: String, text: String, state:
         trailing = {
             if (!state.granted) {
                 TextButton(onClick = state.request) {
-                    Text(stringResource(if (state.permanentlyDenied) R.string.set_open else R.string.perm_allow))
+                    Text(if (state.permanentlyDenied) stringResource(R.string.set_open) else actionLabel ?: stringResource(R.string.perm_allow))
                 }
             } else {
                 Text(stringResource(R.string.set_perm_ok), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

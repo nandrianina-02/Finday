@@ -102,10 +102,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var autorisationsDemandees by rememberSaveable { mutableStateOf(false) }
     var rafraichir by remember { mutableIntStateOf(0) }
 
-    val demandees = remember {
+    val demandees = remember(telParDefaut) {
         // READ_PHONE_NUMBERS : sans elle, Android 13 et plus taisent le numéro de la SIM,
         // et la messagerie Internet ne peut plus s'activer en un geste.
-        (Perms.CONTACTS + Perms.CALL_LOG + Perms.PHONE_STATE + Perms.NOTIFICATIONS +
+        // Journal d'appels : seulement si Finday est l'application Téléphone. Google Play
+        // n'admet READ_CALL_LOG que pour elle ; le rôle refusé, l'onglet Appels le reproposera.
+        (Perms.CONTACTS + (if (telParDefaut) Perms.CALL_LOG else emptyArray<String>()) + Perms.PHONE_STATE + Perms.NOTIFICATIONS +
             arrayOf(android.Manifest.permission.READ_PHONE_NUMBERS))
     }
     val etatInternet by container.internet.etat.collectAsStateWithLifecycle()
@@ -200,7 +202,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                             val r = rafraichir
                             PermissionsStep(
                                 contacts = Perms.granted(context, Perms.CONTACTS) && r >= 0,
-                                callLog = Perms.granted(context, Perms.CALL_LOG),
+                                callLog = if (telParDefaut) Perms.granted(context, Perms.CALL_LOG) else null,
                                 phone = Perms.granted(context, Perms.PHONE_STATE),
                                 notifications = Perms.granted(context, Perms.NOTIFICATIONS),
                                 refused = autorisationsDemandees && !Perms.granted(context, demandees),
@@ -340,12 +342,15 @@ private fun RoleStep(icon: ImageVector, title: String, points: List<String>, gra
 }
 
 @Composable
-private fun PermissionsStep(contacts: Boolean, callLog: Boolean, phone: Boolean, notifications: Boolean, refused: Boolean) {
+private fun PermissionsStep(contacts: Boolean, callLog: Boolean?, phone: Boolean, notifications: Boolean, refused: Boolean) {
     StepTitle(Icons.Outlined.Contacts, stringResource(R.string.onb_perms_title))
     Text(stringResource(R.string.onb_perms_text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp))
     PermLine(Icons.Outlined.Contacts, stringResource(R.string.perm_contacts_title), stringResource(R.string.perm_contacts_text), contacts)
-    PermLine(Icons.Outlined.History, stringResource(R.string.perm_calllog_title), stringResource(R.string.perm_calllog_text), callLog)
+    // Null : Finday n'est pas l'application Téléphone, le journal d'appels n'est pas demandé.
+    if (callLog != null) {
+        PermLine(Icons.Outlined.History, stringResource(R.string.perm_calllog_title), stringResource(R.string.perm_calllog_text), callLog)
+    }
     PermLine(Icons.Outlined.SimCard, stringResource(R.string.onb_perm_sim), stringResource(R.string.onb_perm_sim_text), phone)
     if (Perms.NOTIFICATIONS.isNotEmpty()) {
         PermLine(Icons.Outlined.Notifications, stringResource(R.string.perm_notifications_title), stringResource(R.string.perm_notifications_text), notifications)
@@ -391,6 +396,13 @@ private fun InternetStep(numero: String, onNumero: (String) -> Unit, actif: Bool
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             supportingText = { Text(stringResource(R.string.onb_internet_hint)) },
             modifier = Modifier.fillMaxWidth(),
+        )
+        // Information avant le geste « Activer » : la découverte des contacts part seule à la connexion.
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.conf_decouverte_activation),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

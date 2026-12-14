@@ -1,5 +1,6 @@
 package com.finday.app.unichat
 
+import com.finday.app.core.system.Distribution
 import com.finday.app.unichat.donnees.TypeRecherche
 import com.finday.app.unichat.donnees.typeRecherche
 
@@ -16,8 +17,11 @@ import com.finday.app.unichat.donnees.typeRecherche
 object CompteFinday {
     const val PREFIXE_QR = "finday:compte:"
 
-    /** Lien de téléchargement joint à un partage : l'autre personne peut ne pas encore avoir Finday. */
-    const val LIEN_TELECHARGEMENT = "https://github.com/nandrianina-02/Finday/releases/download/stable/finday.apk"
+    /**
+     * Lien de téléchargement joint à un partage : l'autre personne peut ne pas
+     * encore avoir Finday. Fiche du Play Store pour la variante Google Play.
+     */
+    val LIEN_TELECHARGEMENT: String get() = Distribution.lienTelechargement
 
     /** « marie.r » devient « @marie.r » ; une saisie qui en a déjà un n'en reçoit pas deux. */
     fun affiche(pseudo: String): String = "@" + pseudo.trim().removePrefix("@")

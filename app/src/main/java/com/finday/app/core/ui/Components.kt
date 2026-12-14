@@ -324,11 +324,13 @@ fun PermissionRequest(
     text: String,
     state: PermissionState,
     modifier: Modifier = Modifier,
+    /** Libellé du bouton à la place d'« Autoriser » : « Définir par défaut » quand c'est un rôle qui est proposé. */
+    actionLabel: String? = null,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         EmptyState(icon = icon, title = title, text = if (state.permanentlyDenied) stringResource(R.string.perm_denied_forever) else text) {
             androidx.compose.material3.Button(onClick = state.request) {
-                Text(stringResource(if (state.permanentlyDenied) R.string.perm_open_settings else R.string.perm_allow))
+                Text(if (state.permanentlyDenied) stringResource(R.string.perm_open_settings) else actionLabel ?: stringResource(R.string.perm_allow))
             }
         }
     }

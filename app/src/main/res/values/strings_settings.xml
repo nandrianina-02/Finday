@@ -135,7 +135,7 @@
     <string name="set_crash_section">Rapports de plantage</string>
     <string name="set_crash_reports">Envoyer les rapports de plantage</string>
     <string name="set_crash_reports_text">Si Finday s\'arrête, un rapport anonyme est envoyé au lancement suivant : modèle du téléphone, versions d\'Android et de Finday, noms des fonctions en cause. Aucun message, numéro, contact ni compte n\'y figure. Désactivé par défaut.</string>
-    <string name="set_your_data_text">Vos SMS, appels et contacts restent dans Android : Finday les lit et les modifie avec votre accord, sans les copier. Finday ne garde que ses propres données (réglages, brouillons chiffrés, réponses rapides, catégories), sur ce téléphone uniquement.</string>
+    <string name="set_your_data_text">Vos SMS, appels et contacts restent dans Android : Finday les lit et les modifie avec votre accord. Ils n\'en sortent que si vous activez Finday sur le web, en copie chiffrée. Finday garde ses propres données (réglages, brouillons chiffrés, réponses rapides, catégories) sur ce téléphone.</string>
     <string name="set_finday_data_delete">Supprimer les données de Finday</string>
     <string name="set_finday_data_delete_hint">Réglages, brouillons, réponses rapides, catégories, cache</string>
     <string name="set_finday_data_delete_text">Les données propres à Finday seront effacées. Vos SMS, appels et contacts ne sont pas touchés.</string>
@@ -164,8 +164,8 @@
 
     <!-- À propos et aide -->
     <string name="set_privacy_policy">Confidentialité</string>
-    <string name="set_privacy_local">Tout reste sur ce téléphone</string>
-    <string name="set_privacy_local_text">Aucun compte, aucun serveur, aucune publicité ni traceur. Vos messages, appels et contacts ne sont jamais envoyés ailleurs.</string>
+    <string name="set_privacy_local">Politique de confidentialité</string>
+    <string name="set_privacy_local_text">Local par défaut, sans publicité ni traceur. Ce qu\'envoient les fonctions Internet facultatives, et comment supprimer votre compte.</string>
     <string name="set_help">Aide et dépannage</string>
     <string name="set_battery">Optimisation de la batterie</string>
     <string name="set_battery_text">Exemptez Finday pour recevoir les SMS et appels sans retard</string>
@@ -264,8 +264,8 @@
     <string name="onb_finish">Terminer</string>
     <string name="onb_welcome_title">Bienvenue dans Finday</string>
     <string name="onb_welcome_text">Vos appels, SMS et contacts, au même endroit.</string>
-    <string name="onb_promise_local">Tout reste sur votre téléphone</string>
-    <string name="onb_promise_local_text">Pas de compte, pas de serveur, pas de publicité.</string>
+    <string name="onb_promise_local">Local par défaut</string>
+    <string name="onb_promise_local_text">Vos SMS, appels et contacts restent sur le téléphone. Les fonctions Internet sont facultatives. Pas de publicité.</string>
     <string name="onb_promise_unified">Appels, SMS et contacts réunis</string>
     <string name="onb_promise_unified_text">Un historique commun pour chaque personne.</string>
     <string name="onb_promise_ussd">Codes USSD et mobile money</string>
@@ -280,7 +280,7 @@
     <string name="onb_dialer_point3">Les appels d\'urgence restent toujours possibles.</string>
     <string name="onb_role_done">C\'est fait.</string>
     <string name="onb_perms_title">Ce dont Finday a besoin</string>
-    <string name="onb_perms_text">Chaque accès sert à une fonction précise. Rien ne quitte le téléphone.</string>
+    <string name="onb_perms_text">Chaque accès sert à une fonction précise. Ces données restent sur le téléphone tant que vous n\'activez pas de fonction Internet.</string>
     <string name="onb_perm_sim">Cartes SIM</string>
     <string name="onb_perm_sim_text">Pour choisir la SIM d\'un appel ou d\'un SMS.</string>
     <string name="onb_perm_missing">Non accordée</string>
@@ -346,7 +346,7 @@
     <string name="backup_auto_failed_text">Le dossier de sauvegarde n\'est plus accessible. Choisissez-le à nouveau dans Paramètres, Sauvegarde.</string>
     <string name="set_update_section">Mises à jour</string>
     <string name="set_update_auto">Rechercher les nouvelles versions</string>
-    <string name="set_update_auto_text">Seule connexion de Finday : une fois par jour, elle lit le numéro de la dernière version sur GitHub. Aucune donnée n\'est envoyée.</string>
+    <string name="set_update_auto_text">Une fois par jour, Finday lit le numéro de la dernière version sur GitHub. Aucune donnée vous concernant n\'est envoyée.</string>
     <string name="set_update_now">Rechercher maintenant</string>
     <string name="set_update_checking">Recherche en cours</string>
     <string name="set_update_uptodate">Finday est à jour (%1$s)</string>

@@ -52,6 +52,7 @@ import com.finday.app.app
 import com.finday.app.core.agent.ActionAgent
 import com.finday.app.core.agent.AgentFinday
 import com.finday.app.core.agent.MessageAgent
+import com.finday.app.core.system.Distribution
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.AvatarFinday
 import com.finday.app.core.ui.ConfirmDialog
@@ -277,7 +278,13 @@ fun AgentScreen() {
                         m = m,
                         onAction = {
                             when (m.action) {
-                                ActionAgent.MISE_A_JOUR -> nav.settings(SettingsSections.ABOUT)
+                                // Variante Google Play : la mise à jour passe par la fiche du Play Store,
+                                // À propos n'y propose pas de téléchargement.
+                                ActionAgent.MISE_A_JOUR -> if (Distribution.viaPlay) {
+                                    Distribution.ouvrirFichePlay(context)
+                                } else {
+                                    nav.settings(SettingsSections.ABOUT)
+                                }
                                 ActionAgent.NOUVEAUTES -> nav.settings(SettingsSections.CHANGELOG)
                                 ActionAgent.LIEN -> m.lien?.let { lien ->
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lien))) }

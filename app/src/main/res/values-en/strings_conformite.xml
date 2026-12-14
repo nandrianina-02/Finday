@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conf_sms_role_texte">To show your conversations, Finday must be your default SMS app: reading SMS is reserved for it.</string>
+    <string name="conf_calllog_role_texte">To show your recent calls, Finday must be your default Phone app: the call log is reserved for it.</string>
+    <string name="conf_money_role_texte">The ledger is built from MVola, Orange Money and Airtel Money texts. Reading SMS is reserved for the default SMS app: set Finday as your SMS app.</string>
+    <string name="conf_sms_role_court">Granted with the default SMS app role</string>
+    <string name="conf_calllog_role_court">Granted with the default Phone app role</string>
+    <string name="conf_code_consentement">When the SMS arrives, Android will ask whether Finday may read that single message: accept so the code fills in by itself.</string>
+    <string name="conf_decouverte_activation">By turning this on, you agree that Finday sends the server, when you sign in and regularly afterwards, the first 6 characters of the fingerprint of each number in your contacts and SMS conversations, to find those who use Finday. These are not the numbers, but a fragment only matches a few possible numbers.</string>
+    <string name="conf_emojis_google_titre">Google emoji animations</string>
+    <string name="conf_emojis_google_texte">A message made only of emoji is animated with Google\'s drawings, downloaded from its servers, which receive the emoji code but never the message. Off: built-in animation, no connection.</string>
+</resources>

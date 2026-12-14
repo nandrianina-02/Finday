@@ -3,6 +3,7 @@ package com.finday.app.ui.settings
 import com.finday.app.ui.messages.ChatStyleSheet
 import com.finday.app.core.theme.ChatStyle
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
@@ -135,6 +136,17 @@ internal fun AppearanceSection() {
         }
         item { ListDivider() }
         item { ChatStyleRow() }
+        item {
+            // Désactivé par défaut : sans ce choix, aucune requête vers les serveurs de Google
+            // (l'émoji s'anime avec le mouvement intégré, core/util/PosesEmoji.kt).
+            SwitchRow(
+                title = stringResource(R.string.conf_emojis_google_titre),
+                subtitle = stringResource(R.string.conf_emojis_google_texte),
+                checked = s.animationsEmojisGoogle,
+                icon = Icons.Outlined.EmojiEmotions,
+                onChange = { v -> scope.launch { container.prefs.setAnimationsEmojisGoogle(v) } },
+            )
+        }
         item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_text_size)) }
         item {

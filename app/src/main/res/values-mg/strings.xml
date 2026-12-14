@@ -44,7 +44,7 @@
     <string name="perm_open_settings">Hanokatra ny fandrindrana</string>
     <string name="perm_denied_forever">Nolavina ny alalana. Azonao omena ao amin\'ny fandrindran\'ny Android izany.</string>
     <string name="perm_contacts_title">Fidirana amin\'ny mpifandray</string>
-    <string name="perm_contacts_text">Mamaky ny lisitry ny mpifandray i Finday mba hanehoana ny anarana sy ny sary. Tsy misy mivoaka ny finday.</string>
+    <string name="perm_contacts_text">Mamaky ny lisitry ny mpifandray i Finday mba hanehoana ny anarana sy ny sary. Mijanona ao amin\'ny finday izy, raha tsy alefanao ny hafatra amin\'ny Internet (sombin-dian\'ny laharana) na ny Finday amin\'ny tranonkala (kopia voaaro).</string>
     <string name="perm_calllog_title">Fidirana amin\'ny tantaran\'ny antso</string>
     <string name="perm_calllog_text">Mba hanehoana ny antso farany, ny antso tsy voaray ary ny faharetany.</string>
     <string name="perm_sms_title">Fidirana amin\'ny SMS</string>

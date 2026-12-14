@@ -40,10 +40,15 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieAnimatable
 import com.airbnb.lottie.compose.rememberLottieComposition
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finday.app.app
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.util.Emojis
 import com.finday.app.core.util.PosesEmoji
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
 
 /**
@@ -67,7 +72,9 @@ private object EmojisAnimes {
  * Animations Noto (Google, licence CC BY 4.0) : celles de Google Messages, au
  * format Lottie. Le fichier est téléchargé à la première apparition de l'émoji
  * puis gardé dans le cache de Lottie, ce qui le rend disponible hors connexion.
- * Seul le code de l'émoji part vers Google, jamais le message.
+ * Seul le code de l'émoji part vers Google, jamais le message. Uniquement si
+ * le réglage « Animations d'émojis de Google » est activé (désactivé par
+ * défaut) : sinon aucune requête ne part, le mouvement intégré suffit.
  */
 private object Noto {
     private const val ADRESSE = "https://fonts.gstatic.com/s/e/notoemoji/latest/%s/lottie.json"
@@ -115,6 +122,10 @@ internal fun EmojisEnGrand(
     onClick: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
+    val container = LocalContext.current.app
+    val google by remember(container) {
+        container.prefs.settings.map { it.animationsEmojisGoogle }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(false)
     val entree = remember(cle) { EmojisAnimes.premiereFois(cle) }
     // Chaque nouvelle valeur demande une lecture ; 0 : rien à jouer (message déjà vu).
     var lecture by remember(cle) { mutableIntStateOf(if (entree) 1 else 0) }
@@ -138,7 +149,7 @@ internal fun EmojisEnGrand(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             emojis.forEach { emoji ->
-                EmojiAnime(emoji, taille, lecture, entree = entree && lecture == 1)
+                EmojiAnime(emoji, taille, lecture, entree = entree && lecture == 1, google = google)
             }
         }
         // Sans bulle, l'heure garde un petit fond pour rester lisible sur une photo de fond.
@@ -155,9 +166,10 @@ internal fun EmojisEnGrand(
 }
 
 @Composable
-private fun EmojiAnime(emoji: String, taille: TextUnit, lecture: Int, entree: Boolean) {
-    val candidats = remember(emoji) { Emojis.codesNoto(emoji).filterNot(Noto::absent) }
-    var essai by remember(emoji) { mutableIntStateOf(0) }
+private fun EmojiAnime(emoji: String, taille: TextUnit, lecture: Int, entree: Boolean, google: Boolean) {
+    // Sans le réglage, aucun code Noto : rien n'est demandé à fonts.gstatic.com.
+    val candidats = remember(emoji, google) { if (google) Emojis.codesNoto(emoji).filterNot(Noto::absent) else emptyList() }
+    var essai by remember(emoji, google) { mutableIntStateOf(0) }
     val code = candidats.getOrNull(essai)
     val composition: LottieComposition? = if (code != null) {
         val resultat = rememberLottieComposition(LottieCompositionSpec.Url(Noto.adresse(code)))

@@ -27,14 +27,16 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Envoi programmé à l'heure exacte (Android 12 et plus : autorisation « Alarmes et rappels »). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Seule connexion de Finday : vérifier et télécharger une nouvelle version,
-         uniquement si l'utilisateur l'active (désactivé par défaut). -->
+    <!-- Fonctions Internet, toutes facultatives : messagerie et appels Internet, Finday sur
+         le web, sauvegarde en ligne, rapports de plantage, fonds de discussion et animations
+         d'émojis téléchargés, et, pour la variante directe, la recherche de mise à jour.
+         Sans elles, SMS, appels et contacts restent sur le téléphone (politique de confidentialité). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Fenêtre « Autoriser » le fonctionnement en arrière-plan : réveil des messages et
          appels Internet Finday fermée. Retirée de la version Google Play (src/play). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Lecture d'un QR code de contact. -->
+    <!-- Lecture d'un QR code (contact, liaison d'un appareil) et du code d'une carte à gratter. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Appels voix par Internet : le micro est demandé au premier appel, avec une explication.
          Le service de premier plan de type micro garde l'appel vivant écran éteint. -->
