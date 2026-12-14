@@ -836,6 +836,9 @@ internal fun InternetSection() {
                         onClick = { avertirLiaison = true },
                     )
                 }
+                // Avant les appareils : c'est ce qui permet de retrouver ses discussions sur un nouveau téléphone.
+                item { SectionHeader(stringResource(R.string.restau_titre)) }
+                item { SauvegardeEnLigneBloc() }
                 item { SectionHeader(stringResource(R.string.devices_title)) }
                 if (erreurAppareils) {
                     item {
