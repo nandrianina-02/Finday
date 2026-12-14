@@ -30,10 +30,32 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      # Les APK distribués sont signés par la clé de publication, privée. Sans elle, la
+      # construction échoue au lieu de retomber sur la clé de test, publique dans le dépôt :
+      # un APK signé par celle-ci ne pourrait pas s'installer par-dessus les versions publiées.
+      - name: Clé de publication
+        env:
+          CLE_BASE64: ${{ secrets.FINDAY_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$CLE_BASE64" ]; then
+            echo "::error::Secret FINDAY_KEYSTORE_BASE64 absent : la clé de publication est obligatoire."
+            exit 1
+          fi
+          echo "$CLE_BASE64" | base64 -d > "$RUNNER_TEMP/publication.p12"
+          echo "FINDAY_KEYSTORE_FILE=$RUNNER_TEMP/publication.p12" >> "$GITHUB_ENV"
+
       - name: Tests et version de test
+        env:
+          FINDAY_KEYSTORE_PASSWORD: ${{ secrets.FINDAY_KEYSTORE_PASSWORD }}
+          FINDAY_KEY_ALIAS: ${{ secrets.FINDAY_KEY_ALIAS }}
+          FINDAY_KEY_PASSWORD: ${{ secrets.FINDAY_KEY_PASSWORD }}
         run: |
           set -o pipefail
           gradle --no-daemon testDirectDebugUnitTest assembleDirectDebug assembleDirectRelease bundlePlayRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/publication.p12"
 
       # Les erreurs de compilation remontées en annotations : elles se lisent
       # par l'API publique de GitHub, sans ouvrir le journal complet.
@@ -228,8 +250,7 @@ jobs:
             echo "Canal stable créé avec la version 1.0.${GITHUB_RUN_NUMBER}." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # Version optimisée (R8), signée avec la clé de publication si les secrets
-  # du dépôt la fournissent, sinon avec la clé de test. Sert aussi à mesurer
+  # Version optimisée (R8), signée avec la clé de publication (secrets du dépôt). Sert aussi à mesurer
   # le poids réel de l'APK (cible CDC 19 : moins de 25 Mo).
   version-publiee:
     if: github.event_name == 'workflow_dispatch'
@@ -250,12 +271,12 @@ jobs:
         env:
           CLE_BASE64: ${{ secrets.FINDAY_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$CLE_BASE64" ]; then
-            echo "$CLE_BASE64" | base64 -d > "$RUNNER_TEMP/publication.p12"
-            echo "FINDAY_KEYSTORE_FILE=$RUNNER_TEMP/publication.p12" >> "$GITHUB_ENV"
-          else
-            echo "Pas de clé de publication : signature avec la clé de test." >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$CLE_BASE64" ]; then
+            echo "::error::Secret FINDAY_KEYSTORE_BASE64 absent : la clé de publication est obligatoire."
+            exit 1
           fi
+          echo "$CLE_BASE64" | base64 -d > "$RUNNER_TEMP/publication.p12"
+          echo "FINDAY_KEYSTORE_FILE=$RUNNER_TEMP/publication.p12" >> "$GITHUB_ENV"
 
       - name: Version optimisée
         env:

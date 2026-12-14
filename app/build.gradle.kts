@@ -60,9 +60,9 @@ android {
     }
 
     signingConfigs {
-        // Clé de test versionnée : chaque construction de la CI garde la même
-        // signature, ce qui permet d'installer une version par-dessus la
-        // précédente sans désinstaller (et sans perdre les réglages).
+        // Clé de test versionnée, donc publique : réservée aux constructions locales et
+        // aux tests sur émulateur. Les APK distribués portent la clé de publication
+        // (la CI échoue sans elle), sinon n'importe qui pourrait signer une fausse mise à jour.
         create("test") {
             storeFile = file("test.p12")
             storeType = "pkcs12"
@@ -89,7 +89,7 @@ android {
             // plus dans le choix de l'application SMS ou Téléphone par défaut.
             manifestPlaceholders["appLabel"] = "Finday Test"
             versionNameSuffix = "-test"
-            signingConfig = signingConfigs.getByName("test")
+            signingConfig = signingConfigs.findByName("publication") ?: signingConfigs.getByName("test")
             // Volontairement non débogable : en mode débogage, Compose
             // désactive des optimisations et le défilement saccade sur les
             // téléphones d'entrée de gamme (CDC 19), ce qui fausse les essais.
