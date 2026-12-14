@@ -117,6 +117,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -572,7 +573,8 @@ fun DialerScreen(number: String?) {
             }
 
             // Clavier 0-9, étoile et dièse (CDC 4).
-            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Interligne un peu plus grand : les cadres des touches ne se touchent pas.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 touches.chunked(3).forEach { ligne ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         ligne.forEach { (chiffre, lettres) ->
@@ -824,11 +826,15 @@ private fun DialKey(digit: String, letters: String, onClick: () -> Unit, onLongC
         "0" -> stringResource(R.string.a11y_insert_plus)
         else -> null
     }
+    // Les chiffres sont encadrés d'un filet : la touche se repère d'un coup d'œil ; « * » et « # » restent nus.
+    val chiffre = digit.length == 1 && digit[0].isDigit()
+    val cadre = MaterialTheme.colorScheme.outlineVariant
     Column(
         Modifier
             .width(84.dp)
             .heightIn(min = 62.dp)
             .clip(CircleShape)
+            .then(if (chiffre) Modifier.border(1.dp, cadre, CircleShape) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = libelleLong)
             .semantics(mergeDescendants = true) { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
