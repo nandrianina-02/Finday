@@ -197,6 +197,26 @@ class SmsRepository(
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.WhileSubscribed(10_000), null)
 
+    /**
+     * Adresses des conversations à un seul correspondant, sans le reste du chargement
+     * (non-lus, échecs, catégories, brouillons). La découverte des comptes Internet
+     * n'a besoin que de cela et tourne aussi sans écran ouvert : s'abonner à
+     * [conversations] maintiendrait le chargement complet à chaque SMS reçu (CDC 19).
+     * Null tant que l'accès aux SMS n'est pas accordé.
+     */
+    val adressesIndividuelles: Flow<Set<String>?> =
+        combine(resolver.changes(Telephony.MmsSms.CONTENT_URI, Telephony.Sms.CONTENT_URI), Foreground.tick) { _, _ -> }
+            .map { lireAdressesIndividuelles() }
+            .flowOn(Dispatchers.IO)
+
+    private fun lireAdressesIndividuelles(): Set<String>? {
+        if (!canRead()) return null
+        val canon = canonicalAddresses()
+        return rawThreads().mapNotNullTo(HashSet()) { t ->
+            t.recipientIds.mapNotNull { canon[it] }.filter { it.isNotBlank() }.singleOrNull()
+        }
+    }
+
     /** Total de messages non lus hors archives et spam, pour la pastille de l'onglet. */
     val unreadTotal: Flow<Int> = conversations.map { l ->
         l.orEmpty().filter { !it.archived && !it.spam && !it.hidden }.sumOf { it.unread }

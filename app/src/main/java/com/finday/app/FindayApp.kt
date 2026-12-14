@@ -3,6 +3,8 @@ package com.finday.app
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import android.app.Application
 import android.app.NotificationChannel
@@ -183,18 +185,30 @@ class FindayApp : Application() {
         // répertoire ne suffit pas : on écrit souvent par SMS à des numéros jamais
         // enregistrés, et c'est justement avec eux que l'Internet remplace un forfait
         // SMS épuisé. Le cache de la façade limite les appels au serveur.
+        // Rien n'est observé sans compte connecté : le fournisseur SMS n'est alors pas surveillé
+        // pour rien pendant les réveils de Firebase ou d'un SMS reçu (CDC 19). Connecté, seules
+        // les adresses des conversations sont relues, pas leur chargement complet, et les rafales
+        // (plusieurs SMS, synchronisation du répertoire) sont regroupées avant de comparer.
         val numerosConnus = MutableStateFlow<Set<String>>(emptySet())
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+        val numerosADecouvrir = container.internet.etat
+            .map { it is com.finday.app.unichat.EtatCompte.Connecte }
+            .distinctUntilChanged()
+            .flatMapLatest { connecte ->
+                if (!connecte) {
+                    kotlinx.coroutines.flow.flowOf(null)
+                } else {
+                    kotlinx.coroutines.flow.combine(
+                        container.contacts.contacts,
+                        container.sms.adressesIndividuelles,
+                    ) { contacts, adresses ->
+                        val duRepertoire = contacts.orEmpty().flatMap { contact -> contact.phones.map { it.number } }
+                        (duRepertoire + adresses.orEmpty()).toSet()
+                    }.debounce(1_000)
+                }
+            }
         container.scope.launch {
-            kotlinx.coroutines.flow.combine(
-                container.contacts.contacts,
-                container.sms.conversations,
-                container.internet.etat,
-            ) { contacts, conversations, etat ->
-                if (etat !is com.finday.app.unichat.EtatCompte.Connecte) return@combine null
-                val duRepertoire = contacts.orEmpty().flatMap { contact -> contact.phones.map { it.number } }
-                val desConversations = conversations.orEmpty().filter { !it.isGroup }.flatMap { it.addresses }
-                (duRepertoire + desConversations).toSet()
-            }.distinctUntilChanged().collect { numeros ->
+            numerosADecouvrir.distinctUntilChanged().collect { numeros ->
                 numerosConnus.value = numeros.orEmpty()
                 if (!numeros.isNullOrEmpty()) {
                     val trouves = runCatching { container.internet.decouvrir(numeros) }.getOrNull()
