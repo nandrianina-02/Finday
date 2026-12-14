@@ -71,4 +71,5 @@
     <string name="restau_echec_drive">Nolavin\'ny Google Drive ny tahiry farany. Jereo ny toerana malalaka ao amin\'ny kaonty Google-nao.</string>
     <string name="restau_echec_code">Tsy azo vakiana intsony amin\'ity finday ity ny kaody famerenana. Ajanony ary alefaso indray ny tahiry mba hamoronana kaody vaovao.</string>
     <string name="restau_echec_autre_telephone">Finday hafa no mitahiry ny resakao izao. Nijanona tamin\'ity finday ity ny fitahirizana.</string>
+    <string name="restau_erreur_api_desactivee">Tsy mandeha ny API Google Drive ao amin\'ny tetikasa Google an\'i Finday. Alefaso ao amin\'ny console Google Cloud (tetikasa UniChat), dia andramo indray afaka minitra vitsivitsy.</string>
 </resources>

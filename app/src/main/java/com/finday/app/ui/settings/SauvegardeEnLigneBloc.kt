@@ -115,17 +115,30 @@ fun SauvegardeEnLigneBloc() {
     var fenetre by remember { mutableStateOf<Fenetre?>(null) }
     var enAttente by remember { mutableStateOf<(suspend (String) -> Unit)?>(null) }
 
-    fun texteErreur(e: Throwable): String = context.getString(
-        when (e) {
-            is ErreurDrive -> if (e.code == 401 || e.code == 403) R.string.restau_erreur_autorisation else R.string.restau_erreur_drive
-            is IOException -> R.string.restau_erreur_reseau
-            else -> R.string.restau_erreur_drive
-        },
-    )
+    fun texteErreur(e: Throwable): String {
+        val texte = context.getString(
+            when {
+                e is ErreurDrive && e.apiDesactivee -> R.string.restau_erreur_api_desactivee
+                e is ErreurDrive && e.autorisation -> R.string.restau_erreur_autorisation
+                e is IOException -> R.string.restau_erreur_reseau
+                else -> R.string.restau_erreur_drive
+            },
+        )
+        // Le code et la raison de Google disent quoi corriger : affichés en petit, sans rien de personnel.
+        return if (e is ErreurDrive) texte + " (" + e.code + (if (e.raison.isEmpty()) "" else " " + e.raison) + ")" else texte
+    }
 
     suspend fun executer(jeton: String, action: suspend (String) -> Unit) {
         try {
-            action(jeton)
+            try {
+                action(jeton)
+            } catch (e: ErreurDrive) {
+                if (e.code != 401) throw e
+                // Jeton périmé gardé en cache par Google : on le jette et on réessaie une fois avec un neuf.
+                AutorisationDrive.oublierJeton(context, jeton)
+                val neuf = (AutorisationDrive.demander(activite) as? AccesDrive.Accorde)?.jeton ?: throw e
+                action(neuf)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -575,6 +588,7 @@ private fun descriptionSauvegarde(context: Context, d: SauvegardeDistante): Stri
 private fun texteEchec(context: Context, raison: EchecSauvegarde): String = context.getString(
     when (raison) {
         EchecSauvegarde.AUTORISATION -> R.string.restau_echec_autorisation
+        EchecSauvegarde.API_DESACTIVEE -> R.string.restau_erreur_api_desactivee
         EchecSauvegarde.RESEAU -> R.string.restau_echec_reseau
         EchecSauvegarde.DRIVE -> R.string.restau_echec_drive
         EchecSauvegarde.CODE_ABSENT -> R.string.restau_echec_code

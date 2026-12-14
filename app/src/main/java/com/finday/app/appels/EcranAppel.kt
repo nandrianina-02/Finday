@@ -302,8 +302,10 @@ private fun Entrant(a: AppelInternet, repondreAuto: Boolean) {
         }
     }
     // Photo plein écran : réglage du compte Internet, sinon du numéro qu'on lui connaît, sinon réglage général.
-    val numero = remember(a.utilisateurId) {
-        runCatching { context.app.internet.contactsInternet.value.values.firstOrNull { it.utilisateurId == a.utilisateurId }?.numero }.getOrNull()
+    // Suivi, pas lu une seule fois : réveillée par l'appel, Finday peut recevoir ses contacts Internet après l'écran.
+    val contactsNet by context.app.internet.contactsInternet.collectAsStateWithLifecycle()
+    val numero = remember(a.utilisateurId, contactsNet) {
+        contactsNet.values.firstOrNull { it.utilisateurId == a.utilisateurId }?.numero?.takeIf { !it.startsWith("unichat:") }
     }
     val contact = rememberContactFor(numero)
     val photo = rememberPhotoAppel(listOf(PhotosAppel.cleInternet(a.utilisateurId), PhotosAppel.cleTelephone(numero)), contact?.photoUri)

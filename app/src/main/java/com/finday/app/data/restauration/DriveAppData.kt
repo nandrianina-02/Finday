@@ -35,8 +35,19 @@ data class SauvegardeDistante(
     val installation: String = "",
 )
 
-/** Drive a répondu par une erreur HTTP ; seul le code est gardé, jamais le corps. */
-class ErreurDrive(val code: Int) : Exception("drive-$code")
+/**
+ * Drive a répondu par une erreur HTTP. Seuls le code et le mot-clé de la raison
+ * donnée par Google (accessNotConfigured, insufficientPermissions...) sont gardés :
+ * ils disent quoi corriger, et le corps de l'erreur ne contient aucune donnée
+ * de la personne.
+ */
+class ErreurDrive(val code: Int, val raison: String = "") : Exception("drive-$code" + if (raison.isEmpty()) "" else "-$raison") {
+    /** L'API Drive n'est pas activée dans le projet Google : un réglage de la console, pas un problème de compte. */
+    val apiDesactivee: Boolean get() = raison in setOf("accessNotConfigured", "SERVICE_DISABLED")
+
+    /** Jeton refusé ou insuffisant : un nouveau jeton (après consentement) peut suffire. */
+    val autorisation: Boolean get() = !apiDesactivee && (code == 401 || code == 403)
+}
 
 /**
  * Le dossier appDataFolder de Drive, en REST simple : un seul fichier,
@@ -97,13 +108,25 @@ class DriveAppData(private val client: OkHttpClient = clientParDefaut) {
         val reponse = client.newCall(requete.header("Authorization", "Bearer $jeton").build()).execute()
         if (!reponse.isSuccessful) {
             val code = reponse.code
+            val raison = runCatching { raisonErreur(reponse.body?.string().orEmpty()) }.getOrDefault("")
             reponse.close()
-            throw ErreurDrive(code)
+            throw ErreurDrive(code, raison)
         }
         return reponse
     }
 
     companion object {
+        /**
+         * Mot-clé de la raison d'une erreur Google : errors[0].reason, sinon
+         * details[0].reason, sinon status. Réduit à des lettres et tirets bas.
+         */
+        fun raisonErreur(corps: String): String {
+            val erreur = Json.parseToJsonElement(corps).jsonObject["error"]?.jsonObject ?: return ""
+            fun premiere(cle: String) = (erreur[cle] as? JsonArray)?.firstOrNull()?.jsonObject?.get("reason")?.jsonPrimitive?.contentOrNull
+            val brut = premiere("errors") ?: premiere("details") ?: erreur["status"]?.jsonPrimitive?.contentOrNull ?: return ""
+            return brut.filter { it.isLetter() || it == '_' }.take(40)
+        }
+
         const val NOM_FICHIER = "finday-discussions.fdy"
         private const val API = "https://www.googleapis.com/drive/v3"
         private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"

@@ -15,6 +15,9 @@ import java.util.UUID
 enum class EchecSauvegarde {
     /** Google demande de nouveau le consentement : seule l'interface peut l'afficher. */
     AUTORISATION,
+
+    /** L'API Google Drive n'est pas activée dans le projet Google de l'application (console Google Cloud). */
+    API_DESACTIVEE,
     RESEAU,
     DRIVE,
 
@@ -167,7 +170,15 @@ object SauvegardeEnLigne {
             deposer(contexte, jeton, forcer)
         } catch (e: ErreurDrive) {
             Journal.error("sauvegarde-en-ligne", e)
-            IssueSauvegarde.Echec(if (e.code == 401 || e.code == 403) EchecSauvegarde.AUTORISATION else EchecSauvegarde.DRIVE)
+            // Jeton refusé : retiré du cache de Google, pour que la prochaine demande en rende un neuf.
+            if (e.code == 401) AutorisationDrive.oublierJeton(contexte, jeton)
+            IssueSauvegarde.Echec(
+                when {
+                    e.apiDesactivee -> EchecSauvegarde.API_DESACTIVEE
+                    e.autorisation -> EchecSauvegarde.AUTORISATION
+                    else -> EchecSauvegarde.DRIVE
+                },
+            )
         } catch (e: IOException) {
             Journal.error("sauvegarde-en-ligne", e)
             IssueSauvegarde.Echec(EchecSauvegarde.RESEAU)

@@ -7,7 +7,9 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -53,6 +55,16 @@ object AutorisationDrive {
         if (resultat.hasResolution() && intention != null) return AccesDrive.AConfirmer(intention)
         val jeton = resultat.accessToken ?: throw DriveIndisponible()
         return AccesDrive.Accorde(jeton)
+    }
+
+    /**
+     * Retire un jeton refusé par Drive du cache de Google : sans cela, Google
+     * rendrait le même jeton périmé à la demande suivante.
+     */
+    suspend fun oublierJeton(contexte: Context, jeton: String) {
+        withContext(Dispatchers.IO) {
+            runCatching { com.google.android.gms.auth.GoogleAuthUtil.clearToken(contexte, jeton) }
+        }
     }
 
     /** Le jeton rendu après le consentement affiché par [AccesDrive.AConfirmer], ou null si la personne a refusé. */
