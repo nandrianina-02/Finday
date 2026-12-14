@@ -68,13 +68,12 @@ class BirthdayWorker(context: Context, params: WorkerParameters) : CoroutineWork
             n.addAction(0, ctx.getString(R.string.common_call), activite(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null)), 1))
             n.addAction(0, ctx.getString(R.string.contact_birthday_write), activite(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numero, null)), 2))
         }
-        runCatching { NotificationManagerCompat.from(ctx).notify(NOTIF_BASE + code, n.build()) }
+        runCatching { NotificationManagerCompat.from(ctx).notify(com.finday.app.NotificationIds.birthday(b.contactId), n.build()) }
     }
 
     companion object {
         private const val NOM = "anniversaires"
         private const val CANAL = "anniversaires"
-        private const val NOTIF_BASE = 30_000
 
         /**
          * Canal propre aux anniversaires, créé à la première notification :

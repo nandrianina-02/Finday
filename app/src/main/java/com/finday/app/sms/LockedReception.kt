@@ -34,7 +34,7 @@ object LockedReception {
 
     private const val FICHIER = "reception-verrouillee"
     private const val CLE = "conversations"
-    private const val NOTIFICATION_ID = 9
+    private const val NOTIFICATION_ID = com.finday.app.NotificationIds.LOCKED_RECEPTION
 
     private fun prefs(context: Context) =
         context.createDeviceProtectedStorageContext().getSharedPreferences(FICHIER, Context.MODE_PRIVATE)

@@ -54,7 +54,7 @@ class CallReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun idAvis(id: Long): Int = 60_000 + (id % 10_000).toInt()
+    private fun idAvis(id: Long): Int = com.finday.app.NotificationIds.callReminder(id)
 
     private fun afficher(context: Context, id: Long, numero: String) {
         val nm = NotificationManagerCompat.from(context)

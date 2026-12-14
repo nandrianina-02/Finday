@@ -184,7 +184,7 @@ class CommandesWeb(
         val noms = adresses.joinToString(", ") { a -> index.find(a)?.name ?: PhoneNumbers.pretty(a) }
         val ouvrir = PendingIntent.getActivity(
             context,
-            NOTIF_ID,
+            CODE_OUVERTURE,
             Intent(context, MainActivity::class.java)
                 .setAction(MainActivity.ACTION_OPEN_INTERNET)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -200,7 +200,7 @@ class CommandesWeb(
             .setAutoCancel(true)
             .build()
         // Un identifiant par envoi : plusieurs SMS envoyés depuis le web restent tous visibles.
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIF_ID + (System.currentTimeMillis() % 1000).toInt(), n) }
+        runCatching { NotificationManagerCompat.from(context).notify(com.finday.app.NotificationIds.webCommand(System.currentTimeMillis()), n) }
     }
 
     private fun consigner(id: String, etat: String, memoire: SharedPreferences): String {
@@ -232,6 +232,7 @@ class CommandesWeb(
         /** Écart d'horloge toléré entre le navigateur et le téléphone. */
         const val AVANCE_MAX = 5 * 60 * 1000L
         const val CANAL = "envois_web"
-        const val NOTIF_ID = 4200
+        /** Code de requête de l'intention d'ouverture, commun à tous les avis d'envoi (ce n'est pas un identifiant de notification). */
+        const val CODE_OUVERTURE = 4200
     }
 }

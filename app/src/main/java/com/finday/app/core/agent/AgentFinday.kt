@@ -295,7 +295,7 @@ class AgentFinday(
 
     companion object {
         private const val CANAL = "agent_finday"
-        private const val NOTIF_ID = 9
+        private const val NOTIF_ID = com.finday.app.NotificationIds.AGENT
         private const val TRAVAIL = "agent-finday"
         private const val MAX_MESSAGES = 100
         private const val MAX_EFFACES = 300
