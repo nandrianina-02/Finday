@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,9 +89,22 @@ class Messagerie(
     private val _connexion = MutableStateFlow(EtatConnexion.HORS_LIGNE)
     val connexion: StateFlow<EtatConnexion> = _connexion.asStateFlow()
 
+    /**
+     * Garde la socket et sa reconnexion : ws, arretee, tentative, ping et reconnexion sont
+     * touchés à la fois par les fils d'OkHttp (ouverture, échec, fermeture) et par la portée.
+     * Sans verrou, deux fermetures rapprochées lançaient deux reconnexions, une socket ouverte
+     * après un arrêt restait orpheline, et un échec signalé avant que `ws` soit affectée était
+     * ignoré : plus aucune reconnexion. Rien de bloquant n'est fait sous ce verrou (OkHttp
+     * ouvre, envoie et ferme de façon asynchrone).
+     */
+    private val verrouSocket = Any()
+
+    @Volatile
     private var ws: WebSocket? = null
+    @Volatile
     private var arretee = true
     private var tentative = 0
+    @Volatile
     private var seq: Long? = base.reglage("seq")?.toLongOrNull()
     private var ping: Job? = null
     private var accuse: Job? = null
@@ -99,6 +113,7 @@ class Messagerie(
     private class Envoi(var tentatives: Int, val relancer: suspend (List<String>?) -> Unit)
     private val envois = ConcurrentHashMap<String, Envoi>()
     /** Les messages en attente repartent une fois par connexion, après le rattrapage du journal. */
+    @Volatile
     private var renvoyes = false
     private val dernierEcrit = ConcurrentHashMap<String, Long>()
     /** Réglages décidés hors connexion : ils partent vers mes autres appareils au retour de celle-ci. */
@@ -116,7 +131,20 @@ class Messagerie(
     private val file = Channel<JsonObject>(Channel.UNLIMITED)
 
     init {
-        portee.launch { for (m in file) traiter(m) }
+        portee.launch {
+            for (m in file) {
+                try {
+                    traiter(m)
+                } catch (e: Exception) {
+                    // Annulation de la portée : la file s'arrête vraiment.
+                    ensureActive()
+                    // Une trame qui échoue ne doit pas arrêter la file : toutes les suivantes, et
+                    // les lots à venir, seraient perdues jusqu'au prochain lancement. Seul le type
+                    // de l'erreur est noté, jamais le contenu (CDC 17).
+                    Journal.event("internet_temps_reel", "trame_ignoree : ${e.javaClass.simpleName}")
+                }
+            }
+        }
     }
 
     /**
@@ -128,18 +156,26 @@ class Messagerie(
     var maintenue = false
 
     fun demarrer() {
-        if (!arretee) return
-        arretee = false
-        connecter()
+        synchronized(verrouSocket) {
+            if (!arretee) return
+            arretee = false
+            connecter()
+        }
     }
 
     fun arreter() {
-        arretee = true
-        reconnexion?.cancel()
-        ping?.cancel()
-        ws?.close(1000, null)
-        ws = null
-        _connexion.value = EtatConnexion.HORS_LIGNE
+        val socket: WebSocket?
+        synchronized(verrouSocket) {
+            arretee = true
+            reconnexion?.cancel()
+            reconnexion = null
+            ping?.cancel()
+            ping = null
+            socket = ws
+            ws = null
+            _connexion.value = EtatConnexion.HORS_LIGNE
+        }
+        socket?.close(1000, null)
     }
 
     /**
@@ -161,11 +197,25 @@ class Messagerie(
     }
 
     private fun connecter() {
-        if (arretee) return
-        _connexion.value = EtatConnexion.CONNEXION
-        val adresse = serveur.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "api/temps-reel"
-        val socket = client.newWebSocket(Request.Builder().url(adresse).build(), object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
+        synchronized(verrouSocket) {
+            // Une socket déjà ouverte ou en cours d'ouverture : une seconde ferait doublon.
+            if (arretee || ws != null) return
+            _connexion.value = EtatConnexion.CONNEXION
+            val adresse = serveur.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "api/temps-reel"
+            // Affectée sous le verrou : un échec immédiat, signalé par un fil d'OkHttp, attend
+            // l'affectation et reconnaît bien sa socket.
+            ws = client.newWebSocket(Request.Builder().url(adresse).build(), ecouteur())
+        }
+    }
+
+    private fun ecouteur() = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            synchronized(verrouSocket) {
+                // Arrêt ou remplacement pendant l'ouverture : refermée plutôt que laissée orpheline.
+                if (ws !== webSocket) {
+                    webSocket.close(1000, null)
+                    return
+                }
                 tentative = 0
                 renvoyes = false
                 brut(webSocket, buildJsonObject { put("t", "bonjour"); put("depuis", seq?.let { JsonPrimitive(it) } ?: JsonPrimitive(null as Long?)) })
@@ -178,41 +228,48 @@ class Messagerie(
                     }
                 }
             }
+        }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { file.trySend(it) }
-            }
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            // Une socket qui n'est plus la courante ne doit rien appliquer.
+            if (ws !== webSocket) return
+            runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { file.trySend(it) }
+        }
 
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                webSocket.close(code, null)
-                fermee(webSocket, code)
-            }
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(code, null)
+            fermee(webSocket, code)
+        }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = fermee(webSocket, null)
-        })
-        ws = socket
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = fermee(webSocket, null)
     }
 
     private fun fermee(socket: WebSocket, code: Int?) {
-        if (ws !== socket) return
-        ws = null
-        ping?.cancel()
-        if (arretee) return
-        _connexion.value = EtatConnexion.HORS_LIGNE
-        // Un code 4001 n'efface rien : la reconnexion ci-dessous vérifie la session, et seule une
-        // confirmation du serveur (Session.apresRefus) la ferme.
-        if (code == FERMETURE_SESSION) Journal.event("internet_temps_reel", "fermeture_session")
-        val delai = min(30_000L, 1000L shl min(tentative, 5)) + (0..500).random()
-        tentative += 1
-        reconnexion?.cancel()
-        reconnexion = portee.launch {
-            delay(delai)
-            // Un échec d'ouverture ne dit pas pourquoi : on vérifie d'abord la session.
-            if (!sessionValide()) {
-                surSessionFermee()
-                return@launch
+        synchronized(verrouSocket) {
+            // Seule la socket courante décide d'une reconnexion : une ancienne qui se ferme
+            // tardivement n'en lance pas une seconde.
+            if (ws !== socket) return
+            ws = null
+            ping?.cancel()
+            ping = null
+            if (arretee) return
+            _connexion.value = EtatConnexion.HORS_LIGNE
+            // Un code 4001 n'efface rien : la reconnexion ci-dessous vérifie la session, et seule une
+            // confirmation du serveur (Session.apresRefus) la ferme.
+            if (code == FERMETURE_SESSION) Journal.event("internet_temps_reel", "fermeture_session")
+            val delai = min(30_000L, 1000L shl min(tentative, 5)) + (0..500).random()
+            tentative += 1
+            reconnexion?.cancel()
+            reconnexion = portee.launch {
+                delay(delai)
+                // Un échec d'ouverture ne dit pas pourquoi : on vérifie d'abord la session.
+                if (!sessionValide()) {
+                    surSessionFermee()
+                    return@launch
+                }
+                // connecter() revérifie sous le verrou : un arrêt pendant l'attente l'emporte.
+                connecter()
             }
-            connecter()
         }
     }
 
@@ -221,7 +278,8 @@ class Messagerie(
     private suspend fun traiter(m: JsonObject) {
         when (m.texte("t")) {
             "lot" -> {
-                appliquer(m["entrees"]?.jsonArray?.map { it.jsonObject } ?: emptyList())
+                // Un élément qui n'est pas un objet est écarté ici : il ferait échouer tout le lot.
+                appliquer((m["entrees"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList())
                 if (m.vrai("fin")) {
                     _connexion.value = EtatConnexion.CONNECTE
                     if (!renvoyes) {
@@ -612,18 +670,41 @@ class Messagerie(
     private suspend fun appliquer(recues: List<JsonObject>) {
         if (recues.isEmpty()) return
         // Le déchiffrement fait avancer les sessions : sous le verrou des clés, comme sur le web.
-        val entrees = cles.verrou.withLock { recues.mapNotNull { ouvrir(it) } }
+        val entrees = cles.verrou.withLock { recues.mapNotNull { r -> sauf("ouverture") { ouvrir(r) } } }
         val groupesAChanger = mutableSetOf<String>()
         base.transaction {
-            for (e in entrees) appliquerUne(e, groupesAChanger)
+            for (e in entrees) sauf("application") { appliquerUne(e, groupesAChanger) }
         }
-        val dernier = recues.maxOf { it.entier("seq") ?: 0 }
+        val dernier = recues.maxOf { seqDe(it) }
         seq = maxOf(seq ?: 0, dernier)
         base.ecrireReglage("seq", seq.toString())
         base.signaler()
         planifierAccuse()
         if (groupesAChanger.isNotEmpty()) portee.launch { rafraichirGroupes?.invoke() }
     }
+
+    /**
+     * Une entrée illisible (champ absent ou d'un autre type, enveloppe abîmée) est ignorée,
+     * les autres du lot sont appliquées. Sans cela tout le lot échouait, seq n'avançait plus
+     * et le serveur renvoyait le même lot indéfiniment : plus aucun message n'arrivait.
+     * Seul le type de l'erreur est noté, jamais le contenu (CDC 17).
+     *
+     * Une erreur de la base (SQLException : disque plein, base verrouillée) n'est pas une
+     * entrée illisible : elle remonte, le lot entier est annulé et reviendra plus tard, sans
+     * qu'aucun message soit perdu.
+     */
+    private inline fun <T> sauf(etape: String, bloc: () -> T): T? =
+        try {
+            bloc()
+        } catch (e: android.database.SQLException) {
+            throw e
+        } catch (e: Exception) {
+            Journal.event("internet_temps_reel", "entree_ignoree_$etape : ${e.javaClass.simpleName}")
+            null
+        }
+
+    /** Numéro d'une entrée, 0 s'il est absent ou illisible : il ne doit pas faire échouer le lot. */
+    private fun seqDe(e: JsonObject): Long = runCatching { e.entier("seq") }.getOrNull() ?: 0L
 
     /**
      * Branché par le moteur d'appel : (compte de l'appelant, date de l'envoi côté serveur, contenu).
@@ -650,7 +731,7 @@ class Messagerie(
             "message" -> {
                 val m = e.objet("message") ?: return
                 val existant = base.message(m.texte("id"))
-                val ephemere = m.entier("ephemere")?.let { m.entier("le")!! + it }
+                val ephemere = m.entier("ephemere")?.let { (m.entier("le") ?: 0L) + it }
                 if (m.texte("de") == moi) {
                     // Mon message, envoyé d'un autre de mes appareils.
                     var local = JsonObject((existant ?: JsonObject(emptyMap())) + m).avec("type", "texte").avec("lu", true)
