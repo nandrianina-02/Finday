@@ -1,10 +1,14 @@
 # Finday n'est jamais construite sur un poste local : chaque envoi lance les
 # tests et produit une version de test (com.finday.app.test), téléchargeable
-# dans les artefacts de l'exécution.
+# dans les artefacts de l'exécution. Sur main, la version est publiée sur le
+# canal « test » seulement ; elle n'atteint les autres téléphones qu'une fois
+# validée par le workflow « Valider une version » (valider.yml).
 name: Android
 
 on:
   push:
+    # Les étiquettes « valider-… » déclenchent valider.yml, pas une nouvelle construction.
+    branches: ["**"]
   workflow_dispatch:
 
 concurrency:
@@ -208,21 +212,20 @@ jobs:
             --title "Finday, version de test" --prerelease \
             --notes "Version de test construite depuis ${GITHUB_SHA::7}. Installer finday-test.apk sur le téléphone."
           echo "Lien direct : https://github.com/${GITHUB_REPOSITORY}/releases/download/test/finday-test.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version 1.0.${GITHUB_RUN_NUMBER} publiée sur le canal de test seulement. Pour la diffuser à tous : Actions > Valider une version > Run workflow (numéro ${GITHUB_RUN_NUMBER})." >> "$GITHUB_STEP_SUMMARY"
 
-      # Réveille les téléphones (message Firebase) : l'agent Finday annonce la nouvelle
-      # version même application fermée. Sans le secret FINDAY_PUBLICATION_CLE, rien n'est envoyé.
-      - name: Réveil des téléphones
+      # Première fois seulement : le canal stable n'existe pas encore, il reçoit
+      # cette version pour que les liens d'installation et la mise à jour
+      # intégrée aient une cible. Ensuite, seul valider.yml le remplace.
+      - name: Création du canal stable s'il manque
         env:
-          CLE: ${{ secrets.FINDAY_PUBLICATION_CLE }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$CLE" ]; then
-            if curl -fsS -X POST -H "Authorization: Bearer $CLE" https://unichat.unichat-server.workers.dev/api/finday-publication; then
-              echo "Téléphones réveillés pour la nouvelle version." >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "Réveil non envoyé (serveur injoignable ou clé refusée)." >> "$GITHUB_STEP_SUMMARY"
-            fi
-          else
-            echo "Secret FINDAY_PUBLICATION_CLE absent : pas de réveil des téléphones." >> "$GITHUB_STEP_SUMMARY"
+          if ! gh release view stable > /dev/null 2>&1; then
+            gh release create stable "$RUNNER_TEMP/finday.apk" "$RUNNER_TEMP/version.json" --target "$GITHUB_SHA" \
+              --title "Finday 1.0.${GITHUB_RUN_NUMBER}" --latest \
+              --notes "Version validée. Installer finday.apk sur le téléphone."
+            echo "Canal stable créé avec la version 1.0.${GITHUB_RUN_NUMBER}." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   # Version optimisée (R8), signée avec la clé de publication si les secrets

@@ -1,0 +1,96 @@
+# Diffuse à tous les téléphones une version déjà essayée sur le canal « test ».
+# Chaque envoi sur main publie seulement sur « test » (android.yml) ; rien
+# n'atteint les autres utilisateurs tant que cette validation n'est pas lancée.
+#
+# Deux façons de valider :
+#   - GitHub > Actions > « Valider une version » > Run workflow, en donnant le
+#     numéro de la version essayée (120 ou 1.0.120) ;
+#   - une étiquette git « valider-120 » poussée sur le dépôt.
+# Le numéro est vérifié : si une construction plus récente a remplacé entre-temps
+# celle qui a été essayée, la validation s'arrête au lieu de diffuser une
+# version que personne n'a essayée.
+name: Valider une version
+
+on:
+  workflow_dispatch:
+    inputs:
+      numero:
+        description: "Numéro de la version essayée (par exemple 120 ou 1.0.120)"
+        required: true
+  push:
+    tags: ["valider-*"]
+
+concurrency:
+  group: validation
+  cancel-in-progress: false
+
+jobs:
+  diffusion:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Numéro demandé
+        env:
+          SAISI: ${{ github.event.inputs.numero }}
+          REF: ${{ github.ref_name }}
+        run: |
+          if [ -n "$SAISI" ]; then brut="$SAISI"; else brut="${REF#valider-}"; fi
+          numero="${brut##*.}"
+          case "$numero" in
+            ''|*[!0-9]*) echo "::error::Numéro de version illisible : « $brut »."; exit 1 ;;
+          esac
+          echo "NUMERO=$numero" >> "$GITHUB_ENV"
+
+      - name: Version actuellement sur le canal de test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p essai
+          gh release download test --repo "$GITHUB_REPOSITORY" --dir essai --pattern finday.apk --pattern version.json
+          code=$(python3 -c "import json; print(json.load(open('essai/version.json'))['versionCode'])")
+          if [ "$code" != "$NUMERO" ]; then
+            echo "::error::Le canal de test contient la version 1.0.$code, pas la 1.0.$NUMERO. Elle a été remplacée par une construction plus récente : essayez la 1.0.$code, puis validez ce numéro."
+            exit 1
+          fi
+          echo "Version 1.0.$NUMERO trouvée sur le canal de test."
+
+      # Le canal stable est remplacé d'un bloc ; une copie permanente « v1.0.N »
+      # garde chaque version validée, pour revenir en arrière si besoin.
+      - name: Diffusion sur le canal stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cible=$(gh release view test --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)
+          notes=$(python3 -c "import json; print(json.load(open('essai/version.json')).get('notes', ''))")
+          gh release delete stable --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create stable essai/finday.apk essai/version.json --repo "$GITHUB_REPOSITORY" --target "$cible" \
+            --title "Finday 1.0.$NUMERO" --latest \
+            --notes "Version validée. Installer finday.apk sur le téléphone. $notes"
+          gh release delete "v1.0.$NUMERO" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "v1.0.$NUMERO" essai/finday.apk --repo "$GITHUB_REPOSITORY" --target "$cible" \
+            --title "Finday 1.0.$NUMERO" --latest=false --notes "$notes"
+          echo "Finday 1.0.$NUMERO diffusée à tous les téléphones." >> "$GITHUB_STEP_SUMMARY"
+
+      # Réveille les téléphones (message Firebase) : l'agent Finday annonce la nouvelle
+      # version même application fermée. Sans le secret FINDAY_PUBLICATION_CLE, rien n'est envoyé.
+      - name: Réveil des téléphones
+        env:
+          CLE: ${{ secrets.FINDAY_PUBLICATION_CLE }}
+        run: |
+          if [ -n "$CLE" ]; then
+            if curl -fsS -X POST -H "Authorization: Bearer $CLE" https://unichat.unichat-server.workers.dev/api/finday-publication; then
+              echo "Téléphones réveillés pour la nouvelle version." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Réveil non envoyé (serveur injoignable ou clé refusée)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "Secret FINDAY_PUBLICATION_CLE absent : pas de réveil des téléphones." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # L'étiquette de déclenchement ne sert plus : retirée pour que le même numéro puisse être revalidé.
+      - name: Retrait de l'étiquette de validation
+        if: always() && startsWith(github.ref, 'refs/tags/valider-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$GITHUB_REF_NAME" || true

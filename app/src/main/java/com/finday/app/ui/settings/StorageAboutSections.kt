@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
@@ -208,6 +209,25 @@ internal fun AboutSection() {
                         }
                     },
                 )
+            }
+            // Canal de test : chaque construction, avant validation. Les autres téléphones
+            // restent sur les versions validées (Updates, canal « stable »).
+            if (!context.packageName.endsWith(".test")) {
+                item {
+                    var versionsTest by remember { mutableStateOf(Updates.versionsDeTest(context)) }
+                    SwitchRow(
+                        title = stringResource(R.string.set_update_test),
+                        subtitle = stringResource(R.string.set_update_test_text),
+                        checked = versionsTest,
+                        icon = Icons.Outlined.Science,
+                        onChange = { v ->
+                            versionsTest = v
+                            Updates.setVersionsDeTest(context.applicationContext, v)
+                            // L'état affiché venait de l'autre canal : nouvelle recherche à faire.
+                            maj.step = UpdateStep.Idle
+                        },
+                    )
+                }
             }
             item { UpdateRow(maj) }
             item { ListDivider() }

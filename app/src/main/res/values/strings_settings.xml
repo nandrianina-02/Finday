@@ -374,4 +374,6 @@
     <string name="set_sons_discussion_text">Un son court à l\'envoi d\'un message et à l\'arrivée d\'un message dans la discussion ouverte</string>
     <string name="set_about_credits">Crédits</string>
     <string name="set_about_credits_text">Émojis animés : Noto Emoji Animation, Google, licence CC BY 4.0. Fonds en ligne : Lorem Picsum, photos Unsplash.</string>
+    <string name="set_update_test">Recevoir les versions de test</string>
+    <string name="set_update_test_text">Chaque nouvelle version, avant qu\'elle soit validée pour tous. Désactivé : seulement les versions validées.</string>
 </resources>

@@ -31,7 +31,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
-/** Version publiée, lue dans la fiche version.json de la publication « test ». */
+/** Version publiée, lue dans la fiche version.json du canal suivi (« stable » ou « test »). */
 data class Release(val versionCode: Int, val versionName: String, val notes: String) {
     val isNewer: Boolean get() = versionCode > BuildConfig.VERSION_CODE
 }
@@ -45,12 +45,39 @@ data class Release(val versionCode: Int, val versionName: String, val notes: Str
  */
 object Updates {
 
-    private const val BASE = "https://github.com/nandrianina-02/Finday/releases/download/test/"
-    private const val FICHE = BASE + "version.json"
+    /**
+     * Deux canaux de publication. « test » reçoit chaque construction réussie :
+     * c'est là qu'une version est essayée avant d'être diffusée. « stable » ne reçoit une
+     * version qu'une fois validée (workflow « Valider une version ») :
+     * c'est le canal de tous les autres téléphones, qui ne voient plus passer
+     * chaque construction.
+     */
+    private const val DEPOT = "https://github.com/nandrianina-02/Finday/releases/download/"
+    private const val CANAL_STABLE = "stable"
+    private const val CANAL_TEST = "test"
+    private const val CLE_VERSIONS_TEST = "versions_test"
     private const val TRAVAIL = "mise-a-jour"
     private const val CANAL = "mises_a_jour"
     private const val NOTIF_ID = 8
     private const val MEMOIRE = "mise_a_jour"
+
+    /**
+     * Versions de test reçues : toujours pour l'application de test
+     * (com.finday.app.test), sinon seulement si l'utilisateur l'a demandé.
+     */
+    fun versionsDeTest(context: Context): Boolean =
+        context.packageName.endsWith(".test") ||
+            context.getSharedPreferences(MEMOIRE, Context.MODE_PRIVATE).getBoolean(CLE_VERSIONS_TEST, false)
+
+    fun setVersionsDeTest(context: Context, oui: Boolean) {
+        context.getSharedPreferences(MEMOIRE, Context.MODE_PRIVATE).edit()
+            .putBoolean(CLE_VERSIONS_TEST, oui)
+            // La version retenue venait de l'autre canal : elle ne vaut plus.
+            .remove("derniere_code").remove("derniere_nom").remove("derniere_notes")
+            .apply()
+    }
+
+    private fun base(context: Context): String = DEPOT + (if (versionsDeTest(context)) CANAL_TEST else CANAL_STABLE) + "/"
 
     private fun connexion(url: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
@@ -64,7 +91,7 @@ object Updates {
     /** Lit la dernière version publiée ; null si le réseau ou la fiche est indisponible. */
     suspend fun fetch(context: Context): Release? = withContext(Dispatchers.IO) {
         runCatching {
-            val c = connexion(FICHE)
+            val c = connexion(base(context) + "version.json")
             try {
                 if (c.responseCode !in 200..299) return@runCatching null
                 val texte = c.inputStream.bufferedReader().use { it.readText() }
@@ -122,7 +149,7 @@ object Updates {
             // Les fichiers des autres versions ne servent plus.
             dossier(context).listFiles()?.filter { it != partiel }?.forEach { it.delete() }
             val deja = if (partiel.isFile) partiel.length() else 0L
-            val c = connexion(BASE + apkName(context))
+            val c = connexion(base(context) + apkName(context))
             if (deja > 0) c.setRequestProperty("Range", "bytes=$deja-")
             try {
                 val code = c.responseCode

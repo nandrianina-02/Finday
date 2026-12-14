@@ -17,7 +17,7 @@ object CompteFinday {
     const val PREFIXE_QR = "finday:compte:"
 
     /** Lien de téléchargement joint à un partage : l'autre personne peut ne pas encore avoir Finday. */
-    const val LIEN_TELECHARGEMENT = "https://github.com/nandrianina-02/Finday/releases/download/test/finday.apk"
+    const val LIEN_TELECHARGEMENT = "https://github.com/nandrianina-02/Finday/releases/download/stable/finday.apk"
 
     /** « marie.r » devient « @marie.r » ; une saisie qui en a déjà un n'en reçoit pas deux. */
     fun affiche(pseudo: String): String = "@" + pseudo.trim().removePrefix("@")

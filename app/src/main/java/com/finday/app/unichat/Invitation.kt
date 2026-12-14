@@ -11,7 +11,7 @@ import com.finday.app.core.ui.Actions
  * réseau social, courriel) par laquelle le lien part.
  */
 object Invitation {
-    const val LIEN = "https://github.com/nandrianina-02/Finday/releases/download/test/finday.apk"
+    const val LIEN = "https://github.com/nandrianina-02/Finday/releases/download/stable/finday.apk"
 
     fun partager(context: Context) {
         Actions.shareText(context, context.getString(R.string.internet_invite_texte, LIEN))
