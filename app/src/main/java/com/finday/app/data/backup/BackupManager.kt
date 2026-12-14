@@ -23,7 +23,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.finday.app.data.mms.MmsType
 import com.finday.app.data.mms.PduPart
+import java.io.InputStream
 import java.util.Base64
+import android.provider.DocumentsContract
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 data class BackupOptions(
     val sms: Boolean = true,
@@ -81,7 +85,8 @@ data class RestoreReport(
 /**
  * Sauvegarde et restauration locales (CDC 16.1) : un fichier choisi par
  * l'utilisateur, jamais un envoi réseau. Les MMS y figurent avec leurs
- * pièces, encodées en base64 dans le même fichier.
+ * pièces, encodées en base64 dans le même fichier. Écriture et lecture se
+ * font en flux : la taille du fichier ne dépend pas de la mémoire du téléphone.
  */
 class BackupManager(private val context: Context) {
 
@@ -96,84 +101,104 @@ class BackupManager(private val context: Context) {
     ): ExportReport = withContext(Dispatchers.IO) {
         val peutLireSms = Perms.granted(context, Perms.SMS_READ)
         val peutLireAppels = Perms.granted(context, Perms.CALL_LOG_READ)
-        val sms = if (options.sms && peutLireSms) {
-            withContext(Dispatchers.Main) { onStep(BackupStep.READING_SMS) }
-            readSms()
-        } else {
-            emptyList()
+        var nSms = 0
+        var nMms = 0
+        var nInternet = 0
+        var nAppels = 0
+        val sortie = resolver.openOutputStream(uri, "wt") ?: error("flux indisponible")
+        try {
+            // Écriture au fil de la lecture (CDC 16.1) : ni les médias ni le JSON ne sont tenus en mémoire en entier.
+            BackupCodec.ouvrirEcriture(sortie, password).use { flux ->
+                val ecrivain = EcrivainSauvegarde(flux)
+                ecrivain.entete(System.currentTimeMillis(), "${Build.MANUFACTURER} ${Build.MODEL}")
+                if (options.sms && peutLireSms) {
+                    withContext(Dispatchers.Main) { onStep(BackupStep.READING_SMS) }
+                    nSms = ecrivain.liste("sms", BackupSms.serializer()) { emettre -> readSms(emettre) }
+                }
+                if (options.mms && peutLireSms) {
+                    withContext(Dispatchers.Main) { onStep(BackupStep.READING_MMS) }
+                    nMms = ecrivain.listeMms { emettre -> readMms(emettre) }
+                }
+                // Les messages Internet sont sur le téléphone, mais n'existent que pour le compte connecté.
+                if (options.internet) {
+                    withContext(Dispatchers.Main) { onStep(BackupStep.READING_INTERNET) }
+                    container.internet.messagesPourSauvegarde()?.let { (compte, messages) ->
+                        ecrivain.champ("internet", BackupInternet.serializer(), BackupInternet(compte, messages))
+                        nInternet += messages.size
+                    }
+                    // Les discussions gardées de comptes déconnectés ou anciens font partie de ce que le téléphone conserve.
+                    val anciens = container.internet.messagesAnciensPourSauvegarde()
+                    if (anciens.isNotEmpty()) {
+                        ecrivain.liste("internetAnciens", BackupInternet.serializer()) { emettre ->
+                            anciens.forEach { (compte, messages) -> emettre(BackupInternet(compte, messages)) }
+                        }
+                        nInternet += anciens.sumOf { it.second.size }
+                    }
+                }
+                if (options.calls && peutLireAppels) {
+                    withContext(Dispatchers.Main) { onStep(BackupStep.READING_CALLS) }
+                    nAppels = ecrivain.liste("calls", BackupCall.serializer()) { emettre -> readCalls(emettre) }
+                }
+                if (options.settings) {
+                    ecrivain.champ("settings", MapSerializer(String.serializer(), String.serializer()), container.prefs.exportMap())
+                    ecrivain.champ("finday", BackupFinday.serializer(), readFinday())
+                }
+                withContext(Dispatchers.Main) { onStep(if (password.isNullOrEmpty()) BackupStep.WRITING else BackupStep.ENCRYPTING) }
+                ecrivain.terminer()
+            }
+        } catch (e: Throwable) {
+            // Fichier commencé puis interrompu : illisible, il ne doit pas passer pour une sauvegarde.
+            runCatching { sortie.close() }
+            runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+            throw e
         }
-        val mms = if (options.mms && peutLireSms) {
-            withContext(Dispatchers.Main) { onStep(BackupStep.READING_MMS) }
-            readMms()
-        } else {
-            emptyList()
-        }
-        // Les messages Internet sont sur le téléphone, mais n'existent que pour le compte connecté.
-        val internet = if (options.internet) {
-            withContext(Dispatchers.Main) { onStep(BackupStep.READING_INTERNET) }
-            container.internet.messagesPourSauvegarde()?.let { (compte, messages) -> BackupInternet(compte, messages) }
-        } else {
-            null
-        }
-        // Les discussions gardées de comptes déconnectés ou anciens font partie de ce que le téléphone conserve.
-        val internetAnciens = if (options.internet) {
-            container.internet.messagesAnciensPourSauvegarde().map { (compte, messages) -> BackupInternet(compte, messages) }
-        } else {
-            emptyList()
-        }
-        val appels = if (options.calls && peutLireAppels) {
-            withContext(Dispatchers.Main) { onStep(BackupStep.READING_CALLS) }
-            readCalls()
-        } else {
-            emptyList()
-        }
-        val fichier = BackupFile(
-            createdAt = System.currentTimeMillis(),
-            device = "${Build.MANUFACTURER} ${Build.MODEL}",
-            sms = sms,
-            mms = mms,
-            internet = internet,
-            internetAnciens = internetAnciens,
-            calls = appels,
-            settings = if (options.settings) container.prefs.exportMap() else emptyMap(),
-            finday = if (options.settings) readFinday() else null,
-        )
-        withContext(Dispatchers.Main) { onStep(if (password.isNullOrEmpty()) BackupStep.WRITING else BackupStep.ENCRYPTING) }
-        val octets = BackupCodec.encode(fichier, password)
         withContext(Dispatchers.Main) { onStep(BackupStep.WRITING) }
-        resolver.openOutputStream(uri, "wt")?.use { it.write(octets) } ?: error("flux indisponible")
         container.prefs.setLastBackupAt(System.currentTimeMillis())
-        Journal.event("sauvegarde", "export ${sms.size} sms, ${mms.size} mms, ${(internet?.messages?.size ?: 0) + internetAnciens.sumOf { it.messages.size }} internet, ${appels.size} appels")
+        Journal.event("sauvegarde", "export $nSms sms, $nMms mms, $nInternet internet, $nAppels appels")
         ExportReport(
-            mms = mms.size,
-            internet = (internet?.messages?.size ?: 0) + internetAnciens.sumOf { it.messages.size },
-            sms = sms.size,
-            calls = appels.size,
+            mms = nMms,
+            internet = nInternet,
+            sms = nSms,
+            calls = nAppels,
             settings = options.settings,
             callsSkipped = options.calls && !peutLireAppels,
             smsSkipped = options.sms && !peutLireSms,
         )
     }
 
-    private fun readBytes(uri: Uri): ByteArray =
-        resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw BackupException.Corrupted()
+    private fun ouvrir(uri: Uri): InputStream =
+        resolver.openInputStream(uri)?.buffered(64 * 1024) ?: throw BackupException.Corrupted()
 
     /** Premier regard sur un fichier : chiffré ou non, et son contenu s'il est lisible sans mot de passe. */
     suspend fun inspect(uri: Uri): BackupSummary = withContext(Dispatchers.IO) {
-        val octets = readBytes(uri)
-        if (BackupCodec.isEncrypted(octets)) {
+        val tete = ouvrir(uri).use { e -> ByteArray(5).let { b -> b.copyOf(e.readNBytesCompat(b)) } }
+        if (BackupCodec.isEncrypted(tete)) {
             BackupSummary(encrypted = true)
         } else {
-            summaryOf(BackupCodec.decode(octets, null), encrypted = false)
+            // Les MMS sont comptés au passage, sans garder leurs médias.
+            var nMms = 0
+            val f = ouvrir(uri).use { BackupCodec.lire(it, null) { nMms++ } }
+            summaryOf(f, encrypted = false, mms = nMms)
         }
     }
 
-    private fun summaryOf(f: BackupFile, encrypted: Boolean) = BackupSummary(
+    /** Lit jusqu'à remplir [b] ou atteindre la fin ; rend le nombre d'octets lus. */
+    private fun InputStream.readNBytesCompat(b: ByteArray): Int {
+        var n = 0
+        while (n < b.size) {
+            val r = read(b, n, b.size - n)
+            if (r < 0) break
+            n += r
+        }
+        return n
+    }
+
+    private fun summaryOf(f: BackupFile, encrypted: Boolean, mms: Int) = BackupSummary(
         encrypted = encrypted,
         createdAt = f.createdAt,
         device = f.device,
         sms = f.sms.size,
-        mms = f.mms.size,
+        mms = mms,
         internet = (f.internet?.messages?.size ?: 0) + f.internetAnciens.sumOf { it.messages.size },
         calls = f.calls.size,
         hasSettings = f.settings.isNotEmpty() || f.finday != null,
@@ -187,7 +212,10 @@ class BackupManager(private val context: Context) {
         onStep: (BackupStep) -> Unit,
     ): RestoreReport = withContext(Dispatchers.IO) {
         withContext(Dispatchers.Main) { onStep(BackupStep.DECRYPTING) }
-        val fichier = BackupCodec.decode(readBytes(uri), password)
+        // Premier passage : tout sauf les MMS, seulement comptés. Leurs médias ne
+        // sont relus qu'au moment de les ranger, un par un (second passage).
+        var nombreMms = 0
+        val fichier = ouvrir(uri).use { BackupCodec.lire(it, password) { nombreMms++ } }
         var rapport = RestoreReport()
 
         if (options.sms && fichier.sms.isNotEmpty()) {
@@ -199,12 +227,12 @@ class BackupManager(private val context: Context) {
                 rapport = rapport.copy(smsAdded = ajoutes, smsDuplicates = doublons)
             }
         }
-        if (options.mms && fichier.mms.isNotEmpty()) {
+        if (options.mms && nombreMms > 0) {
             if (!Roles.isDefaultSms(context)) {
                 rapport = rapport.copy(smsNeedsRole = true)
             } else {
                 withContext(Dispatchers.Main) { onStep(BackupStep.RESTORING_MMS) }
-                val (ajoutes, doublons) = restoreMms(fichier.mms, mode)
+                val (ajoutes, doublons) = restoreMms(mode) { ranger -> ouvrir(uri).use { BackupCodec.lire(it, password, ranger) } }
                 rapport = rapport.copy(mmsAdded = ajoutes, mmsDuplicates = doublons)
             }
         }
@@ -281,7 +309,7 @@ class BackupManager(private val context: Context) {
 
     // --- Lecture ---
 
-    private fun readSms(): List<BackupSms> =
+    private fun readSms(emettre: (BackupSms) -> Unit) {
         resolver.safeQuery(
             Telephony.Sms.CONTENT_URI,
             arrayOf(
@@ -291,23 +319,22 @@ class BackupManager(private val context: Context) {
             "${Telephony.Sms.TYPE} != ?", arrayOf(Telephony.Sms.MESSAGE_TYPE_DRAFT.toString()),
             "${Telephony.Sms.DATE} ASC",
         )?.use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    val adresse = c.str(Telephony.Sms.ADDRESS) ?: continue
-                    add(
-                        BackupSms(
-                            address = adresse,
-                            body = c.str(Telephony.Sms.BODY).orEmpty(),
-                            date = c.long(Telephony.Sms.DATE),
-                            dateSent = c.long(Telephony.Sms.DATE_SENT),
-                            type = c.int(Telephony.Sms.TYPE),
-                            read = c.int(Telephony.Sms.READ, 1) == 1,
-                            subId = c.int(Telephony.Sms.SUBSCRIPTION_ID, -1),
-                        ),
-                    )
-                }
+            while (c.moveToNext()) {
+                val adresse = c.str(Telephony.Sms.ADDRESS) ?: continue
+                emettre(
+                    BackupSms(
+                        address = adresse,
+                        body = c.str(Telephony.Sms.BODY).orEmpty(),
+                        date = c.long(Telephony.Sms.DATE),
+                        dateSent = c.long(Telephony.Sms.DATE_SENT),
+                        type = c.int(Telephony.Sms.TYPE),
+                        read = c.int(Telephony.Sms.READ, 1) == 1,
+                        subId = c.int(Telephony.Sms.SUBSCRIPTION_ID, -1),
+                    ),
+                )
             }
-        }.orEmpty()
+        }
+    }
 
     /** Adresses d'un MMS avec leur rôle (expéditeur, destinataire, copie). */
     private fun mmsAddresses(id: Long): List<BackupMmsAddress> =
@@ -327,8 +354,11 @@ class BackupManager(private val context: Context) {
         return PhoneNumbers.key(a)
     }
 
-    /** Pièces d'un MMS ; les médias sont lus et encodés seulement si [withData]. */
-    private fun mmsParts(id: Long, withData: Boolean): List<BackupMmsPart> =
+    /**
+     * Pièces d'un MMS, sans leurs médias, chacune avec l'identifiant de sa pièce
+     * dans le fournisseur quand elle porte un média (null pour le texte et SMIL).
+     */
+    private fun mmsParts(id: Long): List<Pair<BackupMmsPart, Long?>> =
         resolver.safeQuery(
             Uri.parse("content://mms/part"),
             arrayOf("_id", "ct", "name", "cl", "cid", "chset", "text"),
@@ -339,73 +369,68 @@ class BackupManager(private val context: Context) {
                     val type = c.str("ct") ?: continue
                     val texte = c.str("text")
                     val estTexte = type.startsWith("text/plain") || type.contains("smil")
-                    val donnees = if (!estTexte && withData) {
-                        runCatching {
-                            resolver.openInputStream(Uri.parse("content://mms/part/${c.long("_id")}"))?.use { it.readBytes() }
-                        }.getOrNull()?.let { Base64.getEncoder().encodeToString(it) }
-                    } else {
-                        null
-                    }
-                    add(
-                        BackupMmsPart(
-                            contentType = type,
-                            name = c.str("name"),
-                            contentLocation = c.str("cl"),
-                            contentId = c.str("cid"),
-                            charset = c.int("chset"),
-                            text = if (estTexte) texte.orEmpty() else null,
-                            data = donnees,
-                        ),
+                    val piece = BackupMmsPart(
+                        contentType = type,
+                        name = c.str("name"),
+                        contentLocation = c.str("cl"),
+                        contentId = c.str("cid"),
+                        charset = c.int("chset"),
+                        text = if (estTexte) texte.orEmpty() else null,
                     )
+                    add(piece to if (estTexte) null else c.long("_id"))
                 }
             }
         }.orEmpty()
 
-    /** MMS téléchargés et envoyés ; les avis non téléchargés n'ont pas de contenu à garder. */
-    private fun readMms(): List<BackupMms> =
+    /**
+     * MMS téléchargés et envoyés ; les avis non téléchargés n'ont pas de contenu
+     * à garder. Chaque média est ouvert seulement au moment de l'écrire.
+     */
+    private fun readMms(emettre: (MmsAEcrire) -> Unit) {
         resolver.safeQuery(
             Telephony.Mms.CONTENT_URI,
             arrayOf(Telephony.Mms._ID, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.DATE, Telephony.Mms.READ, Telephony.Mms.SUBJECT, Telephony.Mms.MESSAGE_TYPE),
             "${Telephony.Mms.MESSAGE_TYPE} != ?", arrayOf(MmsType.NOTIFICATION_IND.toString()),
             "${Telephony.Mms.DATE} ASC",
         )?.use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    val id = c.long(Telephony.Mms._ID)
-                    add(
-                        BackupMms(
-                            box = c.int(Telephony.Mms.MESSAGE_BOX),
-                            date = c.long(Telephony.Mms.DATE) * 1000L,
-                            read = c.int(Telephony.Mms.READ, 1) == 1,
-                            subject = c.str(Telephony.Mms.SUBJECT)?.takeIf { it.isNotBlank() },
-                            messageType = c.int(Telephony.Mms.MESSAGE_TYPE, MmsType.RETRIEVE_CONF),
-                            addresses = mmsAddresses(id),
-                            parts = mmsParts(id, withData = true),
-                        ),
-                    )
+            while (c.moveToNext()) {
+                val id = c.long(Telephony.Mms._ID)
+                val pieces = mmsParts(id)
+                val mms = BackupMms(
+                    box = c.int(Telephony.Mms.MESSAGE_BOX),
+                    date = c.long(Telephony.Mms.DATE) * 1000L,
+                    read = c.int(Telephony.Mms.READ, 1) == 1,
+                    subject = c.str(Telephony.Mms.SUBJECT)?.takeIf { it.isNotBlank() },
+                    messageType = c.int(Telephony.Mms.MESSAGE_TYPE, MmsType.RETRIEVE_CONF),
+                    addresses = mmsAddresses(id),
+                    parts = pieces.map { it.first },
+                )
+                val medias = pieces.map { (_, partId) ->
+                    partId?.let { pid -> { resolver.openInputStream(Uri.parse("content://mms/part/$pid")) } }
                 }
+                emettre(MmsAEcrire(mms, medias))
             }
-        }.orEmpty()
+        }
+    }
 
-    private fun readCalls(): List<BackupCall> =
+    private fun readCalls(emettre: (BackupCall) -> Unit) {
         resolver.safeQuery(
             CallLog.Calls.CONTENT_URI,
             arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE),
             null, null, "${CallLog.Calls.DATE} ASC",
         )?.use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    add(
-                        BackupCall(
-                            number = c.str(CallLog.Calls.NUMBER).orEmpty(),
-                            date = c.long(CallLog.Calls.DATE),
-                            duration = c.long(CallLog.Calls.DURATION),
-                            type = c.int(CallLog.Calls.TYPE),
-                        ),
-                    )
-                }
+            while (c.moveToNext()) {
+                emettre(
+                    BackupCall(
+                        number = c.str(CallLog.Calls.NUMBER).orEmpty(),
+                        date = c.long(CallLog.Calls.DATE),
+                        duration = c.long(CallLog.Calls.DURATION),
+                        type = c.int(CallLog.Calls.TYPE),
+                    ),
+                )
             }
-        }.orEmpty()
+        }
+    }
 
     private suspend fun readFinday(): BackupFinday {
         val db = container.db
@@ -475,7 +500,8 @@ class BackupManager(private val context: Context) {
         return ajoutes to doublons
     }
 
-    private fun restoreMms(list: List<BackupMms>, mode: RestoreMode): Pair<Int, Int> {
+    /** [source] relit la sauvegarde et remet ses MMS un par un à la fonction qu'on lui passe. */
+    private fun restoreMms(mode: RestoreMode, source: ((BackupMms) -> Unit) -> Unit): Pair<Int, Int> {
         if (mode == RestoreMode.REPLACE) {
             runCatching { resolver.delete(Telephony.Mms.CONTENT_URI, null, null) }
         }
@@ -490,17 +516,17 @@ class BackupManager(private val context: Context) {
                 while (c.moveToNext()) {
                     val id = c.long(Telephony.Mms._ID)
                     val box = c.int(Telephony.Mms.MESSAGE_BOX)
-                    val m = BackupMms(box = box, date = c.long(Telephony.Mms.DATE) * 1000L, parts = mmsParts(id, withData = false))
+                    val m = BackupMms(box = box, date = c.long(Telephony.Mms.DATE) * 1000L, parts = mmsParts(id).map { it.first })
                     existants += m.dedupKey(premier(box, mmsAddresses(id)))
                 }
             }
         }
         var ajoutes = 0
         var doublons = 0
-        list.forEach { m ->
+        source ranger@{ m ->
             if (!existants.add(m.dedupKey(premier(m.box, m.addresses)))) {
                 doublons++
-                return@forEach
+                return@ranger
             }
             val pieces = m.parts.mapNotNull { p ->
                 val octets = when {

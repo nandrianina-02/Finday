@@ -1,10 +1,26 @@
 package com.finday.app.data.backup
 
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.CompositeDecoder
+import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromStream
+import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.zip.GZIPInputStream
@@ -20,17 +36,29 @@ import javax.crypto.spec.SecretKeySpec
  * Format du fichier de sauvegarde Finday (CDC 16.1), extension .fdy :
  *
  *   « FDY1 »              4 octets, en-tête magique (ASCII)
- *   mode                  1 octet : 0 = clair, 1 = chiffré par mot de passe
+ *   mode                  1 octet : 0 = clair, 1 ou 2 = chiffré par mot de passe
  *   en clair :            JSON compressé en gzip
- *   chiffré :             sel (16 octets), IV (12 octets),
+ *   mode 1, chiffré :     sel (16 octets), IV (12 octets),
  *                         vérificateur (32 octets), puis AES-256-GCM
- *                         du JSON compressé
+ *                         du JSON compressé, d'un seul tenant
+ *   mode 2, chiffré :     sel (16 octets), préfixe de nonce (7 octets),
+ *     par segments        vérificateur (32 octets), puis le JSON compressé
+ *                         découpé en segments de 64 Kio, chacun chiffré à
+ *                         part en AES-256-GCM (voir ChiffrementSegments.kt)
+ *
+ * Le mode 1 oblige à tenir tout le fichier en mémoire (AES-GCM ne rend rien
+ * avant la fin sous Android) : une sauvegarde de centaines de photos faisait
+ * manquer de mémoire un téléphone modeste. Les sauvegardes locales chiffrées
+ * s'écrivent donc désormais en mode 2 ; le mode 1 reste lu, et sert encore à
+ * la sauvegarde en ligne des discussions (petite, et relue par des appareils
+ * qui n'auraient pas encore cette version).
  *
  * La clé vient de PBKDF2WithHmacSHA256 (210 000 itérations) sur le mot de
  * passe et le sel ; 512 bits sont dérivés : les 256 premiers forment la clé
  * AES, les 256 suivants le vérificateur. Celui-ci distingue un mauvais mot
  * de passe (vérificateur différent) d'un fichier abîmé (étiquette GCM
- * invalide alors que le mot de passe est bon).
+ * invalide alors que le mot de passe est bon). Le JSON lui-même n'a pas changé :
+ * une sauvegarde en clair écrite en flux se relit par les versions précédentes.
  *
  * Le mot de passe n'est conservé nulle part : perdu, il ne peut pas être
  * retrouvé, et le fichier reste illisible.
@@ -175,15 +203,19 @@ object BackupCodec {
     private const val IV = 12
     private const val VERIFIER = 32
 
+    private const val MODE_CLAIR = 0
+    private const val MODE_GCM = 1
+    private const val MODE_SEGMENTS = 2
+
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
     }
 
     /**
-     * Encode en mémoire. Une sauvegarde de plusieurs dizaines de milliers de
-     * SMS tient en quelques mégaoctets une fois compressée : la simplicité
-     * l'emporte sur un traitement en flux.
+     * Encode en mémoire, en mode 1 : réservé aux petits contenus (sauvegarde en
+     * ligne des discussions), relisibles par toutes les versions de Finday. La
+     * sauvegarde locale passe par [ouvrirEcriture].
      */
     fun encode(file: BackupFile, password: String?): ByteArray {
         val brut = json.encodeToString(BackupFile.serializer(), file).toByteArray(Charsets.UTF_8)
@@ -191,7 +223,7 @@ object BackupCodec {
         val out = ByteArrayOutputStream()
         out.write(MAGIC)
         if (password.isNullOrEmpty()) {
-            out.write(0)
+            out.write(MODE_CLAIR)
             out.write(compresse)
         } else {
             val alea = SecureRandom()
@@ -200,7 +232,7 @@ object BackupCodec {
             val (cle, verif) = derive(password, sel)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(cle, "AES"), GCMParameterSpec(128, iv))
-            out.write(1)
+            out.write(MODE_GCM)
             out.write(sel)
             out.write(iv)
             out.write(verif)
@@ -209,45 +241,106 @@ object BackupCodec {
         return out.toByteArray()
     }
 
+    /**
+     * Écrit l'en-tête dans [out] et rend le flux où écrire le JSON : compressé,
+     * et chiffré par segments (mode 2) si [password] est donné. Rien n'est tenu
+     * en mémoire au-delà d'un segment. Fermer le flux rendu termine le fichier
+     * (fin de la compression, dernier segment) et ferme [out].
+     */
+    fun ouvrirEcriture(out: OutputStream, password: String?): OutputStream {
+        out.write(MAGIC)
+        val cible = if (password.isNullOrEmpty()) {
+            out.write(MODE_CLAIR)
+            out
+        } else {
+            val alea = SecureRandom()
+            val sel = ByteArray(SALT).also(alea::nextBytes)
+            val prefixe = ByteArray(ChiffrementSegments.PREFIXE).also(alea::nextBytes)
+            val (cle, verif) = derive(password, sel)
+            val entete = MAGIC + byteArrayOf(MODE_SEGMENTS.toByte()) + sel + prefixe
+            out.write(entete, MAGIC.size, entete.size - MAGIC.size)
+            out.write(verif)
+            SortieSegments(out, cle, prefixe, entete)
+        }
+        return BufferedOutputStream(GZIPOutputStream(cible, 16 * 1024), 64 * 1024)
+    }
+
     /** Le fichier est-il chiffré ? Lève [BackupException.NotABackup] si ce n'est pas une sauvegarde Finday. */
     fun isEncrypted(bytes: ByteArray): Boolean {
         if (bytes.size < 5 || !bytes.copyOfRange(0, 4).contentEquals(MAGIC)) throw BackupException.NotABackup()
         return when (bytes[4].toInt()) {
-            0 -> false
-            1 -> true
+            MODE_CLAIR -> false
+            MODE_GCM, MODE_SEGMENTS -> true
             else -> throw BackupException.Corrupted()
         }
     }
 
-    fun decode(bytes: ByteArray, password: String?): BackupFile {
-        val chiffre = isEncrypted(bytes)
-        val compresse = if (!chiffre) {
-            bytes.copyOfRange(5, bytes.size)
-        } else {
-            if (password.isNullOrEmpty()) throw BackupException.PasswordRequired()
-            val debut = 5 + SALT + IV + VERIFIER
-            if (bytes.size <= debut) throw BackupException.Corrupted()
-            val sel = bytes.copyOfRange(5, 5 + SALT)
-            val iv = bytes.copyOfRange(5 + SALT, 5 + SALT + IV)
-            val verifAttendu = bytes.copyOfRange(5 + SALT + IV, debut)
-            val (cle, verif) = derive(password, sel)
-            if (!MessageDigest.isEqual(verif, verifAttendu)) throw BackupException.WrongPassword()
-            try {
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(cle, "AES"), GCMParameterSpec(128, iv))
-                cipher.doFinal(bytes, debut, bytes.size - debut)
-            } catch (_: AEADBadTagException) {
-                throw BackupException.Corrupted()
-            }
-        }
+    fun decode(bytes: ByteArray, password: String?): BackupFile = lire(ByteArrayInputStream(bytes), password)
+
+    /**
+     * Lit une sauvegarde depuis un flux, quel que soit son mode. Avec [surMms],
+     * les MMS lui sont remis un par un au fil de la lecture et ne sont pas gardés
+     * dans le résultat (sa liste [BackupFile.mms] reste vide) : leurs médias ne
+     * sont jamais tous en mémoire à la fois.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    fun lire(entree: InputStream, password: String?, surMms: ((BackupMms) -> Unit)? = null): BackupFile {
+        val donnees = ouvrirLecture(entree, password)
         return try {
-            val texte = GZIPInputStream(ByteArrayInputStream(compresse)).use { it.readBytes() }.toString(Charsets.UTF_8)
-            json.decodeFromString(BackupFile.serializer(), texte)
+            GZIPInputStream(donnees, 16 * 1024).use { json.decodeFromStream(LectureFichier(surMms), it) }
         } catch (e: BackupException) {
             throw e
+        } catch (e: ErreurRappel) {
+            // L'erreur vient de celui qui range les MMS, pas du fichier : elle remonte telle quelle.
+            throw e.cause ?: e
         } catch (_: Exception) {
             throw BackupException.Corrupted()
         }
+    }
+
+    /** Vérifie l'en-tête (et le mot de passe) et rend le flux du JSON compressé. */
+    private fun ouvrirLecture(entree: InputStream, password: String?): InputStream {
+        val d = DataInputStream(entree)
+        val tete = lireExactement(d, 5, BackupException.NotABackup())
+        val chiffre = isEncrypted(tete)
+        if (!chiffre) return entree
+        if (password.isNullOrEmpty()) throw BackupException.PasswordRequired()
+        val sel = lireExactement(d, SALT)
+        return when (tete[4].toInt()) {
+            MODE_GCM -> {
+                val iv = lireExactement(d, IV)
+                val verifAttendu = lireExactement(d, VERIFIER)
+                val (cle, verif) = derive(password, sel)
+                if (!MessageDigest.isEqual(verif, verifAttendu)) throw BackupException.WrongPassword()
+                // Ancien format d'un seul tenant : il ne peut être déchiffré qu'entier.
+                val reste = entree.readBytes()
+                if (reste.isEmpty()) throw BackupException.Corrupted()
+                try {
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(cle, "AES"), GCMParameterSpec(128, iv))
+                    ByteArrayInputStream(cipher.doFinal(reste))
+                } catch (_: AEADBadTagException) {
+                    throw BackupException.Corrupted()
+                }
+            }
+            else -> {
+                val prefixe = lireExactement(d, ChiffrementSegments.PREFIXE)
+                val verifAttendu = lireExactement(d, VERIFIER)
+                val (cle, verif) = derive(password, sel)
+                if (!MessageDigest.isEqual(verif, verifAttendu)) throw BackupException.WrongPassword()
+                EntreeSegments(entree, cle, prefixe, MAGIC + byteArrayOf(MODE_SEGMENTS.toByte()) + sel + prefixe)
+            }
+        }
+    }
+
+    private fun lireExactement(d: DataInputStream, n: Int, siTronque: BackupException = BackupException.Corrupted()): ByteArray {
+        val b = ByteArray(n)
+        try {
+            d.readFully(b)
+        } catch (_: EOFException) {
+            throw siTronque
+        }
+        return b
     }
 
     private fun derive(password: String, salt: ByteArray): Pair<ByteArray, ByteArray> {
@@ -255,5 +348,76 @@ object BackupCodec {
         val bits = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         spec.clearPassword()
         return bits.copyOfRange(0, 32) to bits.copyOfRange(32, 64)
+    }
+}
+
+/** Erreur levée par le destinataire des MMS pendant la lecture, à ne pas confondre avec un fichier abîmé. */
+private class ErreurRappel(cause: Throwable) : RuntimeException(cause)
+
+/**
+ * Lecture de [BackupFile] champ par champ, pour pouvoir remettre les MMS un à
+ * un à [surMms] au lieu de les garder tous. Les champs inconnus (fichier d'une
+ * version plus récente) sont ignorés par [BackupCodec.json] ; les champs absents
+ * gardent leur valeur par défaut, comme avec le sérialiseur généré.
+ */
+private class LectureFichier(private val surMms: ((BackupMms) -> Unit)?) : DeserializationStrategy<BackupFile> {
+
+    override val descriptor: SerialDescriptor = BackupFile.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): BackupFile {
+        val d = descriptor
+        val c = decoder.beginStructure(d)
+        var f = BackupFile(createdAt = 0L, device = "")
+        var createdAt: Long? = null
+        var device: String? = null
+        while (true) {
+            val i = c.decodeElementIndex(d)
+            if (i == CompositeDecoder.DECODE_DONE) break
+            when (d.getElementName(i)) {
+                "version" -> f = f.copy(version = c.decodeIntElement(d, i))
+                "createdAt" -> createdAt = c.decodeLongElement(d, i)
+                "device" -> device = c.decodeStringElement(d, i)
+                "sms" -> f = f.copy(sms = c.decodeSerializableElement(d, i, ListSerializer(BackupSms.serializer())))
+                "calls" -> f = f.copy(calls = c.decodeSerializableElement(d, i, ListSerializer(BackupCall.serializer())))
+                "settings" -> f = f.copy(settings = c.decodeSerializableElement(d, i, MapSerializer(String.serializer(), String.serializer())))
+                "finday" -> f = f.copy(finday = c.decodeSerializableElement(d, i, BackupFinday.serializer().nullable))
+                "mms" -> {
+                    val rappel = surMms
+                    if (rappel == null) {
+                        f = f.copy(mms = c.decodeSerializableElement(d, i, ListSerializer(BackupMms.serializer())))
+                    } else {
+                        c.decodeSerializableElement(d, i, MmsUnParUn(rappel))
+                    }
+                }
+                "internet" -> f = f.copy(internet = c.decodeSerializableElement(d, i, BackupInternet.serializer().nullable))
+                "internetAnciens" -> f = f.copy(internetAnciens = c.decodeSerializableElement(d, i, ListSerializer(BackupInternet.serializer())))
+                else -> throw SerializationException("champ inattendu")
+            }
+        }
+        c.endStructure(d)
+        if (createdAt == null || device == null) throw SerializationException("en-tête incomplet")
+        return f.copy(createdAt = createdAt, device = device)
+    }
+}
+
+/** Liste de MMS lue élément par élément : chacun est remis au destinataire puis oublié. */
+private class MmsUnParUn(private val surMms: (BackupMms) -> Unit) : DeserializationStrategy<List<BackupMms>> {
+
+    override val descriptor: SerialDescriptor = ListSerializer(BackupMms.serializer()).descriptor
+
+    override fun deserialize(decoder: Decoder): List<BackupMms> {
+        val c = decoder.beginStructure(descriptor)
+        while (true) {
+            val i = c.decodeElementIndex(descriptor)
+            if (i == CompositeDecoder.DECODE_DONE) break
+            val mms = c.decodeSerializableElement(descriptor, i, BackupMms.serializer())
+            try {
+                surMms(mms)
+            } catch (e: Exception) {
+                throw ErreurRappel(e)
+            }
+        }
+        c.endStructure(descriptor)
+        return emptyList()
     }
 }
