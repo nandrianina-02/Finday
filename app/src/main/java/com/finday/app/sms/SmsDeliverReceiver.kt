@@ -68,25 +68,32 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 messages.forEach { (adresse, corps, envoi) ->
-                    val uri = c.sms.insertIncoming(adresse, corps, System.currentTimeMillis(), envoi, sim)
-                    // Le journal note l'événement, jamais l'expéditeur ni le contenu (CDC 17).
-                    Journal.event("sms-recu", if (uri != null) "enregistré" else "non enregistré")
-                    // Code de vérification du compte Internet : transmis dès la réception, sans attendre
-                    // que la personne ouvre le message. Jamais journalisé (CDC 17).
-                    CodesVerification.signaler(corps)?.let { code -> verifierEnArrierePlan(context, code) }
-                    val fil = uri?.let { c.sms.threadIdOf(it) }?.takeIf { it > 0 } ?: c.sms.threadIdFor(listOf(adresse))
-                    val reglages = c.prefs.current()
-                    when {
-                        // Numéro bloqué : rangé dans les spams, sans notification (CDC 6).
-                        c.blocks.isBlocked(adresse) -> if (fil > 0) c.sms.setSpam(listOf(fil), true)
-                        // Numéro absent du répertoire, si l'utilisateur l'a demandé (CDC 6) :
-                        // jamais pour un service (expéditeur alphanumérique ou numéro court),
-                        // et seulement si le répertoire est lisible, sinon tout serait inconnu.
-                        reglages.unknownSmsToSpam && PhoneNumbers.isDialable(adresse) && !PhoneNumbers.isShortCode(adresse) &&
-                            c.contacts.canRead() && c.contacts.lookup(adresse) == null -> if (fil > 0) c.sms.setSpam(listOf(fil), true)
-                        reglages.spamFilter && c.contacts.lookup(adresse) == null &&
-                            BlockRepository.matchesSpam(corps, c.db.spamWords().all().map { it.word }) -> Unit
-                        else -> c.messageNotifier.notifyIncoming(fil, adresse)
+                    // Un essai par message : des SMS de plusieurs expéditeurs peuvent arriver dans le même
+                    // intent, et le système ne range pas lui-même un SMS remis par SMS_DELIVER. Une erreur
+                    // sur l'un (base, répertoire, notification) ne doit pas faire perdre les suivants.
+                    try {
+                        val uri = c.sms.insertIncoming(adresse, corps, System.currentTimeMillis(), envoi, sim)
+                        // Le journal note l'événement, jamais l'expéditeur ni le contenu (CDC 17).
+                        Journal.event("sms-recu", if (uri != null) "enregistré" else "non enregistré")
+                        // Code de vérification du compte Internet : transmis dès la réception, sans attendre
+                        // que la personne ouvre le message. Jamais journalisé (CDC 17).
+                        CodesVerification.signaler(corps)?.let { code -> verifierEnArrierePlan(context, code) }
+                        val fil = uri?.let { c.sms.threadIdOf(it) }?.takeIf { it > 0 } ?: c.sms.threadIdFor(listOf(adresse))
+                        val reglages = c.prefs.current()
+                        when {
+                            // Numéro bloqué : rangé dans les spams, sans notification (CDC 6).
+                            c.blocks.isBlocked(adresse) -> if (fil > 0) c.sms.setSpam(listOf(fil), true)
+                            // Numéro absent du répertoire, si l'utilisateur l'a demandé (CDC 6) :
+                            // jamais pour un service (expéditeur alphanumérique ou numéro court),
+                            // et seulement si le répertoire est lisible, sinon tout serait inconnu.
+                            reglages.unknownSmsToSpam && PhoneNumbers.isDialable(adresse) && !PhoneNumbers.isShortCode(adresse) &&
+                                c.contacts.canRead() && c.contacts.lookup(adresse) == null -> if (fil > 0) c.sms.setSpam(listOf(fil), true)
+                            reglages.spamFilter && c.contacts.lookup(adresse) == null &&
+                                BlockRepository.matchesSpam(corps, c.db.spamWords().all().map { it.word }) -> Unit
+                            else -> c.messageNotifier.notifyIncoming(fil, adresse)
+                        }
+                    } catch (e: Exception) {
+                        Journal.error("sms-recu", e)
                     }
                 }
                 FindayWidget.refreshNow(context)
