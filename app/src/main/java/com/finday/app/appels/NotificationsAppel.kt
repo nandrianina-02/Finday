@@ -14,7 +14,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import com.finday.app.Channels
 import com.finday.app.MainActivity
@@ -67,7 +66,15 @@ object NotificationsAppel {
 
     /** Appel entrant : catégorie CALL, plein écran si l'autorisation est accordée, Répondre et Refuser. */
     fun entrant(contexte: Context, a: AppelInternet): Notification {
-        val personne = Person.Builder().setName(a.nom).setImportant(true).build()
+        val numero = runCatching {
+            contexte.app.internet.contactsInternet.value.values.firstOrNull { it.utilisateurId == a.utilisateurId }?.numero
+        }.getOrNull()?.takeIf { !it.startsWith("unichat:") }
+        val photo = com.finday.app.core.appel.IconeAppel.pour(
+            contexte,
+            listOf(com.finday.app.core.appel.PhotosAppel.cleInternet(a.utilisateurId), com.finday.app.core.appel.PhotosAppel.cleTelephone(numero)),
+            numero,
+        )
+        val personne = com.finday.app.core.appel.IconeAppel.personne(a.nom, photo)
         val refuser = PendingIntent.getBroadcast(
             contexte,
             CODE_REFUSER,
@@ -77,6 +84,7 @@ object NotificationsAppel {
         val b = NotificationCompat.Builder(contexte, Channels.INCOMING_CALLS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(a.nom)
+            .setLargeIcon(photo)
             .setContentText(contexte.getString(R.string.appel_entrant))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

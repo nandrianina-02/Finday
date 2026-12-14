@@ -444,7 +444,10 @@ class GestionnaireAppels(
         // Tout le reste ne vaut que pour l'appel en cours, et de la part de son correspondant.
         if (actuel == null || actuel.id != m.appel || actuel.utilisateurId != de) return
         when (m.phase) {
-            PhaseAppel.SONNE -> appliquer(actuel, EvenementAppel.SONNERIE_DISTANTE)
+            PhaseAppel.SONNE -> {
+                Journal.event("appel_internet", "sonnerie_distante")
+                appliquer(actuel, EvenementAppel.SONNERIE_DISTANTE)
+            }
             PhaseAppel.REPONSE -> {
                 val mo = moteur
                 if (mo != null && mo.offreLocaleEnAttente) {
@@ -824,8 +827,11 @@ class GestionnaireAppels(
         joignabilite?.cancel()
         joignabilite = ordre.launch {
             delay(DELAI_INDICATION_MS)
+            // Diagnostic sans donnée personnelle : l'état de l'appel à chaque échéance.
+            Journal.event("appel_internet", "joignable_8s_" + (_appel.value?.takeIf { it.id == id }?.etat?.name?.lowercase() ?: "autre"))
             _appel.value?.takeIf { it.id == id && it.etat == EtatAppel.SORTANT }?.let { _appel.value = it.copy(pasEncoreJoignable = true) }
             delay(DELAI_INJOIGNABLE_MS - DELAI_INDICATION_MS)
+            Journal.event("appel_internet", "joignable_30s_" + (_appel.value?.takeIf { it.id == id }?.etat?.name?.lowercase() ?: "autre"))
             _appel.value?.takeIf { it.id == id && it.etat == EtatAppel.SORTANT }?.let { appliquer(it, EvenementAppel.INJOIGNABLE) }
         }
     }

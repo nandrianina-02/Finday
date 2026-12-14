@@ -8,7 +8,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.Person
 import com.finday.app.Channels
 import com.finday.app.MainActivity
 import com.finday.app.NotificationIds
@@ -65,9 +64,12 @@ class CallNotifier(private val context: Context) {
      */
     fun notifyIncoming(info: CallInfo, name: String?) {
         val titre = label(name, info.number, info.isHidden)
-        val personne = Person.Builder().setName(titre).setImportant(true).build()
+        val numero = info.number.takeIf { !info.isHidden }
+        val photo = numero?.let { com.finday.app.core.appel.IconeAppel.pour(context, listOf(com.finday.app.core.appel.PhotosAppel.cleTelephone(it)), it) }
+        val personne = com.finday.app.core.appel.IconeAppel.personne(titre, photo)
         val plein = activityIntent()
         val n = NotificationCompat.Builder(context, Channels.INCOMING_CALLS)
+            .setLargeIcon(photo)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(titre)
             .setContentText(context.getString(R.string.call_incoming))
