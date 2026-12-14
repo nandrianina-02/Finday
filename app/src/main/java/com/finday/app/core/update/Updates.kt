@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -29,6 +31,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** Version publiée, lue dans la fiche version.json du canal suivi (« stable » ou « test »). */
@@ -117,6 +120,40 @@ object Updates {
     /** APK qui correspond à l'application installée : version de test ou version légère. */
     private fun apkName(context: Context): String =
         if (context.packageName.endsWith(".test")) "finday-test.apk" else "finday.apk"
+
+    /** Adresse directe de l'APK de ce canal : téléchargé par le navigateur, le fichier survit à une désinstallation. */
+    fun lienTelechargement(context: Context): String = base(context) + apkName(context)
+
+    /**
+     * Vrai si l'APK téléchargé est signé par une autre clé que l'application installée.
+     * Android refuserait de l'installer par-dessus : c'est le passage de la clé de test,
+     * publique, à la clé de publication, qui impose une seule réinstallation. Faux si on
+     * ne peut pas le savoir : l'installateur d'Android tranche alors lui-même.
+     */
+    fun signatureDifferente(context: Context, apk: File): Boolean = runCatching {
+        val pm = context.packageManager
+        @Suppress("DEPRECATION")
+        val drapeau = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val archive = empreintes(pm.getPackageArchiveInfo(apk.path, drapeau))
+        val installee = empreintes(pm.getPackageInfo(context.packageName, drapeau))
+        // L'historique de l'application installée compte : une rotation de clé reste une mise à jour.
+        archive != null && installee != null && archive.intersect(installee).isEmpty()
+    }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    private fun empreintes(info: PackageInfo?): Set<String>? {
+        if (info == null) return null
+        val signatures = if (Build.VERSION.SDK_INT >= 28) {
+            val s = info.signingInfo ?: return null
+            if (s.hasMultipleSigners()) s.apkContentsSigners else s.signingCertificateHistory
+        } else {
+            info.signatures
+        }
+        if (signatures.isNullOrEmpty()) return null
+        return signatures.map { sig ->
+            MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
 
     private fun dossier(context: Context) = File(context.cacheDir, "maj").apply { mkdirs() }
 

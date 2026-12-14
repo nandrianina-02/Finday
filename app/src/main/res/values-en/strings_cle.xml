@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Passage à la clé de publication : réinstallation guidée. -->
+    <string name="maj_reinstall_titre">Finday %1$s requires a reinstall</string>
+    <string name="maj_reinstall_texte">Finday is now signed with a private, safer key. Android cannot install this version over the old one: Finday must be uninstalled and installed again, only once. Your SMS stay on the phone.</string>
+    <string name="maj_reinstall_etape1">1. Back up Finday to a folder on the phone, and check that the online backup of Internet chats is up to date if you use it.</string>
+    <string name="maj_reinstall_etape1_action">Open backup</string>
+    <string name="maj_reinstall_etape2">2. Download the new version with the browser: the file stays in Downloads.</string>
+    <string name="maj_reinstall_etape2_action">Download</string>
+    <string name="maj_reinstall_etape3">3. Uninstall Finday.</string>
+    <string name="maj_reinstall_etape3_action">Uninstall</string>
+    <string name="maj_reinstall_etape4">4. Open the downloaded file to install Finday, set it again as SMS and Phone app, then restore your backup.</string>
+</resources>

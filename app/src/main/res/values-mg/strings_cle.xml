@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Passage à la clé de publication : réinstallation guidée. -->
+    <string name="maj_reinstall_titre">Mila apetraka indray i Finday %1$s</string>
+    <string name="maj_reinstall_texte">Voasonia amin\'ny lakile manokana azo antoka kokoa i Finday izao. Tsy afaka mametraka ity dikan-teny ity eo ambonin\'ny taloha i Android: tsy maintsy esorina dia apetraka indray i Finday, indray mandeha monja. Mijanona ao amin\'ny finday ny SMS-nao.</string>
+    <string name="maj_reinstall_etape1">1. Ataovy tahiry ao amin\'ny lahatahiry ao amin\'ny finday i Finday, ary hamarino fa vaovao ny tahiry an-tserasera ny resaka Internet raha mampiasa izany ianao.</string>
+    <string name="maj_reinstall_etape1_action">Hanokatra ny tahiry</string>
+    <string name="maj_reinstall_etape2">2. Ampidino amin\'ny mpitety tranonkala ny dikan-teny vaovao: mijanona ao amin\'ny Téléchargements ilay rakitra.</string>
+    <string name="maj_reinstall_etape2_action">Hampidina</string>
+    <string name="maj_reinstall_etape3">3. Esory i Finday.</string>
+    <string name="maj_reinstall_etape3_action">Hanala</string>
+    <string name="maj_reinstall_etape4">4. Sokafy ilay rakitra nampidinina hametrahana an\'i Finday, ataovy indray ho rindrambaiko SMS sy Telefaona izy, avy eo avereno ny tahiry.</string>
+</resources>

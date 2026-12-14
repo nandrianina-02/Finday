@@ -1,5 +1,7 @@
 package com.finday.app.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +37,8 @@ import com.finday.app.core.ui.SettingRow
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.core.update.Release
 import com.finday.app.core.update.Updates
+import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.navigation.SettingsSections
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -50,6 +55,9 @@ internal sealed interface UpdateStep {
 
     /** Déjà téléchargée, pas encore installée : un toucher ouvre l'installation, sans retélécharger. */
     data class Ready(val release: Release) : UpdateStep
+
+    /** Signée par une autre clé : Android ne l'installera pas par-dessus, il faut réinstaller une fois. */
+    data class ReinstallRequired(val release: Release) : UpdateStep
 }
 
 internal class UpdateState(val scope: CoroutineScope) {
@@ -90,7 +98,8 @@ internal fun UpdateRow(state: UpdateState) {
         if (state.step != UpdateStep.Idle) return@LaunchedEffect
         val r = Updates.derniereConnue(context.applicationContext)?.takeIf { it.isNewer } ?: return@LaunchedEffect
         val pret = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Updates.apkPret(context.applicationContext, r) }
-        if (pret != null && state.step == UpdateStep.Idle) state.step = UpdateStep.Ready(r)
+        val autreCle = pret != null && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Updates.signatureDifferente(context.applicationContext, pret) }
+        if (pret != null && state.step == UpdateStep.Idle) state.step = if (autreCle) UpdateStep.ReinstallRequired(r) else UpdateStep.Ready(r)
     }
 
     fun installer(r: Release) {
@@ -101,6 +110,11 @@ internal fun UpdateRow(state: UpdateState) {
             if (apk == null) {
                 haptics.reject()
                 state.step = UpdateStep.DownloadFailed(r)
+                return@launch
+            }
+            if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Updates.signatureDifferente(context.applicationContext, apk) }) {
+                // L'installateur d'Android afficherait seulement « Application non installée » : on explique plutôt.
+                state.step = UpdateStep.ReinstallRequired(r)
                 return@launch
             }
             if (!Updates.canInstall(context)) {
@@ -138,6 +152,7 @@ internal fun UpdateRow(state: UpdateState) {
         is UpdateStep.Ready -> Disponible(etape.release, null, pret = true) { installer(etape.release) }
         is UpdateStep.DownloadFailed -> Disponible(etape.release, stringResource(R.string.set_update_download_failed)) { installer(etape.release) }
         is UpdateStep.NeedsPermission -> Disponible(etape.release, stringResource(R.string.set_update_install_permission)) { installer(etape.release) }
+        is UpdateStep.ReinstallRequired -> Reinstallation(etape.release)
         is UpdateStep.Downloading -> Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
         ) {
@@ -159,6 +174,55 @@ internal fun UpdateRow(state: UpdateState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Passage de la clé de test à la clé de publication : une désinstallation est inévitable.
+ * Les étapes sont dans l'ordre où rien ne se perd : la sauvegarde et le fichier téléchargé
+ * (dossier Téléchargements) survivent à la désinstallation ; les SMS restent dans Android.
+ */
+@Composable
+private fun Reinstallation(r: Release) {
+    val context = LocalContext.current
+    val nav = LocalNavigator.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Text(stringResource(R.string.maj_reinstall_titre, r.versionName), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(R.string.maj_reinstall_texte),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+        )
+        Etape(stringResource(R.string.maj_reinstall_etape1), stringResource(R.string.maj_reinstall_etape1_action)) {
+            nav.settings(SettingsSections.BACKUP)
+        }
+        Etape(stringResource(R.string.maj_reinstall_etape2), stringResource(R.string.maj_reinstall_etape2_action)) {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.lienTelechargement(context))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        Etape(stringResource(R.string.maj_reinstall_etape3), stringResource(R.string.maj_reinstall_etape3_action)) {
+            runCatching {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+        Etape(stringResource(R.string.maj_reinstall_etape4), null) {}
+    }
+}
+
+@Composable
+private fun Etape(texte: String, action: String?, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(texte, style = MaterialTheme.typography.bodyMedium)
+        if (action != null) {
+            TextButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
+                Text(action)
             }
         }
     }
