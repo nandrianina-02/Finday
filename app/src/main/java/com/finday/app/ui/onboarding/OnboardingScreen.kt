@@ -107,7 +107,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         // et la messagerie Internet ne peut plus s'activer en un geste.
         // Journal d'appels : seulement si Finday est l'application Téléphone. Google Play
         // n'admet READ_CALL_LOG que pour elle ; le rôle refusé, l'onglet Appels le reproposera.
-        (Perms.CONTACTS + (if (telParDefaut) Perms.CALL_LOG else emptyArray()) + Perms.PHONE_STATE + Perms.NOTIFICATIONS +
+        (Perms.CONTACTS + (if (telParDefaut) Perms.CALL_LOG else emptyArray<String>()) + Perms.PHONE_STATE + Perms.NOTIFICATIONS +
             arrayOf(android.Manifest.permission.READ_PHONE_NUMBERS))
     }
     val etatInternet by container.internet.etat.collectAsStateWithLifecycle()
