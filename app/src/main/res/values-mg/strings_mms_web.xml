@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sched_notif_title">SMS voalahatra avy amin\'i Finday web</string>
+    <string name="web_sched_notif_text">Ho an\'i %1$s. Raha tsy ianao izany dia esory ilay navigateur.</string>
+</resources>

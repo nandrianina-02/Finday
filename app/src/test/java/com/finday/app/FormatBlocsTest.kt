@@ -5,6 +5,8 @@ import com.finday.app.sync.ConversationSource
 import com.finday.app.sync.FormatBlocs
 import com.finday.app.sync.MessageSource
 import com.finday.app.sync.PhotoSource
+import com.finday.app.sync.PieceSource
+import com.finday.app.sync.ProgrammeSource
 import com.finday.app.sync.SimSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -156,5 +158,69 @@ class FormatBlocsTest {
         assertEquals("appareil", b.type)
         assertEquals("capacites", b.bloc)
         assertEquals("""{"v":1,"actions":["sms","lu"],"sms":true,"telephone":false}""", b.json)
+    }
+
+    @Test
+    fun piecesDesMmsDansLesMessages() {
+        val maintenant = System.currentTimeMillis()
+        val depuis = FormatBlocs.debutFenetre(maintenant)
+        val texteSeul = MessageSource("m1", maintenant - 3_000, 'r', "Groupe", true, null)
+        val avecImages = MessageSource("m2", maintenant - 2_000, 'r', "", true, null, images = listOf(10L, 11L, 12L), autres = 1)
+        val sms = MessageSource("s3", maintenant - 1_000, 'r', "Salut", false, null)
+        val blocs = FormatBlocs.blocsSms(
+            listOf(ConversationSource(listOf("0341234567"), maintenant, "Salut", 0, listOf(texteSeul, avecImages, sms))),
+            depuis,
+            cle,
+            mapOf("m2" to 2),
+        )
+        val mois = blocs.first { it.bloc != "index" }.json
+        // MMS de texte seul : ni pj ni pa, son bloc garde l'empreinte qu'il avait avant ces champs.
+        assertTrue(mois.contains(""""id":"m1","d":${maintenant - 3_000},"b":"r","t":"Groupe","m":true}"""))
+        // Deux images publiées sur trois, plus une pièce d'un autre type : pj 2, pa 2.
+        assertTrue(mois.contains(""""m":true,"pj":2,"pa":2}"""))
+        // Un SMS n'a jamais ces champs.
+        assertTrue(mois.contains(""""id":"s3","d":${maintenant - 1_000},"b":"r","t":"Salut","m":false}"""))
+    }
+
+    @Test
+    fun mmsAPublierRecentsAvecImages() {
+        val maintenant = 1_800_000_000_000L
+        val jour = 24 * 60 * 60 * 1000L
+        val recents = (1..70).map { MessageSource("m$it", maintenant - it * 60_000L, 'r', "", true, null, images = listOf(it.toLong())) }
+        val ancien = MessageSource("m999", maintenant - 61 * jour, 'r', "", true, null, images = listOf(999L))
+        val sansImage = MessageSource("m998", maintenant - 1_000, 'r', "", true, null, autres = 1)
+        val choisis = FormatBlocs.mmsAPublier(recents + ancien + sansImage, maintenant)
+        assertEquals(FormatBlocs.MMS_PIECES_MAX, choisis.size)
+        assertEquals("m1", choisis.first().id)
+        assertTrue(choisis.none { it.id == "m999" || it.id == "m998" })
+    }
+
+    @Test
+    fun blocDePieceEtPriorite() {
+        val json = FormatBlocs.jsonPiece(PieceSource("m5", 1, 640, 480, byteArrayOf(1, 2, 3)))
+        assertEquals("""{"v":1,"id":"m5","r":1,"l":640,"h":480,"j":"AQID"}""", json)
+        assertEquals("m5-1", FormatBlocs.nomPiece("m5", 1))
+        // Toujours après les blocs de texte, dont la priorité est une date ou proche du maximum.
+        assertTrue(FormatBlocs.prioritePiece(1_900_000_000_000L) < 1_500_000_000_000L)
+        assertTrue(FormatBlocs.prioritePiece(1_800_000_000_001L) > FormatBlocs.prioritePiece(1_800_000_000_000L))
+    }
+
+    @Test
+    fun blocDesProgrammes() {
+        val vide = FormatBlocs.blocProgrammes(emptyList())
+        assertEquals("sms", vide.type)
+        assertEquals("programmes", vide.bloc)
+        assertEquals("""{"v":1,"programmes":[]}""", vide.json)
+        val b = FormatBlocs.blocProgrammes(
+            listOf(
+                ProgrammeSource(9, listOf("034 12 345 67"), "Plus tard", 2_000L, null, null),
+                ProgrammeSource(12, listOf("0341234567"), "Rappel", 1_000L, 1, "0123456789abcdef"),
+            ),
+        )
+        assertEquals(
+            """{"v":1,"programmes":[{"id":"p12","a":["+261341234567"],"t":"Rappel","q":1000,"sim":1,"c":"0123456789abcdef"},""" +
+                """{"id":"p9","a":["+261341234567"],"t":"Plus tard","q":2000}]}""",
+            b.json,
+        )
     }
 }

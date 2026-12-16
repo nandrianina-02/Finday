@@ -92,8 +92,13 @@ data class Settings(
      * pour qu'aucune requête ne parte vers Google sans choix de la personne (politique de confidentialité).
      */
     val animationsEmojisGoogle: Boolean = false,
-    /** Vérification des nouvelles versions : seule connexion de Finday, désactivée par défaut. */
-    val updateCheck: Boolean = false,
+    /**
+     * Vérification quotidienne des nouvelles versions (version hors Google Play) : active par
+     * défaut, sinon les téléphones partagés restaient des mois sur une ancienne version sans le
+     * savoir. Elle ne lit qu'un numéro de version sur GitHub et n'envoie rien sur la personne
+     * (politique de confidentialité) ; elle se coupe dans Paramètres > À propos.
+     */
+    val updateCheck: Boolean = true,
     /** Date de la dernière vérification de mise à jour. */
     val lastUpdateCheck: Long = 0L,
     /** Format de recharge par carte, « {code} » remplacé par le code lu : code USSD, ou numéro appelé (Orange). */

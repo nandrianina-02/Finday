@@ -33,6 +33,8 @@ class ScheduledSendReceiver : BroadcastReceiver() {
                 val message = c.db.scheduled().get(id)
                 fil = message?.threadId
                 val ok = c.scheduled.envoyer(id)
+                // L'envoi quitte la liste des programmés : Finday sur le web doit le voir, même application fermée.
+                com.finday.app.sync.MoteurSync.declencher(context)
                 // Un envoi programmé qui échoue doit se voir : l'utilisateur n'est pas devant l'écran.
                 if (!ok && fil != null) notifierEchec(context, fil)
             } catch (e: Exception) {

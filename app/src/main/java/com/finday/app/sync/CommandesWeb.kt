@@ -24,6 +24,7 @@ import com.finday.app.core.system.Roles
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.block.BlockRepository
 import com.finday.app.data.calls.CallLogRepository
+import com.finday.app.data.schedule.ScheduledRepository
 import com.finday.app.data.sim.SimRepository
 import com.finday.app.data.sms.Conversation
 import com.finday.app.data.sms.SendResult
@@ -53,7 +54,8 @@ import kotlinx.serialization.json.jsonObject
  * Commandes envoyées par UniChat web au téléphone (FINDAY.md sections 4 et 15) :
  * envoyer un SMS, poser un état sur une conversation (lue, épinglée, archivée,
  * en sourdine, indésirable, bloquée), supprimer une conversation, des messages
- * ou des appels, composer un numéro. Le contenu arrive chiffré par la clé de
+ * ou des appels, composer un numéro, programmer un SMS ou agir sur un envoi
+ * programmé (section 16). Le contenu arrive chiffré par la clé de
  * synchronisation ; le serveur ne sait pas ce qu'il transporte.
  *
  * Une commande ne s'exécute qu'une fois, même si le serveur ne reçoit pas le
@@ -70,6 +72,7 @@ class CommandesWeb(
     private val sms: SmsRepository,
     private val blocks: BlockRepository,
     private val calls: CallLogRepository,
+    private val scheduled: ScheduledRepository,
     private val scope: CoroutineScope,
 ) {
     private val verrou = Mutex()
@@ -146,7 +149,7 @@ class CommandesWeb(
             Journal.event("finday_commandes", "illisible")
             return consigner(c.id, Issue(ECHEC, MOTIF_REFUSEE), memoire)
         }
-        val commande = FormatCommandes.lire(contenu) ?: run {
+        val commande = FormatCommandes.lire(contenu, System.currentTimeMillis()) ?: run {
             Journal.event("finday_commandes", "refusee")
             return consigner(c.id, Issue(ECHEC, MOTIF_REFUSEE), memoire)
         }
@@ -174,6 +177,10 @@ class CommandesWeb(
         is CommandeWeb.SupprimerMessages -> FormatCommandes.SUPPRIMER_MESSAGES
         is CommandeWeb.Appeler -> FormatCommandes.APPELER
         is CommandeWeb.SupprimerAppels -> FormatCommandes.SUPPRIMER_APPELS
+        is CommandeWeb.Programmer -> FormatCommandes.PROGRAMMER
+        is CommandeWeb.ModifierProgramme -> FormatCommandes.MODIFIER_PROGRAMME
+        is CommandeWeb.AnnulerProgramme -> FormatCommandes.ANNULER_PROGRAMME
+        is CommandeWeb.EnvoyerProgramme -> FormatCommandes.ENVOYER_PROGRAMME
     }
 
     private suspend fun executerCommande(commande: CommandeWeb, cle: ByteArray): Issue = when (commande) {
@@ -183,6 +190,10 @@ class CommandesWeb(
         is CommandeWeb.SupprimerMessages -> supprimerMessages(commande, cle)
         is CommandeWeb.Appeler -> appeler(commande)
         is CommandeWeb.SupprimerAppels -> supprimerAppels(commande)
+        is CommandeWeb.Programmer -> programmer(commande)
+        is CommandeWeb.ModifierProgramme -> modifierProgramme(commande)
+        is CommandeWeb.AnnulerProgramme -> annulerProgramme(commande)
+        is CommandeWeb.EnvoyerProgramme -> envoyerProgramme(commande)
     }
 
     // --- SMS -------------------------------------------------------------------------------
@@ -311,6 +322,43 @@ class CommandesWeb(
         if (!calls.canWrite()) return Issue(ECHEC, MOTIF_PERMISSION)
         val n = calls.delete(commande.ids)
         return if (n > 0) Issue(FAITE) else Issue(ECHEC, MOTIF_INTROUVABLE)
+    }
+
+    // --- SMS programmés (FINDAY.md section 16) -----------------------------------------------
+
+    private suspend fun programmer(commande: CommandeWeb.Programmer): Issue {
+        // L'envoi aura lieu plus tard, Finday fermée : sans l'autorisation d'envoyer, il échouerait sans témoin.
+        if (!Perms.granted(context, android.Manifest.permission.SEND_SMS)) return Issue(ECHEC, MOTIF_PERMISSION)
+        val abonnement = abonnementDe(commande.sim) ?: return Issue(ECHEC, MOTIF_SIM)
+        // Comme l'écran de conversation : le fil est retrouvé ou créé, pour que l'envoi s'y range.
+        val fil = sms.threadIdFor(commande.adresses)
+        scheduled.schedule(fil, commande.adresses, commande.texte, abonnement, commande.quand)
+        notifier(commande.adresses, R.string.web_sched_notif_title, R.string.web_sched_notif_text)
+        return Issue(FAITE)
+    }
+
+    /** Envoi programmé encore ouvert (ni envoyé ni effacé) ; null s'il n'existe plus. */
+    private suspend fun programme(id: Long): com.finday.app.data.schedule.Scheduled? =
+        withTimeoutOrNull(DELAI_LECTURE) { scheduled.observe().first() }?.firstOrNull { it.id == id }
+
+    private suspend fun modifierProgramme(commande: CommandeWeb.ModifierProgramme): Issue {
+        programme(commande.id) ?: return Issue(ECHEC, MOTIF_INTROUVABLE)
+        scheduled.update(commande.id, commande.texte, commande.quand)
+        return Issue(FAITE)
+    }
+
+    private suspend fun annulerProgramme(commande: CommandeWeb.AnnulerProgramme): Issue {
+        programme(commande.id) ?: return Issue(ECHEC, MOTIF_INTROUVABLE)
+        scheduled.cancel(commande.id)
+        return Issue(FAITE)
+    }
+
+    private suspend fun envoyerProgramme(commande: CommandeWeb.EnvoyerProgramme): Issue {
+        val p = programme(commande.id) ?: return Issue(ECHEC, MOTIF_INTROUVABLE)
+        if (!scheduled.sendNow(commande.id)) return Issue(ECHEC, MOTIF_ENVOI)
+        // Un SMS qui part sur demande du web se voit sur le téléphone, comme un envoi direct.
+        notifier(p.addresses, R.string.web_sent_notif_title, R.string.web_sent_notif_text)
+        return Issue(FAITE)
     }
 
     // --- Commun ----------------------------------------------------------------------------

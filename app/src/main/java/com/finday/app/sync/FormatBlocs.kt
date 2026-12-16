@@ -16,8 +16,30 @@ import java.util.Base64
 import java.util.Calendar
 
 /** Un bloc dans sa forme claire, avant chiffrement. [priorite] : les plus grandes valeurs partent d'abord. */
-class BlocClair(val type: String, val bloc: String, val json: String, val priorite: Long) {
+open class BlocClair(val type: String, val bloc: String, json: String, val priorite: Long) {
+    private val contenu = json
+    open val json: String get() = contenu
     val cle: String get() = "$type/$bloc"
+
+    /** Empreinte du contenu clair, comparée à celle du dernier dépôt pour ne réécrire que ce qui a changé. */
+    open fun empreinte(): String = FormatBlocs.empreinte(json)
+}
+
+/**
+ * Bloc lourd (image d'un MMS) dont le texte n'est construit qu'au dépôt : une passe
+ * ne compare que des empreintes, et garder soixante images encodées en mémoire à
+ * chaque passe coûterait des mégaoctets pour rien. [fournir] rend null si le
+ * contenu n'est plus disponible (cache vidé par Android) : le dépôt est alors sauté.
+ */
+class BlocDiffere(
+    type: String,
+    bloc: String,
+    priorite: Long,
+    private val empreinteFixe: String,
+    private val fournir: () -> String?,
+) : BlocClair(type, bloc, "", priorite) {
+    override val json: String get() = fournir().orEmpty()
+    override fun empreinte(): String = empreinteFixe
 }
 
 /** Une conversation telle que Finday la voit, indépendante d'Android pour pouvoir être éprouvée seule. */
@@ -47,6 +69,23 @@ class MessageSource(
     val sim: Int?,
     /** Accusé de réception d'un message envoyé : r remis, x non remis ; null tant que l'opérateur n'a rien rapporté. */
     val statut: Char? = null,
+    /** Identifiants des parties image d'un MMS, dans l'ordre du message (FINDAY.md section 16). */
+    val images: List<Long> = emptyList(),
+    /** Autres pièces d'un MMS (audio, vidéo, carte de visite, contenu pas encore téléchargé) : jamais publiées. */
+    val autres: Int = 0,
+)
+
+/** Image réduite d'un MMS, prête à publier : [rang] à partir de 0 parmi les images publiées du message. */
+class PieceSource(val message: String, val rang: Int, val largeur: Int, val hauteur: Int, val jpeg: ByteArray)
+
+/** SMS programmé encore à envoyer ; [conversation] : identifiant `c` de l'index s'il existe. */
+class ProgrammeSource(
+    val id: Long,
+    val adresses: List<String>,
+    val texte: String,
+    val quand: Long,
+    val sim: Int?,
+    val conversation: String?,
 )
 
 class AppelSource(val id: String, val numero: String, val date: Long, val duree: Long, val genre: Char)
@@ -150,7 +189,13 @@ object FormatBlocs {
      * le même identifiant (« 034… » et « +261 34… ») sont fondus en une seule
      * conversation, comme le web les montrera.
      */
-    fun blocsSms(conversations: List<ConversationSource>, depuis: Long, cleConversation: ByteArray): List<BlocClair> {
+    fun blocsSms(
+        conversations: List<ConversationSource>,
+        depuis: Long,
+        cleConversation: ByteArray,
+        /** Nombre d'images publiées dans `pieces` par identifiant de message (« m123 »). */
+        pieces: Map<String, Int> = emptyMap(),
+    ): List<BlocClair> {
         val groupes = LinkedHashMap<String, Groupe>()
         for (cv in conversations) {
             val adresses = adressesPubliees(cv.adresses)
@@ -191,7 +236,7 @@ object FormatBlocs {
                 if (g.bloquee) put("bl", true)
             }
             for ((mois, deMois) in recents.groupBy { mois(it.date) }) {
-                blocs += blocsDuMois(c, mois, deMois)
+                blocs += blocsDuMois(c, mois, deMois, pieces)
             }
         }
 
@@ -215,7 +260,7 @@ object FormatBlocs {
         return texte
     }
 
-    private fun jsonMessage(m: MessageSource): JsonObject = buildJsonObject {
+    private fun jsonMessage(m: MessageSource, pieces: Map<String, Int>): JsonObject = buildJsonObject {
         put("id", m.id)
         put("d", m.date)
         put("b", m.etat.toString())
@@ -224,16 +269,23 @@ object FormatBlocs {
         if (m.sim != null) put("sim", m.sim)
         // Seulement pour un message envoyé : un message reçu n'a pas d'accusé.
         if (m.statut != null && m.etat == 'e') put("st", m.statut.toString())
+        if (m.mms) {
+            // Seulement les valeurs non nulles : un MMS de texte seul garde l'empreinte de son bloc (FINDAY.md section 16).
+            val publiees = (pieces[m.id] ?: 0).coerceIn(0, m.images.size)
+            val restantes = m.images.size + m.autres - publiees
+            if (publiees > 0) put("pj", publiees)
+            if (restantes > 0) put("pa", restantes)
+        }
     }
 
     /** Les messages d'un mois, du plus récent au plus ancien ; au-delà de la taille permise, `-2`, `-3`… */
-    private fun blocsDuMois(c: String, mois: String, messages: List<MessageSource>): List<BlocClair> {
+    private fun blocsDuMois(c: String, mois: String, messages: List<MessageSource>, pieces: Map<String, Int>): List<BlocClair> {
         val tries = messages.sortedWith(compareByDescending<MessageSource> { it.date }.thenBy { it.id })
         val parts = ArrayList<List<JsonObject>>()
         var courante = ArrayList<JsonObject>()
         var taille = 0
         for (m in tries) {
-            val j = jsonMessage(m)
+            val j = jsonMessage(m, pieces)
             val t = octets(j) + 1
             if (courante.isNotEmpty() && taille + t > TAILLE_CLAIRE_MAX - 200) {
                 parts += courante
@@ -256,6 +308,77 @@ object FormatBlocs {
     }
 
     private fun dateMax(liste: List<JsonObject>): Long = liste.maxOf { it["d"].toString().toLong() }
+
+    // --- Images des MMS ----------------------------------------------------------------------
+
+    /** 60 MMS les plus récents des 60 derniers jours (FINDAY.md section 16), au plus 5 images chacun et 60 en tout. */
+    const val MMS_PIECES_MAX = 60
+    const val JOURS_PIECES = 60
+    const val IMAGES_PAR_MMS = 5
+    const val PIECES_MAX = 60
+    const val PIECE_COTE_MAX = 1024
+    const val PIECE_OCTETS_MAX = 100 * 1024
+
+    /**
+     * Les blocs d'images passent après tous les blocs de texte (dont les priorités sont des
+     * dates ou des valeurs proches du maximum) : un premier envoi montre d'abord les messages.
+     * Entre images, les plus récentes d'abord.
+     */
+    private const val DECALAGE_PIECES = 10_000_000_000_000L
+
+    fun prioritePiece(date: Long): Long = date - DECALAGE_PIECES
+
+    /** Nom du bloc d'une image : « m123-0 ». */
+    fun nomPiece(message: String, rang: Int): String = "$message-$rang"
+
+    /**
+     * MMS dont les images sont à publier, du plus récent au plus ancien : ceux de la
+     * fenêtre qui ont au moins une image, dans la limite de [MMS_PIECES_MAX].
+     */
+    fun mmsAPublier(messages: List<MessageSource>, maintenant: Long): List<MessageSource> {
+        val depuis = maintenant - JOURS_PIECES * 24L * 60 * 60 * 1000
+        return messages
+            .filter { it.mms && it.images.isNotEmpty() && it.date >= depuis }
+            .distinctBy { it.id }
+            .sortedWith(compareByDescending<MessageSource> { it.date }.thenBy { it.id })
+            .take(MMS_PIECES_MAX)
+    }
+
+    /** Contenu clair d'un bloc `pieces` (JPEG en base64 standard, comme les vignettes de contacts). */
+    fun jsonPiece(p: PieceSource): String = buildJsonObject {
+        put("v", VERSION)
+        put("id", p.message)
+        put("r", p.rang)
+        put("l", p.largeur)
+        put("h", p.hauteur)
+        put("j", Base64.getEncoder().encodeToString(p.jpeg))
+    }.toString()
+
+    // --- SMS programmés ----------------------------------------------------------------------
+
+    /** Bloc `sms/programmes`, toujours publié, liste vide comprise : le web sait ainsi qu'il n'y a rien à attendre. */
+    fun blocProgrammes(programmes: List<ProgrammeSource>): BlocClair {
+        val json = buildJsonObject {
+            put("v", VERSION)
+            put(
+                "programmes",
+                JsonArray(
+                    programmes.sortedWith(compareBy<ProgrammeSource> { it.quand }.thenBy { it.id }).map { p ->
+                        buildJsonObject {
+                            put("id", "p${p.id}")
+                            put("a", JsonArray(adressesPubliees(p.adresses).map { JsonPrimitive(it) }))
+                            put("t", p.texte)
+                            put("q", p.quand)
+                            if (p.sim != null) put("sim", p.sim)
+                            if (p.conversation != null) put("c", p.conversation)
+                        }
+                    },
+                ),
+            )
+        }.toString()
+        // Juste après les noms de contacts : une liste courte, que le web montre dans la vue « Programmés ».
+        return BlocClair("sms", "programmes", json, Long.MAX_VALUE - 500)
+    }
 
     // --- Appels ------------------------------------------------------------------------------
 

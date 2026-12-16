@@ -22,6 +22,7 @@ data class ChangelogEntry(
  */
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
+        ChangelogEntry("2026-12-16", R.string.chg_20261216_title, R.string.chg_20261216_items),
         ChangelogEntry("2026-12-14", R.string.chg_20261214_title, R.string.chg_20261214_items),
         ChangelogEntry("2026-12-11", R.string.chg_20261211_title, R.string.chg_20261211_items),
         ChangelogEntry("2026-12-09", R.string.chg_20261209_title, R.string.chg_20261209_items),

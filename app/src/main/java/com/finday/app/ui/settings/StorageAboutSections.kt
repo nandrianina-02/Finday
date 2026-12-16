@@ -195,7 +195,7 @@ internal fun AboutSection() {
         }
         item { ListDivider() }
         if (com.finday.app.BuildConfig.MISE_A_JOUR_INTEGREE) {
-            // Mises à jour (distribution en APK) : désactivées tant que l'utilisateur ne les active pas (CDC 17).
+            // Mises à jour (distribution en APK) : vérification active par défaut, désactivable ici ; elle n'envoie rien sur la personne.
             item { SectionHeader(stringResource(R.string.set_update_section)) }
             item {
                 SwitchRow(

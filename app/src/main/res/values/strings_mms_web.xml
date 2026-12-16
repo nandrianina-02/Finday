@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_sched_notif_title">SMS programmé depuis Finday sur le web</string>
+    <string name="web_sched_notif_text">Pour %1$s. Si ce n\'est pas vous, déconnectez le navigateur.</string>
+</resources>

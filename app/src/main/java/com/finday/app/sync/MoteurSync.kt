@@ -31,6 +31,7 @@ import com.finday.app.data.sim.SimRepository
 import com.finday.app.core.system.Perms
 import com.finday.app.core.system.Roles
 import com.finday.app.data.block.BlockRepository
+import com.finday.app.data.schedule.ScheduledRepository
 import com.finday.app.data.sms.Box
 import com.finday.app.data.sms.Delivery
 import com.finday.app.data.sms.Message
@@ -79,7 +80,7 @@ enum class EtatSync {
     /** L'administration d'UniChat a coupé la synchronisation. */
     SUSPENDUE,
 
-    /** Le serveur a refusé un dépôt : 3 000 blocs ou 20 Mio atteints pour ce compte. */
+    /** Le serveur a refusé un dépôt : 3 000 blocs ou 40 Mio atteints pour ce compte. */
     QUOTA,
 
     /** Cet appareil n'a pas encore l'identité du compte : il ne peut pas chiffrer. */
@@ -124,6 +125,7 @@ class MoteurSync(
     private val contacts: ContactsRepository,
     private val sims: SimRepository,
     private val blocks: BlockRepository,
+    private val scheduled: ScheduledRepository,
     private val scope: CoroutineScope,
 ) {
     private val verrou = Mutex()
@@ -145,6 +147,7 @@ class MoteurSync(
         private set
     private val fichierIndex = File(context.filesDir, "finday_sync_index.json")
     private val lecteurPhotos = LecteurPhotos(context)
+    private val lecteurPieces = LecteurPieces(context)
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Empreinte du contenu clair de chaque bloc déjà déposé, par « type/bloc ». */
@@ -209,6 +212,8 @@ class MoteurSync(
                             // sans ces deux sources, le web ne l'apprendrait qu'au prochain SMS.
                             sms.observeThreadSettings().map { }.catch { Journal.event("sync_web", "reglages des fils illisibles") },
                             blocks.observe().map { }.catch { Journal.event("sync_web", "blocages illisibles") },
+                            // SMS programmés depuis l'application ou le web : la vue « Programmés » du web doit suivre.
+                            scheduled.observe().map { }.catch { Journal.event("sync_web", "programmes illisibles") },
                         )
                             .debounce(REGROUPEMENT)
                             .conflate()
@@ -301,6 +306,7 @@ class MoteurSync(
         service.oublierCompte()
         index = null
         filsLus.clear()
+        lecteurPieces.oublierTout()
         runCatching { fichierIndex.delete() }
         _phase.value = Phase.RIEN
     }
@@ -379,13 +385,16 @@ class MoteurSync(
         val rapprocher = !fichierIndex.exists()
         val lecture = lire(FormatBlocs.cleConversation(cle), complete || rapprocher)
         val souhaits = lecture.blocs.associateBy { it.cle }
-        val empreintes = souhaits.mapValues { FormatBlocs.empreinte(it.value.json) }
+        // Un bloc d'image donne son empreinte sans construire son texte (BlocDiffere).
+        val empreintes = souhaits.mapValues { it.value.empreinte() }
         val connus = chargerIndex()
 
         var envoyes = 0
         try {
             if (rapprocher) {
                 for (type in lecture.types) {
+                    // Serveur pas encore à jour : il ne connaît pas le type des images et répond 400. Le reste passe quand même.
+                    if (type == TYPE_PIECES && !typeAccepte(type)) continue
                     val liste = appeler { findayBlocs(type) }
                     for (m in liste.blocs) {
                         val k = "${m.type}/${m.bloc}"
@@ -409,16 +418,31 @@ class MoteurSync(
                 .filter { connus[it.cle] != empreintes[it.cle] }
                 .sortedByDescending { it.priorite }
             val deposes = aEnvoyer.take(budget)
+            var piecesRefusees = false
             for (b in deposes) {
                 controlerReglage()
+                if (piecesRefusees && b.type == TYPE_PIECES) continue
+                // Image dont le fichier a disparu du cache entre la lecture et le dépôt : reprise à la passe suivante.
+                val clair = withContext(Dispatchers.IO) { b.json }
+                if (clair.isEmpty()) continue
                 val scelle = withContext(Dispatchers.Default) {
-                    versBase64(sceller(cle, texteVersOctets(b.json), texteVersOctets("Finday-sync:${b.type}:${b.bloc}")))
+                    versBase64(sceller(cle, texteVersOctets(clair), texteVersOctets("Finday-sync:${b.type}:${b.bloc}")))
                 }
                 if (scelle.length > TAILLE_CHIFFREE_MAX) {
                     Journal.event("sync_web", "bloc trop gros")
                     continue
                 }
-                appeler { findayDeposer(b.type, b.bloc, DepotBloc(scelle)) }
+                val depot = internet.api { findayDeposer(b.type, b.bloc, DepotBloc(scelle)) }
+                val erreur = depot.exceptionOrNull()
+                if (erreur != null) {
+                    // Images refusées par un serveur qui ne connaît pas encore leur type (FINDAY.md section 16) : les
+                    // messages restent synchronisés, les images attendront sa mise à jour.
+                    if (b.type == TYPE_PIECES && erreur is ErreurServeur && erreur.statut == 400) {
+                        piecesRefusees = true
+                        continue
+                    }
+                    throw classer(erreur)
+                }
                 connus[b.cle] = empreintes.getValue(b.cle)
                 envoyes++
                 if (envoyes % 50 == 0) ecrireIndex()
@@ -435,6 +459,13 @@ class MoteurSync(
     /** Le réglage peut être éteint pendant une longue passe : on s'arrête avant d'écrire une copie de plus. */
     private fun controlerReglage() {
         if (!service.syncActive.value) throw ArretPasse(Phase.RIEN)
+    }
+
+    /** Faux si le serveur refuse ce type (400) : il n'a pas encore été mis à jour. Toute autre erreur suit son cours. */
+    private suspend fun typeAccepte(type: String): Boolean {
+        val e = internet.api { findayBlocs(type) }.exceptionOrNull() ?: return true
+        if (e is ErreurServeur && e.statut == 400) return false
+        throw classer(e)
     }
 
     /** Un appel dont les refus connus arrêtent la passe sans la faire reboucler (413 quota, 503 coupée). */
@@ -522,7 +553,31 @@ class MoteurSync(
                 // Fils disparus (supprimés, devenus privés) : leurs messages ne restent pas en mémoire.
                 val presents = retenues.mapTo(HashSet()) { it.threadId }
                 filsLus.keys.retainAll(presents)
-                blocs += FormatBlocs.blocsSms(sources, depuis, cleConversation)
+
+                // Images des MMS récents (FINDAY.md section 16) : même consentement et même permission que les SMS.
+                val candidats = FormatBlocs.mmsAPublier(sources.flatMap { it.messages }, System.currentTimeMillis())
+                val pieces = lecteurPieces.lire(candidats)
+                types += "pieces"
+                blocs += pieces.blocs
+                blocs += FormatBlocs.blocsSms(sources, depuis, cleConversation, pieces.publiees)
+
+                // SMS programmés encore à envoyer ; un envoi en échec n'y figure plus (le téléphone le signale lui-même).
+                val programmes = withTimeoutOrNull(DELAI_LECTURE) { scheduled.observe().first() }
+                if (programmes != null) {
+                    val conversations = sources.mapNotNullTo(HashSet()) { FormatBlocs.identifiantDe(it.adresses, cleConversation) }
+                    blocs += FormatBlocs.blocProgrammes(
+                        programmes.filter { !it.failed && it.addresses.isNotEmpty() }.map { p ->
+                            ProgrammeSource(
+                                id = p.id,
+                                adresses = p.addresses,
+                                texte = p.text,
+                                quand = p.at,
+                                sim = sims.bySubscription(p.subscriptionId)?.slotIndex?.plus(1),
+                                conversation = FormatBlocs.identifiantDe(p.addresses, cleConversation)?.takeIf { it in conversations },
+                            )
+                        },
+                    )
+                }
             }
         }
 
@@ -588,7 +643,10 @@ class MoteurSync(
             m.delivery == Delivery.FAILED -> 'x'
             else -> null
         }
-        return MessageSource((if (m.isMms) "m" else "s") + m.id, m.date, etat, m.body, m.isMms, sim, statut)
+        // Pièces d'un MMS : les images peuvent être publiées (type `pieces`), le reste est seulement compté.
+        val images = if (m.isMms) m.parts.filter { it.isImage }.map { it.id } else emptyList()
+        val autres = if (m.isMms) m.parts.count { !it.isImage } + (if (m.mmsPending) 1 else 0) else 0
+        return MessageSource((if (m.isMms) "m" else "s") + m.id, m.date, etat, m.body, m.isMms, sim, statut, images, autres)
     }
 
     // --- Index local ---------------------------------------------------------------------------
@@ -621,6 +679,7 @@ class MoteurSync(
         private const val TRAVAIL_SUITE = "finday-sync-suite"
         private const val TRAVAIL_RAPIDE = "finday-sync-rapide"
         private const val TRAVAIL_CONTENU = "finday-sync-contenu"
+        private const val TYPE_PIECES = "pieces"
 
         /** Fils à relire en entier à la prochaine passe, signalés par les accusés d'envoi et de remise. */
         private val filsARelire: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()

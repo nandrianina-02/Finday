@@ -23,6 +23,16 @@ sealed class CommandeWeb {
 
     /** [ids] : identifiants du journal d'appels d'Android, sans le préfixe « a » du bloc. */
     class SupprimerAppels(val ids: List<Long>) : CommandeWeb()
+
+    /** Envoi programmé à [quand] (ms) ; FINDAY.md section 16. */
+    class Programmer(val adresses: List<String>, val texte: String, val quand: Long, val sim: Int?) : CommandeWeb()
+
+    /** [id] : identifiant du message programmé, sans le préfixe « p » du bloc `sms/programmes`. */
+    class ModifierProgramme(val id: Long, val texte: String, val quand: Long) : CommandeWeb()
+
+    class AnnulerProgramme(val id: Long) : CommandeWeb()
+
+    class EnvoyerProgramme(val id: Long) : CommandeWeb()
 }
 
 /**
@@ -42,9 +52,16 @@ object FormatCommandes {
     const val SUPPRIMER_MESSAGES = "supprimer_messages"
     const val APPELER = "appeler"
     const val SUPPRIMER_APPELS = "supprimer_appels"
+    const val PROGRAMMER = "programmer"
+    const val MODIFIER_PROGRAMME = "modifier_programme"
+    const val ANNULER_PROGRAMME = "annuler_programme"
+    const val ENVOYER_PROGRAMME = "envoyer_programme"
 
     /** Publié dans `appareil/capacites` : l'ordre est celui du contrat. */
-    val ACTIONS = listOf(SMS, LU, EPINGLER, ARCHIVER, SOURDINE, INDESIRABLE, BLOQUER, SUPPRIMER, SUPPRIMER_MESSAGES, APPELER, SUPPRIMER_APPELS)
+    val ACTIONS = listOf(
+        SMS, LU, EPINGLER, ARCHIVER, SOURDINE, INDESIRABLE, BLOQUER, SUPPRIMER, SUPPRIMER_MESSAGES, APPELER, SUPPRIMER_APPELS,
+        PROGRAMMER, MODIFIER_PROGRAMME, ANNULER_PROGRAMME, ENVOYER_PROGRAMME,
+    )
 
     private val ETATS = setOf(LU, EPINGLER, ARCHIVER, SOURDINE, INDESIRABLE, BLOQUER)
 
@@ -56,6 +73,10 @@ object FormatCommandes {
     private val CONVERSATION = Regex("^[0-9a-f]{16}$")
     private val MESSAGE = Regex("^[sm][0-9]{1,18}$")
     private val APPEL = Regex("^a[0-9]{1,18}$")
+    private val PROGRAMME = Regex("^p[0-9]{1,18}$")
+
+    /** Une programmation à plus d'un an est plus probablement une erreur de saisie qu'une intention. */
+    const val PROGRAMMATION_MAX = 366L * 24 * 60 * 60 * 1000
 
     /**
      * Numéro qu'un navigateur peut faire composer : chiffres seulement, « + »
@@ -66,7 +87,8 @@ object FormatCommandes {
 
     private const val SEPARATEURS = " -.()"
 
-    fun lire(o: JsonObject): CommandeWeb? {
+    /** [maintenant] : horloge du téléphone, en paramètre pour que les tests fixent l'instant. */
+    fun lire(o: JsonObject, maintenant: Long = System.currentTimeMillis()): CommandeWeb? {
         if (entier(o, "v") != 1L) return null
         val type = texte(o, "type") ?: return null
         return when (type) {
@@ -96,9 +118,28 @@ object FormatCommandes {
                 if (ids.isEmpty() || ids.size > IDS_MAX || ids.any { !APPEL.matches(it) }) return null
                 CommandeWeb.SupprimerAppels(ids.map { it.drop(1).toLong() }.distinct())
             }
+            PROGRAMMER -> {
+                val sms = lireSms(o) ?: return null
+                val quand = quand(o, maintenant) ?: return null
+                CommandeWeb.Programmer(sms.adresses, sms.texte, quand, sms.sim)
+            }
+            MODIFIER_PROGRAMME -> {
+                val id = programme(o) ?: return null
+                val t = texte(o, "t") ?: return null
+                if (t.isBlank() || t.length > TEXTE_MAX) return null
+                CommandeWeb.ModifierProgramme(id, t, quand(o, maintenant) ?: return null)
+            }
+            ANNULER_PROGRAMME -> CommandeWeb.AnnulerProgramme(programme(o) ?: return null)
+            ENVOYER_PROGRAMME -> CommandeWeb.EnvoyerProgramme(programme(o) ?: return null)
             else -> null
         }
     }
+
+    /** Date d'envoi `q` : dans le futur, à un an au plus. */
+    private fun quand(o: JsonObject, maintenant: Long): Long? =
+        entier(o, "q")?.takeIf { it > maintenant && it - maintenant <= PROGRAMMATION_MAX }
+
+    private fun programme(o: JsonObject): Long? = texte(o, "id")?.takeIf { PROGRAMME.matches(it) }?.drop(1)?.toLongOrNull()
 
     /** { v: 1, type: "sms", a: [...], t, sim? } (FINDAY.md section 4). */
     private fun lireSms(o: JsonObject): CommandeWeb.Sms? {
