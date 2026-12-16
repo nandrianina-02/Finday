@@ -115,6 +115,18 @@ class BlockRepository(private val context: Context, private val db: FindayDataba
                 .map { BlockedNumber(it.display, it.addressKey, false, prefix = it.addressKey.startsWith(PREFIX)) }
         }.flowOn(Dispatchers.IO)
 
+    /**
+     * Instantané des blocages, système et propres à Finday, pour tester beaucoup
+     * d'adresses d'un coup : la synchronisation web marque les conversations
+     * bloquées sans une requête par conversation.
+     */
+    suspend fun snapshot(): (String) -> Boolean = withContext(Dispatchers.IO) {
+        val systeme = systemList().map { it.key }.toSet()
+        val locaux = blocagesLocaux().orEmpty()
+        val test: (String) -> Boolean = { adresse -> PhoneNumbers.key(adresse) in systeme || correspond(adresse, locaux) }
+        test
+    }
+
     /** Clés de tous les numéros bloqués, pour filtrer les listes. */
     fun observeKeys(): Flow<Set<String>> = observe().map { l -> l.map { it.key }.toSet() }
 

@@ -288,7 +288,11 @@ data class CommandeFinday(val id: String, val donnees: String, val creeLe: Long)
 data class ListeCommandes(val commandes: List<CommandeFinday> = emptyList())
 
 @Serializable
-data class ResultatCommande(val etat: String)
+data class ResultatCommande(
+    val etat: String,
+    /** Raison d'un échec (FINDAY.md section 15) ; null omis à l'envoi, le serveur d'avant ne la connaît pas. */
+    val motif: String? = null,
+)
 
 /** Session ouverte du compte (navigateur, téléphone) : AppareilConnecte de packages/shared. */
 @Serializable

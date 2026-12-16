@@ -118,4 +118,43 @@ class FormatBlocsTest {
         val pire = FormatBlocs.PHOTOS_MAX * FormatBlocs.PHOTO_OCTETS_MAX * 4L / 3 * 4 / 3
         assertTrue(pire < 5 * 1024 * 1024)
     }
+
+    @Test
+    fun etatsDansIndexSeulementVrais() {
+        val maintenant = System.currentTimeMillis()
+        val depuis = FormatBlocs.debutFenetre(maintenant)
+        val m = MessageSource("s1", maintenant, 'r', "Bonjour", false, null)
+        val simple = FormatBlocs.blocsSms(listOf(ConversationSource(listOf("0341234567"), maintenant, "Bonjour", 0, listOf(m))), depuis, cle)
+            .first { it.bloc == "index" }.json
+        // Sans état particulier, l'index garde exactement son ancienne forme (même empreinte).
+        for (champ in listOf("\"ep\"", "\"ar\"", "\"sp\"", "\"mu\"", "\"bl\"")) assertTrue(champ !in simple)
+
+        val marquee = ConversationSource(
+            listOf("0341234567"), maintenant, "Bonjour", 0, listOf(m),
+            epingleeLe = 1234L, archivee = true, indesirable = true, sourdine = true, bloquee = true,
+        )
+        val index = FormatBlocs.blocsSms(listOf(marquee), depuis, cle).first { it.bloc == "index" }.json
+        assertTrue("\"ep\":1234" in index)
+        for (champ in listOf("ar", "sp", "mu", "bl")) assertTrue("\"$champ\":true" in index)
+    }
+
+    @Test
+    fun filsFondusArchivesSeulementSiTousLeSont() {
+        val maintenant = System.currentTimeMillis()
+        val depuis = FormatBlocs.debutFenetre(maintenant)
+        val a = ConversationSource(listOf("0341234567"), maintenant, "a", 0, emptyList(), archivee = true)
+        val b = ConversationSource(listOf("+261341234567"), maintenant - 1, "b", 0, emptyList(), archivee = false)
+        val index = FormatBlocs.blocsSms(listOf(a, b), depuis, cle).first { it.bloc == "index" }.json
+        assertTrue("\"ar\"" !in index)
+        // Le téléphone retrouve la conversation par le même identifiant que l'index.
+        assertEquals(FormatBlocs.identifiantConversation(listOf("+261341234567"), cle), FormatBlocs.identifiantDe(listOf("034 12 345 67", ""), cle))
+    }
+
+    @Test
+    fun blocDesCapacites() {
+        val b = FormatBlocs.blocCapacites(listOf("sms", "lu"), smsParDefaut = true, telephoneParDefaut = false)
+        assertEquals("appareil", b.type)
+        assertEquals("capacites", b.bloc)
+        assertEquals("""{"v":1,"actions":["sms","lu"],"sms":true,"telephone":false}""", b.json)
+    }
 }

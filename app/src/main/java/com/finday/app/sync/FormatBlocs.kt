@@ -27,6 +27,13 @@ class ConversationSource(
     val apercu: String,
     val nonLus: Int,
     val messages: List<MessageSource>,
+    /** Date d'épinglage (ms), 0 si la conversation n'est pas épinglée (FINDAY.md section 15, champ `ep`). */
+    val epingleeLe: Long = 0L,
+    val archivee: Boolean = false,
+    val indesirable: Boolean = false,
+    val sourdine: Boolean = false,
+    /** Au moins un correspondant bloqué. */
+    val bloquee: Boolean = false,
 )
 
 class MessageSource(
@@ -87,6 +94,20 @@ object FormatBlocs {
         return versHex(authentifier(cleConversation, texteVersOctets(liste))).take(16)
     }
 
+    /** Adresses d'une conversation telles que l'index les publie : normalisées, sans vide, sans doublon, triées. */
+    fun adressesPubliees(adresses: Collection<String>): List<String> =
+        adresses.map(::adresseNormalisee).filter { it.isNotEmpty() }.distinct().sorted()
+
+    /**
+     * Identifiant `c` d'une conversation du téléphone, calculé exactement comme
+     * dans l'index : les commandes du web désignent une conversation par lui, et
+     * le téléphone doit retrouver les mêmes fils. Null sans adresse.
+     */
+    fun identifiantDe(adresses: Collection<String>, cleConversation: ByteArray): String? {
+        val propres = adressesPubliees(adresses)
+        return if (propres.isEmpty()) null else identifiantConversation(propres, cleConversation)
+    }
+
     /** AAAAMM en heure locale du téléphone. */
     fun mois(ms: Long): String {
         val c = Calendar.getInstance().apply { timeInMillis = ms }
@@ -116,6 +137,12 @@ object FormatBlocs {
         var apercu = ""
         var nonLus = 0
         val messages = ArrayList<MessageSource>()
+        var epingleeLe = 0L
+        // Deux fils fondus : archivée seulement si les deux le sont, sinon l'un resterait introuvable sur le web.
+        var archivee = true
+        var indesirable = false
+        var sourdine = false
+        var bloquee = false
     }
 
     /**
@@ -126,7 +153,7 @@ object FormatBlocs {
     fun blocsSms(conversations: List<ConversationSource>, depuis: Long, cleConversation: ByteArray): List<BlocClair> {
         val groupes = LinkedHashMap<String, Groupe>()
         for (cv in conversations) {
-            val adresses = cv.adresses.map(::adresseNormalisee).filter { it.isNotEmpty() }.distinct().sorted()
+            val adresses = adressesPubliees(cv.adresses)
             if (adresses.isEmpty()) continue
             val c = identifiantConversation(adresses, cleConversation)
             val g = groupes.getOrPut(c) { Groupe(adresses) }
@@ -136,6 +163,11 @@ object FormatBlocs {
             }
             g.nonLus += cv.nonLus
             g.messages += cv.messages
+            g.epingleeLe = maxOf(g.epingleeLe, cv.epingleeLe)
+            g.archivee = g.archivee && cv.archivee
+            g.indesirable = g.indesirable || cv.indesirable
+            g.sourdine = g.sourdine || cv.sourdine
+            g.bloquee = g.bloquee || cv.bloquee
         }
 
         val blocs = ArrayList<BlocClair>()
@@ -150,6 +182,13 @@ object FormatBlocs {
                 put("d", g.date)
                 put("p", g.apercu.take(APERCU_MAX))
                 put("n", g.nonLus)
+                // Seulement les valeurs vraies : un ancien index sans ces états garde la même empreinte,
+                // et le web traite l'absence comme faux (FINDAY.md section 15).
+                if (g.epingleeLe > 0) put("ep", g.epingleeLe)
+                if (g.archivee) put("ar", true)
+                if (g.indesirable) put("sp", true)
+                if (g.sourdine) put("mu", true)
+                if (g.bloquee) put("bl", true)
             }
             for ((mois, deMois) in recents.groupBy { mois(it.date) }) {
                 blocs += blocsDuMois(c, mois, deMois)
@@ -343,6 +382,21 @@ object FormatBlocs {
             )
         }.toString()
         return BlocClair("appareil", "sim", json, Long.MAX_VALUE - 2000)
+    }
+
+    /**
+     * Bloc `appareil/capacites` : ce que ce Finday sait faire sur commande du web,
+     * et les rôles par défaut dont certaines actions dépendent. Le web s'en sert
+     * pour ne pas proposer une action qui échouerait à coup sûr.
+     */
+    fun blocCapacites(actions: List<String>, smsParDefaut: Boolean, telephoneParDefaut: Boolean): BlocClair {
+        val json = buildJsonObject {
+            put("v", VERSION)
+            put("actions", JsonArray(actions.map { JsonPrimitive(it) }))
+            put("sms", smsParDefaut)
+            put("telephone", telephoneParDefaut)
+        }.toString()
+        return BlocClair("appareil", "capacites", json, Long.MAX_VALUE - 2001)
     }
 
     fun empreinte(json: String): String = versHex(empreinteSha256(texteVersOctets(json))).take(40)

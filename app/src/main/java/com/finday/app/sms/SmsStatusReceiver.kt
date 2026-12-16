@@ -57,6 +57,8 @@ class SmsStatusReceiver : BroadcastReceiver() {
             }
         }
         // Envoyé, échoué ou remis : le web montre cet état sous la bulle, il doit l'apprendre même Finday fermée.
+        // L'état change sans que la date du fil bouge : la passe doit relire ce fil plutôt que le reprendre de mémoire.
+        runCatching { MoteurSync.relireFil(container.sms.threadIdOf(uri)) }
         MoteurSync.declencher(context)
     }
 

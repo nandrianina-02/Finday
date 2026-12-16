@@ -29,6 +29,8 @@ import com.finday.app.data.calls.CallType
 import com.finday.app.data.contacts.ContactsRepository
 import com.finday.app.data.sim.SimRepository
 import com.finday.app.core.system.Perms
+import com.finday.app.core.system.Roles
+import com.finday.app.data.block.BlockRepository
 import com.finday.app.data.sms.Box
 import com.finday.app.data.sms.Delivery
 import com.finday.app.data.sms.Message
@@ -48,6 +50,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -56,6 +59,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -119,9 +123,26 @@ class MoteurSync(
     private val calls: CallLogRepository,
     private val contacts: ContactsRepository,
     private val sims: SimRepository,
+    private val blocks: BlockRepository,
     private val scope: CoroutineScope,
 ) {
     private val verrou = Mutex()
+
+    /**
+     * Messages déjà lus de chaque fil, avec la signature du fil au moment de la
+     * lecture. Une passe ne relit que les fils dont la signature a changé : relire
+     * douze mois de messages à chaque SMS rendrait le temps réel coûteux en batterie.
+     * En mémoire seulement : un processus neuf relit tout, ce qui est le bon défaut.
+     */
+    private class FilLu(val signature: String, val messages: List<MessageSource>)
+
+    /** Partagée : la passe la remplit sous le verrou, la déconnexion la vide sans l'attendre. */
+    private val filsLus = java.util.concurrent.ConcurrentHashMap<Long, FilLu>()
+
+    /** Vrai tant que les observateurs de [demarrer] tournent : le travail à déclencheurs de contenu n'a alors rien à ajouter. */
+    @Volatile
+    var observateursActifs = false
+        private set
     private val fichierIndex = File(context.filesDir, "finday_sync_index.json")
     private val lecteurPhotos = LecteurPhotos(context)
     private val json = Json { ignoreUnknownKeys = true }
@@ -173,23 +194,34 @@ class MoteurSync(
             ) { actif, connecte, chiffrement, autorise -> actif && connecte && chiffrement == EtatChiffrement.PRET && autorise }
                 .distinctUntilChanged()
                 .collectLatest { possible ->
+                    observateursActifs = false
                     if (!possible) return@collectLatest
-                    context.contentResolver
-                        .changes(
-                            Telephony.MmsSms.CONTENT_URI,
-                            Telephony.Sms.CONTENT_URI,
-                            CallLog.Calls.CONTENT_URI,
-                            ContactsContract.Contacts.CONTENT_URI,
+                    observateursActifs = true
+                    try {
+                        merge(
+                            context.contentResolver.changes(
+                                Telephony.MmsSms.CONTENT_URI,
+                                Telephony.Sms.CONTENT_URI,
+                                CallLog.Calls.CONTENT_URI,
+                                ContactsContract.Contacts.CONTENT_URI,
+                            ),
+                            // Épingler, archiver, mettre en sourdine ou bloquer ne touche pas aux bases d'Android :
+                            // sans ces deux sources, le web ne l'apprendrait qu'au prochain SMS.
+                            sms.observeThreadSettings().map { }.catch { Journal.event("sync_web", "reglages des fils illisibles") },
+                            blocks.observe().map { }.catch { Journal.event("sync_web", "blocages illisibles") },
                         )
-                        .debounce(REGROUPEMENT)
-                        .conflate()
-                        .collect {
-                            val r = passer()
-                            if (r.reste > 0 && r.envoyes > 0) demander(DELAI_SUITE)
-                            // Les changements arrivés pendant cette pause se regroupent en une seule passe : sans elle,
-                            // un fil d'appels ou de contacts synchronisés par Google rallumerait la radio à chaque rafale.
-                            delay(PAUSE_ENTRE_PASSES)
-                        }
+                            .debounce(REGROUPEMENT)
+                            .conflate()
+                            .collect {
+                                val r = passer()
+                                if (r.reste > 0 && r.envoyes > 0) demander(DELAI_SUITE)
+                                // Une courte pause regroupe les rafales (synchronisation des contacts par Google,
+                                // série de SMS) en une seule passe suivante, sans retarder le web de plus de quelques secondes.
+                                delay(PAUSE_ENTRE_PASSES)
+                            }
+                    } finally {
+                        observateursActifs = false
+                    }
                 }
         }
         // Le travail périodique n'existe que si la synchronisation est possible : sinon il réveillerait
@@ -197,7 +229,11 @@ class MoteurSync(
         scope.launch {
             combine(service.syncActive, internet.etat.map { it is EtatCompte.Connecte }) { actif, connecte -> actif && connecte }
                 .distinctUntilChanged()
-                .collect { actif -> if (actif || service.effacementEnAttente) planifier(context) else annuler(context) }
+                .collect { actif ->
+                    if (actif || service.effacementEnAttente) planifier(context) else annuler(context)
+                    // Finday fermée, ce travail prend le relais des observateurs (FINDAY.md section 15).
+                    if (actif) armerDeclencheurs(context)
+                }
         }
     }
 
@@ -220,6 +256,7 @@ class MoteurSync(
         service.noterQuota(0L)
         service.definirSyncActive(true)
         scope.launch { runCatching { service.actualiser(forcer = true) } }
+        armerDeclencheurs(context)
         demander(0L)
     }
 
@@ -263,6 +300,7 @@ class MoteurSync(
     fun oublierCompte() {
         service.oublierCompte()
         index = null
+        filsLus.clear()
         runCatching { fichierIndex.delete() }
         _phase.value = Phase.RIEN
     }
@@ -292,15 +330,21 @@ class MoteurSync(
     /** Index vide mais présent : le serveur est vide aussi, aucun rapprochement n'est à faire. */
     private fun reinitialiserIndex() {
         index = HashMap()
+        filsLus.clear()
         ecrireIndex()
         _phase.value = Phase.RIEN
     }
 
     // --- Passe -----------------------------------------------------------------------------
 
-    suspend fun passer(): ResultatPasse = verrou.withLock {
+    /**
+     * [complete] : relit tous les fils, même ceux dont la signature n'a pas changé. La
+     * passe périodique s'en sert comme filet : un état d'envoi peut changer sans que la
+     * date ni le nombre de messages du fil ne bougent.
+     */
+    suspend fun passer(complete: Boolean = false): ResultatPasse = verrou.withLock {
         try {
-            passerInterne()
+            passerInterne(complete)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ArretPasse) {
@@ -318,7 +362,7 @@ class MoteurSync(
         return um == null || um.isUserUnlocked
     }
 
-    private suspend fun passerInterne(): ResultatPasse {
+    private suspend fun passerInterne(complete: Boolean): ResultatPasse {
         if (!deverrouille()) return ResultatPasse.VIDE
         service.recharger()
         // Un effacement qui avait échoué faute de réseau passe avant tout, même réglage éteint.
@@ -330,12 +374,12 @@ class MoteurSync(
         val cle = internet.cleSynchronisation() ?: return ResultatPasse.VIDE
 
         _phase.value = Phase.EN_COURS
-        val lecture = lire(FormatBlocs.cleConversation(cle))
-        val souhaits = lecture.blocs.associateBy { it.cle }
-        val empreintes = souhaits.mapValues { FormatBlocs.empreinte(it.value.json) }
         // Index absent : il a été perdu (réinstallation, nouvelle liaison). Le serveur a peut-être des blocs
         // que ce téléphone ne connaît plus ; il faut les retirer et tout redéposer.
         val rapprocher = !fichierIndex.exists()
+        val lecture = lire(FormatBlocs.cleConversation(cle), complete || rapprocher)
+        val souhaits = lecture.blocs.associateBy { it.cle }
+        val empreintes = souhaits.mapValues { FormatBlocs.empreinte(it.value.json) }
         val connus = chargerIndex()
 
         var envoyes = 0
@@ -430,7 +474,7 @@ class MoteurSync(
      * manque n'entre pas dans [Lecture.types] : ses blocs déjà déposés ne sont
      * alors pas pris pour disparus.
      */
-    private suspend fun lire(cleConversation: ByteArray): Lecture = withContext(Dispatchers.IO) {
+    private suspend fun lire(cleConversation: ByteArray, complete: Boolean): Lecture = withContext(Dispatchers.IO) {
         val depuis = FormatBlocs.debutFenetre(System.currentTimeMillis())
         val blocs = ArrayList<BlocClair>()
         val types = HashSet<String>()
@@ -439,13 +483,45 @@ class MoteurSync(
             val liste = withTimeoutOrNull(DELAI_LECTURE) { sms.conversations.filterNotNull().first() }
             if (liste != null) {
                 types += "sms"
-                val sources = liste
+                // Blocages illisibles : la conversation est publiée sans la marque, pas retirée.
+                val bloque: (String) -> Boolean = try {
+                    blocks.snapshot()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    { _ -> false }
+                }
+                // Fils signalés par un accusé d'envoi ou de remise : leur signature ne bouge pas, il faut les relire.
+                val signales = HashSet<Long>().also { s -> filsARelire.toList().forEach { if (filsARelire.remove(it)) s += it } }
+                if (complete) filsLus.clear()
+                var enCache = 0
+                val retenues = liste
                     // Les conversations privées sont cachées de la liste principale : elles ne quittent pas le téléphone.
                     .filter { !it.hidden && it.addresses.isNotEmpty() && it.date >= depuis }
-                    .map { cv ->
-                        val messages = sms.loadMessages(cv.threadId, MESSAGES_MAX, depuis).orEmpty().mapNotNull(::versSource)
-                        ConversationSource(cv.addresses, cv.date, cv.snippet, cv.unread, messages)
+                val sources = retenues.map { cv ->
+                    val signature = "${cv.date}|${cv.messageCount}|${cv.unread}|${cv.hasError}|${cv.snippet.hashCode()}"
+                    val connu = filsLus[cv.threadId]?.takeIf { it.signature == signature && cv.threadId !in signales }
+                    val messages = connu?.messages
+                        ?: sms.loadMessages(cv.threadId, MESSAGES_MAX, depuis).orEmpty().mapNotNull(::versSource)
+                    // Budget de mémoire : au-delà, les fils suivants sont relus à chaque passe plutôt que gardés.
+                    if (enCache + messages.size <= MESSAGES_EN_CACHE) {
+                        filsLus[cv.threadId] = FilLu(signature, messages)
+                        enCache += messages.size
+                    } else {
+                        filsLus.remove(cv.threadId)
                     }
+                    ConversationSource(
+                        cv.addresses, cv.date, cv.snippet, cv.unread, messages,
+                        epingleeLe = cv.pinnedAt,
+                        archivee = cv.archived,
+                        indesirable = cv.spam,
+                        sourdine = cv.muted,
+                        bloquee = cv.addresses.any(bloque),
+                    )
+                }
+                // Fils disparus (supprimés, devenus privés) : leurs messages ne restent pas en mémoire.
+                val presents = retenues.mapTo(HashSet()) { it.threadId }
+                filsLus.keys.retainAll(presents)
                 blocs += FormatBlocs.blocsSms(sources, depuis, cleConversation)
             }
         }
@@ -480,6 +556,9 @@ class MoteurSync(
                 blocs += FormatBlocs.blocsPhotos(lecteurPhotos.lire(liste))
             }
         }
+
+        // Ce que le web peut demander à ce téléphone : publié sans condition, il ne révèle que des rôles.
+        blocs += FormatBlocs.blocCapacites(FormatCommandes.ACTIONS, Roles.isDefaultSms(context), Roles.isDefaultDialer(context))
 
         // Sans l'autorisation de lire l'état du téléphone, la liste serait vide à tort : on ne publie rien.
         if (Perms.granted(context, Perms.PHONE_STATE)) {
@@ -531,15 +610,56 @@ class MoteurSync(
         private const val JOUR = 24 * 60 * 60 * 1000L
         private const val MAX_BLOCS = 300
         private const val TAILLE_CHIFFREE_MAX = 512 * 1024
-        private const val REGROUPEMENT = 30_000L
+        private const val REGROUPEMENT = 2_000L
         private const val DELAI_SUITE = 60_000L
-        private const val PAUSE_ENTRE_PASSES = 120_000L
+        private const val PAUSE_ENTRE_PASSES = 5_000L
+        private const val MESSAGES_EN_CACHE = 40_000
         private const val DELAI_LECTURE = 20_000L
         private const val MESSAGES_MAX = 50_000
         private const val APPELS_MAX = 20_000
         private const val TRAVAIL = "finday-sync"
         private const val TRAVAIL_SUITE = "finday-sync-suite"
         private const val TRAVAIL_RAPIDE = "finday-sync-rapide"
+        private const val TRAVAIL_CONTENU = "finday-sync-contenu"
+
+        /** Fils à relire en entier à la prochaine passe, signalés par les accusés d'envoi et de remise. */
+        private val filsARelire: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** Un accusé a changé l'état d'un message de ce fil sans changer sa date : la prochaine passe le relira. */
+        fun relireFil(threadId: Long) {
+            if (threadId > 0) filsARelire += threadId
+        }
+
+        /**
+         * Travail à déclencheurs de contenu : Android le lance quand les SMS, les MMS,
+         * le journal d'appels ou les contacts changent, même Finday fermée et quelle que
+         * soit l'application qui les modifie. Un tel travail ne sert qu'une fois : il se
+         * réarme à chaque passage (voir [SyncWorker]). KEEP : s'il attend déjà, rien ne change.
+         */
+        fun armerDeclencheurs(context: Context, politique: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
+            val c = context.applicationContext
+            // Consentement (CDC 17) : rien n'est confié au système si la synchronisation est éteinte.
+            if (!c.app.findayWeb.syncActive.value) return
+            val contraintes = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .addContentUriTrigger(Telephony.MmsSms.CONTENT_URI, true)
+                .addContentUriTrigger(Telephony.Sms.CONTENT_URI, true)
+                .addContentUriTrigger(CallLog.Calls.CONTENT_URI, true)
+                .addContentUriTrigger(ContactsContract.Contacts.CONTENT_URI, true)
+                // Les écritures d'un même SMS (insertion, accusés) arrivent en rafale : on attend le calme,
+                // sans jamais laisser le web plus de dix secondes en retard.
+                .setTriggerContentUpdateDelay(DELAI_CONTENU_S, TimeUnit.SECONDS)
+                .setTriggerContentMaxDelay(DELAI_CONTENU_MAX_S, TimeUnit.SECONDS)
+                .build()
+            val requete = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(contraintes)
+                .setInputData(workDataOf(SyncWorker.CONTENU to true))
+                .build()
+            WorkManager.getInstance(c).enqueueUniqueWork(TRAVAIL_CONTENU, politique, requete)
+        }
+
+        private const val DELAI_CONTENU_S = 2L
+        private const val DELAI_CONTENU_MAX_S = 10L
 
         /** Passe toutes les six heures, seulement avec réseau ; sans effet tant que la synchronisation n'est pas possible. */
         fun planifier(context: Context) {
@@ -554,6 +674,7 @@ class MoteurSync(
             wm.cancelUniqueWork(TRAVAIL)
             wm.cancelUniqueWork(TRAVAIL_SUITE)
             wm.cancelUniqueWork(TRAVAIL_RAPIDE)
+            wm.cancelUniqueWork(TRAVAIL_CONTENU)
         }
 
         /** Réseau requis, et pas de passe quand la batterie est faible : la synchronisation peut attendre. */
@@ -607,7 +728,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val sync = applicationContext.app.sync
         var r = ResultatPasse.VIDE
-        if (inputData.getBoolean(RAPIDE, false)) {
+        if (inputData.getBoolean(CONTENU, false)) {
+            // Finday ouverte, les observateurs ont déjà vu le même changement : une seconde passe ne servirait à rien.
+            if (!sync.observateursActifs) r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+            // Réarmé à la suite de celui-ci (APPEND_OR_REPLACE) : KEEP verrait ce travail encore en cours et ne ferait rien.
+            MoteurSync.armerDeclencheurs(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        } else if (inputData.getBoolean(RAPIDE, false)) {
             // Passes successives tant qu'une demande arrive pendant la précédente, trois au plus.
             for (i in 1..PASSES_RAPIDES_MAX) {
                 // Les accusés d'envoi et de remise suivent le SMS de quelques secondes : cette attente les fond dans la même passe.
@@ -617,7 +743,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (MoteurSync.demandeLe <= vue) break
             }
         } else {
-            r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+            // Passe périodique (et suite d'un envoi initial) : relecture complète, filet des changements sans signature.
+            r = runCatching { sync.passer(complete = true) }.getOrDefault(ResultatPasse.VIDE)
         }
         return fin(r)
     }
@@ -644,8 +771,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     companion object {
         const val RAPIDE = "rapide"
+        const val CONTENU = "contenu"
         private const val PASSES_RAPIDES_MAX = 3
-        private const val REGROUPEMENT_RAPIDE = 6_000L
+        private const val REGROUPEMENT_RAPIDE = 2_000L
         private const val CANAL = "synchro_web"
         private const val NOTIF_ID = com.finday.app.NotificationIds.WEB_SYNC
     }

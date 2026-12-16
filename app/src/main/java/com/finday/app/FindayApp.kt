@@ -71,8 +71,8 @@ class AppContainer(val context: Context) {
     val activation = com.finday.app.unichat.ActivationAuto(context, internet, contacts, scope)
     val findayWeb = com.finday.app.sync.ServiceFinday(context, internet)
     val agent = com.finday.app.core.agent.AgentFinday(context, internet, findayWeb, scope)
-    val sync = com.finday.app.sync.MoteurSync(context, internet, findayWeb, sms, calls, contacts, sims, scope)
-    val commandes = com.finday.app.sync.CommandesWeb(context, internet, findayWeb, sync, smsSender, sims, scope)
+    val sync = com.finday.app.sync.MoteurSync(context, internet, findayWeb, sms, calls, contacts, sims, blocks, scope)
+    val commandes = com.finday.app.sync.CommandesWeb(context, internet, findayWeb, sync, smsSender, sims, sms, blocks, calls, scope)
 
     init {
         // Se déconnecter arrête la synchronisation web et en efface les copies du serveur (CDC 17),

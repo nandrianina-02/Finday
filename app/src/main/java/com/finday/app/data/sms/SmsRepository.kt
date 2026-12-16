@@ -114,6 +114,8 @@ data class Conversation(
     val muteUntil: Long = 0L,
     /** Conversation privée : cachée de la liste principale. */
     val hidden: Boolean = false,
+    /** Date d'épinglage (ms), 0 si elle n'est pas épinglée : la synchronisation web la publie pour trier pareil. */
+    val pinnedAt: Long = 0L,
 ) {
     val muted: Boolean get() = muteUntil > System.currentTimeMillis()
     val address: String get() = addresses.firstOrNull().orEmpty()
@@ -317,6 +319,7 @@ class SmsRepository(
                 unread = unread[t.id] ?: if (t.read) 0 else 1,
                 messageCount = t.count,
                 pinned = meta?.pinned == true,
+                pinnedAt = if (meta?.pinned == true) meta.pinnedAt else 0L,
                 archived = meta?.archived == true,
                 muteUntil = meta?.muteUntil ?: 0L,
                 hidden = meta?.hidden == true,
@@ -586,6 +589,30 @@ class SmsRepository(
         n
     }
 
+    /**
+     * Supprime des messages désignés par leur clé de liste (« s » + identifiant SMS,
+     * « m » + identifiant MMS), seulement s'ils appartiennent à l'un de ces fils : une
+     * commande du web ne doit pas pouvoir effacer un message d'une autre conversation.
+     * Rend le nombre de messages supprimés.
+     */
+    suspend fun deleteMessagesByKey(threadIds: Collection<Long>, keys: Collection<String>): Int = withContext(Dispatchers.IO) {
+        if (!isDefault() || threadIds.isEmpty()) return@withContext 0
+        val fils = threadIds.joinToString(",")
+        var supprimes = 0
+        for (key in keys) {
+            val id = key.drop(1).toLongOrNull() ?: continue
+            val (uri, colonne) = when (key.firstOrNull()) {
+                's' -> Telephony.Sms.CONTENT_URI to Telephony.Sms.THREAD_ID
+                'm' -> Telephony.Mms.CONTENT_URI to Telephony.Mms.THREAD_ID
+                else -> continue
+            }
+            supprimes += runCatching {
+                resolver.delete(ContentUris.withAppendedId(uri, id), "$colonne IN ($fils)", null)
+            }.getOrDefault(0)
+        }
+        supprimes
+    }
+
     suspend fun deleteMessage(message: Message): Boolean = withContext(Dispatchers.IO) {
         isDefault() && runCatching { resolver.delete(message.uri, null, null) > 0 }.getOrDefault(false)
     }
@@ -656,6 +683,9 @@ class SmsRepository(
     suspend fun setHidden(ids: Collection<Long>, hidden: Boolean) = ids.forEach {
         db.threadMeta().upsert(meta(it).copy(hidden = hidden))
     }
+
+    /** Épinglage, archives, sourdine, indésirables, conversations privées : la synchronisation web suit ces changements. */
+    fun observeThreadSettings(): Flow<List<ThreadMeta>> = db.threadMeta().observeAll()
 
     suspend fun isMuted(threadId: Long): Boolean = (db.threadMeta().get(threadId)?.muteUntil ?: 0L) > System.currentTimeMillis()
 
