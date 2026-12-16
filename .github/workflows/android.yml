@@ -53,6 +53,15 @@ jobs:
           set -o pipefail
           gradle --no-daemon testDirectDebugUnitTest assembleDirectDebug assembleDirectRelease bundlePlayRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
 
+      # Lignée de clés : les téléphones qui ont une version signée par la clé de test
+      # (jusqu'à 1.0.126) acceptent la mise à jour sans désinstaller.
+      - name: Rotation de clé
+        env:
+          FINDAY_KEYSTORE_PASSWORD: ${{ secrets.FINDAY_KEYSTORE_PASSWORD }}
+          FINDAY_KEY_ALIAS: ${{ secrets.FINDAY_KEY_ALIAS }}
+          FINDAY_KEY_PASSWORD: ${{ secrets.FINDAY_KEY_PASSWORD }}
+        run: bash .github/scripts/rotation-cle.sh app/build/outputs/apk/direct/debug/*.apk app/build/outputs/apk/direct/release/*.apk
+
       - name: Effacer la clé
         if: always()
         run: rm -f "$RUNNER_TEMP/publication.p12"
@@ -287,6 +296,13 @@ jobs:
           FINDAY_KEY_ALIAS: ${{ secrets.FINDAY_KEY_ALIAS }}
           FINDAY_KEY_PASSWORD: ${{ secrets.FINDAY_KEY_PASSWORD }}
         run: gradle --no-daemon --stacktrace testDirectReleaseUnitTest assembleDirectRelease bundlePlayRelease
+
+      - name: Rotation de clé
+        env:
+          FINDAY_KEYSTORE_PASSWORD: ${{ secrets.FINDAY_KEYSTORE_PASSWORD }}
+          FINDAY_KEY_ALIAS: ${{ secrets.FINDAY_KEY_ALIAS }}
+          FINDAY_KEY_PASSWORD: ${{ secrets.FINDAY_KEY_PASSWORD }}
+        run: bash .github/scripts/rotation-cle.sh app/build/outputs/apk/direct/release/*.apk
 
       - name: Effacer la clé
         if: always()
