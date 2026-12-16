@@ -89,6 +89,9 @@ jobs:
         run: |
           ls -l app/build/outputs/apk/direct/release/*.apk | awk '{printf "APK optimisée : %.1f Mo\n", $5/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Alignement 16 Ko
+        run: bash .github/scripts/alignement-16k.sh app/build/outputs/apk/direct/release/*.apk
+
       - name: Version optimisée
         uses: actions/upload-artifact@v6
         with:

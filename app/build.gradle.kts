@@ -15,12 +15,12 @@ val google = Properties().apply { rootProject.file("google.properties").inputStr
 
 android {
     namespace = "com.finday.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.finday.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Numéro de construction de la CI : chaque version publiée est plus
         // récente que la précédente, ce qui permet la mise à jour intégrée.
         val construction = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
