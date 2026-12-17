@@ -86,6 +86,7 @@ import com.finday.app.data.contacts.Contact
 import com.finday.app.data.sms.Conversation
 import com.finday.app.data.sms.Message
 import com.finday.app.ui.messages.rechercherMessagesInternet
+import com.finday.app.ui.messages.rememberApercuConversation
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -370,7 +371,9 @@ private fun LazyListScope.results(
                         )
                     },
                     title = AnnotatedString(c.title),
-                    subtitle = c.snippet,
+                    // Même aperçu que la liste des conversations : mot d'état compris.
+                    annotatedSubtitle = rememberApercuConversation(c).first,
+                    meta = Dates.short(c.date, yesterday = stringResource(R.string.common_yesterday)),
                     onClick = { onConversation(c) },
                 )
             }

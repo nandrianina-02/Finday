@@ -124,12 +124,11 @@ internal fun refreshSmsProvider(context: Context) {
 }
 
 /**
- * État du dernier message quand il vient de l'utilisateur. Pas d'état « échec » ici : la
- * conversation en échec a déjà son pictogramme d'alerte et son texte (Conversation.hasError).
+ * État du dernier message quand il vient de l'utilisateur, affiché comme un mot court
+ * devant l'aperçu. Les pictogrammes ne servent plus qu'aux bulles et aux détails.
  */
 internal enum class EtatEnvoi(val icone: ImageVector, val libelle: Int) {
     EN_COURS(Icons.Outlined.Schedule, R.string.msg_status_sending),
-    // Coches entourées : la coche simple et la double coche sont la signature de WhatsApp.
     ENVOYE(Icons.Outlined.CheckCircle, R.string.etat_envoi_envoye),
     REMIS(Icons.Filled.CheckCircle, R.string.msg_status_delivered),
     NON_REMIS(Icons.Rounded.ErrorOutline, R.string.msg_status_not_delivered),
@@ -150,33 +149,14 @@ internal enum class EtatEnvoi(val icone: ImageVector, val libelle: Int) {
     }
 }
 
-/** Ligne de conversation (CDC 14.1) : avatar rond, nom, aperçu, heure et compteur à droite. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * Aperçu d'une conversation : brouillon, ou mot d'état coloré suivi du dernier message.
+ * Partagé par la liste et la recherche pour qu'une même conversation se lise pareil.
+ * Rend aussi le libellé complet de l'état, destiné à TalkBack.
+ */
 @Composable
-internal fun ConversationRow(
-    c: Conversation,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    /** Conversation ouverte dans la colonne de droite (tablette). */
-    highlighted: Boolean = false,
-    /** Toucher la photo de l'interlocuteur l'affiche en grand, comme dans une messagerie. */
-    onAvatarClick: (() -> Unit)? = null,
-) {
-    val unread = c.unread > 0
+internal fun rememberApercuConversation(c: Conversation): Pair<AnnotatedString, String?> {
     val scheme = MaterialTheme.colorScheme
-    val haptics = rememberHaptics()
-    // Fond opaque à la couleur de la feuille : sans lui, le fond du balayage
-    // d'archivage transparaîtrait sous la ligne au repos.
-    val fond by animateColorAsState(
-        when {
-            selected -> scheme.primaryContainer
-            highlighted -> scheme.surfaceContainerHigh
-            else -> FindayTheme.colors.sheet
-        },
-        tween(180),
-        label = "fond",
-    )
     val brouillon = stringResource(R.string.msg_draft_prefix)
     val pieceJointe = stringResource(R.string.msg_preview_attachment)
     // Dernier message écrit par l'utilisateur : un mot d'état court devant l'aperçu
@@ -211,6 +191,37 @@ internal fun ConversationRow(
             }
         }
     }
+    return apercu to libelleEnvoi
+}
+
+/** Ligne de conversation (CDC 14.1) : avatar rond, nom, aperçu, heure et compteur à droite. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ConversationRow(
+    c: Conversation,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    /** Conversation ouverte dans la colonne de droite (tablette). */
+    highlighted: Boolean = false,
+    /** Toucher la photo de l'interlocuteur l'affiche en grand, comme dans une messagerie. */
+    onAvatarClick: (() -> Unit)? = null,
+) {
+    val unread = c.unread > 0
+    val scheme = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    // Fond opaque à la couleur de la feuille : sans lui, le fond du balayage
+    // d'archivage transparaîtrait sous la ligne au repos.
+    val fond by animateColorAsState(
+        when {
+            selected -> scheme.primaryContainer
+            highlighted -> scheme.surfaceContainerHigh
+            else -> FindayTheme.colors.sheet
+        },
+        tween(180),
+        label = "fond",
+    )
+    val (apercu, libelleEnvoi) = rememberApercuConversation(c)
     // Une seule phrase pour TalkBack : nom, non-lus, épingle, aperçu, heure (CDC 20).
     val resources = LocalContext.current.resources
     val epinglee = stringResource(R.string.msg_pinned)

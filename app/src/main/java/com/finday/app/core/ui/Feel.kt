@@ -87,21 +87,20 @@ fun rememberHaptics(): Haptics {
 
 /**
  * Apparition d'une ligne quand elle entre à l'écran pendant le défilement :
- * fondu et légère montée, 260 ms. Une liste paresseuse compose ses lignes
+ * fondu et légère montée, 220 ms. Une liste paresseuse compose ses lignes
  * au moment où elles deviennent visibles : l'effet accompagne donc le
  * défilement dans les deux sens, sans rien coûter aux lignes hors écran.
  */
 fun Modifier.revealOnScroll(): Modifier = composed {
     val progres = remember { Animatable(0f) }
-    val decalage = with(LocalDensity.current) { 18.dp.toPx() }
-    LaunchedEffect(Unit) { progres.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+    // Décalage court et sans mise à l'échelle : en défilement rapide, des lignes qui
+    // grossissent en glissant donnaient une impression de flottement.
+    val decalage = with(LocalDensity.current) { 8.dp.toPx() }
+    LaunchedEffect(Unit) { progres.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
     graphicsLayer {
         val p = progres.value
-        alpha = 0.25f + 0.75f * p
+        alpha = 0.4f + 0.6f * p
         translationY = (1f - p) * decalage
-        val echelle = 0.97f + 0.03f * p
-        scaleX = echelle
-        scaleY = echelle
     }
 }
 
