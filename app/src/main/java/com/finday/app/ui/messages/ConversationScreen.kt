@@ -141,6 +141,10 @@ fun ConversationScreen(
     /** Affichée dans la colonne de droite d'un grand écran, à côté de la liste (CDC 14.2). */
     embedded: Boolean = false,
     onClose: (() -> Unit)? = null,
+    /** Terme de la recherche générale : la recherche interne s'ouvre déjà remplie. */
+    rechercheInitiale: String? = null,
+    /** Clé du message touché dans la recherche générale, à rejoindre à l'ouverture. */
+    messageCible: String? = null,
 ) {
     val context = LocalContext.current
     val c = context.app
@@ -210,7 +214,9 @@ fun ConversationScreen(
     var lienNumero by remember { mutableStateOf<String?>(null) }
     var bandeauInconnuFerme by rememberSaveable { mutableStateOf(false) }
     // Recherche dans la conversation : null = barre normale.
-    var recherche by rememberSaveable { mutableStateOf<String?>(null) }
+    var recherche by rememberSaveable { mutableStateOf(rechercheInitiale) }
+    // Message à rejoindre une seule fois : effacé dès qu'il est atteint.
+    var cibleRestante by rememberSaveable { mutableStateOf(messageCible) }
     var resultat by remember { mutableIntStateOf(0) }
     var dialogueSourdine by remember { mutableStateOf(false) }
     var associer by remember { mutableStateOf(false) }
@@ -356,9 +362,22 @@ fun ConversationScreen(
     }
     LaunchedEffect(terme) { resultat = 0 }
     LaunchedEffect(trouves, resultat) {
+        if (cibleRestante != null) return@LaunchedEffect
         trouves.getOrNull(resultat)?.let { listState.animateScrollToItem(it) }
     }
-    BackHandler(recherche != null) { recherche = null }
+    // Arrivée depuis la recherche générale : tout l'historique est chargé, puis on se place
+    // sur le message touché. Il peut n'apparaître qu'après le chargement complet.
+    LaunchedEffect(Unit) { if (cibleRestante != null) vm.loadAllForSearch() }
+    LaunchedEffect(elements, trouves, cibleRestante) {
+        val cle = cibleRestante ?: return@LaunchedEffect
+        val i = elements.indexOfFirst { it is MsgItem && it.message.key == cle }
+        if (i < 0) return@LaunchedEffect
+        val position = trouves.indexOf(i)
+        if (position >= 0) resultat = position
+        cibleRestante = null
+        listState.scrollToItem(i)
+    }
+    BackHandler(recherche != null) { recherche = null; cibleRestante = null }
 
     // Sélection de messages (« Sélectionner » du menu de l'appui long) : clés des messages choisis.
     var choisis by remember(tid) { mutableStateOf(setOf<String>()) }
@@ -489,18 +508,20 @@ fun ConversationScreen(
           } else if (recherche != null) {
             ConversationSearchBar(
                 query = recherche.orEmpty(),
-                onQuery = { recherche = it },
+                onQuery = { recherche = it; cibleRestante = null },
                 count = trouves.size,
                 position = resultat,
                 onOlder = {
                     haptics.tap()
+                    cibleRestante = null
                     if (trouves.isNotEmpty()) resultat = (resultat + 1) % trouves.size
                 },
                 onNewer = {
                     haptics.tap()
+                    cibleRestante = null
                     if (trouves.isNotEmpty()) resultat = (resultat - 1 + trouves.size) % trouves.size
                 },
-                onClose = { recherche = null },
+                onClose = { recherche = null; cibleRestante = null },
             )
           } else {
             TopAppBar(

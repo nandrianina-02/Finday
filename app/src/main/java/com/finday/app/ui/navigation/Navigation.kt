@@ -104,7 +104,7 @@ object Routes {
     const val ONBOARDING = "onboarding"
     const val SEARCH = "search"
     const val ARCHIVED = "archived"
-    const val CONVERSATION = "conversation/{threadId}?address={address}&body={body}"
+    const val CONVERSATION = "conversation/{threadId}?address={address}&body={body}&q={q}&m={m}"
     const val COMPOSE = "compose?to={to}&body={body}"
     const val DIALER = "dialer?number={number}"
     const val CALL_DETAILS = "call_details/{number}"
@@ -165,11 +165,18 @@ class Navigator(val controller: NavHostController) {
         restoreState = true
     }
 
-    fun conversation(threadId: Long, address: String? = null, body: String? = null) =
-        controller.navigate("conversation/$threadId?address=${enc(address)}&body=${enc(body)}") { launchSingleTop = true }
+    /**
+     * [recherche] et [message] viennent de la recherche générale : la discussion s'ouvre
+     * avec sa recherche interne remplie, positionnée sur le message touché.
+     */
+    fun conversation(threadId: Long, address: String? = null, body: String? = null, recherche: String? = null, message: String? = null) =
+        controller.navigate(
+            "conversation/$threadId?address=${enc(address)}&body=${enc(body)}&q=${enc(recherche)}&m=${enc(message)}",
+        ) { launchSingleTop = true }
 
     /** Conversation avec un numéro, existante ou non (créée au premier envoi). */
-    fun conversationWith(address: String, body: String? = null) = conversation(0L, address, body)
+    fun conversationWith(address: String, body: String? = null, recherche: String? = null, message: String? = null) =
+        conversation(0L, address, body, recherche, message)
 
     fun compose(to: String? = null, body: String? = null) = controller.navigate("compose?to=${enc(to)}&body=${enc(body)}")
     fun search() = controller.navigate(Routes.SEARCH) { launchSingleTop = true }
@@ -470,6 +477,8 @@ fun FindayNavHost(
                         navArgument("threadId") { type = NavType.LongType },
                         navArgument("address") { type = NavType.StringType; defaultValue = "" },
                         navArgument("body") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("q") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("m") { type = NavType.StringType; defaultValue = "" },
                     ),
                 ) { e ->
                     val a = e.arguments
@@ -477,6 +486,8 @@ fun FindayNavHost(
                         threadId = a?.getLong("threadId") ?: 0L,
                         address = a?.getString("address")?.takeIf { it.isNotEmpty() },
                         body = a?.getString("body")?.takeIf { it.isNotEmpty() },
+                        rechercheInitiale = a?.getString("q")?.takeIf { it.isNotBlank() },
+                        messageCible = a?.getString("m")?.takeIf { it.isNotEmpty() },
                     )
                 }
                 composable(

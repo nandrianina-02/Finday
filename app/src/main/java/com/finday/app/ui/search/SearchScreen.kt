@@ -327,7 +327,15 @@ fun SearchScreen() {
                 }
                 else -> results(r, onContact = { c -> retenir(); nav.contact(c.id) }, onCallContact = { n -> retenir(); appeler(n) },
                     onConversation = { c -> retenir(); nav.conversation(c.threadId) },
-                    onMessage = { m -> retenir(); if (m.viaInternet) nav.conversationWith(m.address) else nav.conversation(m.threadId) },
+                    onMessage = { m ->
+                        retenir()
+                        // La discussion s'ouvre sur le message trouvé, le mot cherché surligné.
+                        if (m.viaInternet) {
+                            nav.conversationWith(m.address, recherche = r.query, message = m.key)
+                        } else {
+                            nav.conversation(m.threadId, recherche = r.query, message = m.key)
+                        }
+                    },
                     onCall = { e -> retenir(); nav.callDetails(e.number) })
             }
         }
