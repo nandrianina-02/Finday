@@ -1,5 +1,6 @@
 package com.finday.app.data.sms
 
+import com.finday.app.core.log.Journal
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -298,12 +299,21 @@ class SmsRepository(
      * Un fil dont le dernier message n'est pas retrouvé (date décalée) reste « reçu » :
      * aucun pictogramme plutôt qu'un état faux.
      */
+    @Volatile
+    private var etatsJournalises = false
+
     private fun derniersEtats(fils: List<RawThread>): Map<Long, Pair<Box, Delivery>> {
         if (fils.isEmpty()) return emptyMap()
-        val m = HashMap(derniersParConversations())
+        val vue = derniersParConversations()
+        val m = HashMap(vue)
         // Repli pour les fils que la vue des conversations n'a pas rendus (fournisseur de constructeur incomplet).
         val manquants = fils.filter { it.id !in m }
-        if (manquants.isNotEmpty()) derniersParDate(manquants).forEach { (fil, etat) -> m.putIfAbsent(fil, etat) }
+        if (manquants.isNotEmpty()) derniersParFil(manquants).forEach { (fil, etat) -> m.putIfAbsent(fil, etat) }
+        // Diagnostic sans contenu : combien de fils chaque méthode a su lire, une fois par lancement.
+        if (!etatsJournalises) {
+            etatsJournalises = true
+            Journal.event("etat_dernier", "fils=${fils.size} vue=${vue.size} repli=${m.size - vue.size} sortants=${m.values.count { it.first != Box.RECEIVED }}")
+        }
         return m
     }
 
@@ -359,35 +369,41 @@ class SmsRepository(
         else -> Box.RECEIVED
     }
 
-    private fun derniersParDate(fils: List<RawThread>): Map<Long, Pair<Box, Delivery>> {
-        val attendues = fils.associate { it.id to it.date }
+    /**
+     * Repli exact pour les fils que la vue des conversations n'a pas rendus : le
+     * message le plus récent de chaque fil, SMS et MMS comparés (dates MMS en
+     * secondes). Plus coûteux, il ne porte que sur ces fils-là.
+     */
+    private fun derniersParFil(fils: List<RawThread>): Map<Long, Pair<Box, Delivery>> {
         val m = HashMap<Long, Pair<Box, Delivery>>()
-        fils.map { it.date }.distinct().chunked(LOT_DATES).forEach { lot ->
+        val dates = HashMap<Long, Long>()
+        fils.map { it.id }.chunked(LOT_DATES).forEach { lot ->
             // Des nombres seulement : les écrire dans la sélection ne permet aucune injection.
+            val liste = lot.joinToString(",")
             resolver.safeQuery(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.STATUS),
-                "${Telephony.Sms.DATE} IN (${lot.joinToString(",")})", null, null,
+                "${Telephony.Sms.THREAD_ID} IN ($liste) AND ${Telephony.Sms.TYPE} != ${Telephony.Sms.MESSAGE_TYPE_DRAFT}",
+                null, "${Telephony.Sms.DATE} DESC",
             )?.use { c ->
                 while (c.moveToNext()) {
                     val fil = c.long(Telephony.Sms.THREAD_ID)
-                    if (attendues[fil] != c.long(Telephony.Sms.DATE)) continue
-                    val type = c.int(Telephony.Sms.TYPE)
-                    if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
-                    m[fil] = etatSms(type, c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE))
+                    if (fil in m) continue
+                    dates[fil] = c.long(Telephony.Sms.DATE)
+                    m[fil] = etatSms(c.int(Telephony.Sms.TYPE), c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE))
                 }
             }
-            // Les dates MMS sont en secondes : seules les dates de fil rondes peuvent venir d'un MMS.
-            val secondes = lot.filter { it % 1000L == 0L }.map { it / 1000L }
-            if (secondes.isNotEmpty()) {
-                resolver.safeQuery(
-                    Telephony.Mms.CONTENT_URI,
-                    arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX),
-                    "${Telephony.Mms.DATE} IN (${secondes.joinToString(",")})", null, null,
-                )?.use { c ->
-                    while (c.moveToNext()) {
-                        val fil = c.long(Telephony.Mms.THREAD_ID)
-                        if (attendues[fil] != c.long(Telephony.Mms.DATE) * 1000L || fil in m) continue
+            val vusMms = HashSet<Long>()
+            resolver.safeQuery(
+                Telephony.Mms.CONTENT_URI,
+                arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX),
+                "${Telephony.Mms.THREAD_ID} IN ($liste) AND ${Telephony.Mms.MESSAGE_BOX} != ${Telephony.Mms.MESSAGE_BOX_DRAFTS}",
+                null, "${Telephony.Mms.DATE} DESC",
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val fil = c.long(Telephony.Mms.THREAD_ID)
+                    if (!vusMms.add(fil)) continue
+                    if (c.long(Telephony.Mms.DATE) * 1000L > (dates[fil] ?: -1L)) {
                         m[fil] = boiteMms(c.int(Telephony.Mms.MESSAGE_BOX)) to Delivery.NONE
                     }
                 }
