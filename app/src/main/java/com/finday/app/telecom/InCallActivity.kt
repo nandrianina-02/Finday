@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.telecom.CallAudioState
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -73,6 +74,20 @@ class InCallActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_ANSWER) CallManager.answer()
+    }
+
+    /**
+     * Touche de volume pendant la sonnerie d'un appel entrant (sans communication en cours) :
+     * elle coupe la sonnerie sans refuser l'appel. En communication, elle règle le volume.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (com.finday.app.core.appel.CoupureVolume.estToucheVolume(keyCode) &&
+            CallManager.ringing() != null && CallManager.primary() == null
+        ) {
+            CallManager.couperSonnerie?.invoke()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun setProximity(on: Boolean) {

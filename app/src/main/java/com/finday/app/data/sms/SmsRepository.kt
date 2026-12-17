@@ -116,6 +116,12 @@ data class Conversation(
     val hidden: Boolean = false,
     /** Date d'épinglage (ms), 0 si elle n'est pas épinglée : la synchronisation web la publie pour trier pareil. */
     val pinnedAt: Long = 0L,
+    /**
+     * Sens et accusé du dernier message : la liste montre un pictogramme d'état devant
+     * l'aperçu quand il vient de l'utilisateur, au lieu d'un préfixe « Vous : ».
+     */
+    val lastBox: Box = Box.RECEIVED,
+    val lastDelivery: Delivery = Delivery.NONE,
 ) {
     val muted: Boolean get() = muteUntil > System.currentTimeMillis()
     val address: String get() = addresses.firstOrNull().orEmpty()
@@ -132,6 +138,9 @@ data class StarredItem(
     val date: Long,
     val outgoing: Boolean,
 )
+
+/** Dates par requête pour retrouver les derniers messages : sous la limite d'expression de SQLite. */
+private const val LOT_DATES = 400
 
 private data class RawThread(
     val id: Long,
@@ -282,12 +291,71 @@ class SmsRepository(
         return m
     }
 
+    /**
+     * Sens et accusé du dernier message de chaque fil. La date d'un fil est celle de son
+     * message le plus récent : une seule requête par lot de dates retrouve ces messages,
+     * au lieu d'une requête par conversation (CDC 19 : la liste se recharge à chaque SMS).
+     * Un fil dont le dernier message n'est pas retrouvé (date décalée) reste « reçu » :
+     * aucun pictogramme plutôt qu'un état faux.
+     */
+    private fun derniersEtats(fils: List<RawThread>): Map<Long, Pair<Box, Delivery>> {
+        if (fils.isEmpty()) return emptyMap()
+        val attendues = fils.associate { it.id to it.date }
+        val m = HashMap<Long, Pair<Box, Delivery>>()
+        fils.map { it.date }.distinct().chunked(LOT_DATES).forEach { lot ->
+            // Des nombres seulement : les écrire dans la sélection ne permet aucune injection.
+            resolver.safeQuery(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.STATUS),
+                "${Telephony.Sms.DATE} IN (${lot.joinToString(",")})", null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val fil = c.long(Telephony.Sms.THREAD_ID)
+                    if (attendues[fil] != c.long(Telephony.Sms.DATE)) continue
+                    val type = c.int(Telephony.Sms.TYPE)
+                    if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
+                    val status = c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE)
+                    m[fil] = box(type) to when {
+                        type != Telephony.Sms.MESSAGE_TYPE_SENT -> Delivery.NONE
+                        status == Telephony.Sms.STATUS_COMPLETE -> Delivery.DELIVERED
+                        status == Telephony.Sms.STATUS_PENDING -> Delivery.PENDING
+                        status == Telephony.Sms.STATUS_FAILED -> Delivery.FAILED
+                        else -> Delivery.NONE
+                    }
+                }
+            }
+            // Les dates MMS sont en secondes : seules les dates de fil rondes peuvent venir d'un MMS.
+            val secondes = lot.filter { it % 1000L == 0L }.map { it / 1000L }
+            if (secondes.isNotEmpty()) {
+                resolver.safeQuery(
+                    Telephony.Mms.CONTENT_URI,
+                    arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX),
+                    "${Telephony.Mms.DATE} IN (${secondes.joinToString(",")})", null, null,
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        val fil = c.long(Telephony.Mms.THREAD_ID)
+                        if (attendues[fil] != c.long(Telephony.Mms.DATE) * 1000L || fil in m) continue
+                        m[fil] = when (c.int(Telephony.Mms.MESSAGE_BOX)) {
+                            Telephony.Mms.MESSAGE_BOX_SENT -> Box.SENT
+                            Telephony.Mms.MESSAGE_BOX_OUTBOX -> Box.SENDING
+                            Telephony.Mms.MESSAGE_BOX_FAILED -> Box.FAILED
+                            else -> Box.RECEIVED
+                        } to Delivery.NONE
+                    }
+                }
+            }
+        }
+        return m
+    }
+
     private fun loadConversations(index: ContactIndex, loc: Locales, autoCat: Boolean, spamFilter: Boolean): List<Conversation>? {
         if (!canRead()) return null
         val canon = canonicalAddresses()
         val unread = unreadCounts()
         val echecs = datesDernierEchec()
-        return rawThreads().map { t ->
+        val fils = rawThreads()
+        val derniers = derniersEtats(fils)
+        return fils.map { t ->
             val addresses = t.recipientIds.mapNotNull { canon[it] }.filter { it.isNotBlank() }
             val first = addresses.firstOrNull().orEmpty()
             val contact = if (addresses.size == 1) index.find(first) else null
@@ -330,6 +398,8 @@ class SmsRepository(
                 hasError = EtatConversation.enEchec(t.date, echecs[t.id]),
                 hasAttachment = t.attachment,
                 draft = loc.drafts[t.id.toString()],
+                lastBox = derniers[t.id]?.first ?: Box.RECEIVED,
+                lastDelivery = derniers[t.id]?.second ?: Delivery.NONE,
             )
         }.sortedWith(
             compareByDescending<Conversation> { it.pinned }

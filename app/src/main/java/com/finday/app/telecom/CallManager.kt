@@ -74,6 +74,13 @@ object CallManager {
     /** Prévenu à chaque changement d'état d'un appel (sonnerie, notifications). */
     var onChanged: ((Call) -> Unit)? = null
 
+    /**
+     * Coupe la sonnerie de l'appel entrant sans le refuser (touche de volume sur l'écran
+     * d'appel). Fourni par le service d'appel, qui joue la sonnerie ; null sans lui.
+     */
+    @Volatile
+    var couperSonnerie: (() -> Unit)? = null
+
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) = changed(call)
         override fun onDetailsChanged(call: Call, details: Call.Details) = changed(call)

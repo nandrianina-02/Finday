@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="etat_envoi_envoye">Lasa</string>
+    <string name="code_imei_titre">Mombamomba ny finday</string>
+    <string name="code_imei_emplacement">IMEI, toerana %1$d</string>
+    <string name="code_imei_refuse">Ny Android dia tsy mamela afa-tsy ny fiantsoana napetraky ny mpanamboatra hamaky ny IMEI. Sokafy izy hahitana ity kaody ity, na jereo ny « Momba ny finday ».</string>
+    <string name="code_ouvrir_fabricant">Sokafy ny fiantsoan\'ny mpanamboatra</string>
+    <string name="code_a_propos">Momba ny finday</string>
+    <string name="code_fabricant_absent">Kaodin\'ny mpanamboatra ity, ary tsy misy amin\'ity finday ity ny fiantsoany.</string>
+</resources>

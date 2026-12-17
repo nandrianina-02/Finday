@@ -530,7 +530,7 @@ class MoteurSync(
                     // Les conversations privées sont cachées de la liste principale : elles ne quittent pas le téléphone.
                     .filter { !it.hidden && it.addresses.isNotEmpty() && it.date >= depuis }
                 val sources = retenues.map { cv ->
-                    val signature = "${cv.date}|${cv.messageCount}|${cv.unread}|${cv.hasError}|${cv.snippet.hashCode()}"
+                    val signature = "${cv.date}|${cv.messageCount}|${cv.unread}|${cv.hasError}|${cv.snippet.hashCode()}|${cv.lastBox}|${cv.lastDelivery}"
                     val connu = filsLus[cv.threadId]?.takeIf { it.signature == signature && cv.threadId !in signales }
                     val messages = connu?.messages
                         ?: sms.loadMessages(cv.threadId, MESSAGES_MAX, depuis).orEmpty().mapNotNull(::versSource)

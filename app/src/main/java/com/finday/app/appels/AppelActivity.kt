@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,6 +62,21 @@ class AppelActivity : ComponentActivity() {
                 .distinctUntilChanged()
                 .collect { actif -> proximite(actif) }
         }
+    }
+
+    /**
+     * Touche de volume pendant la sonnerie : elle coupe la sonnerie au lieu de régler un
+     * volume. En communication, elle règle de nouveau le volume de l'appel.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val a = app.appels.appel.value
+        if (com.finday.app.core.appel.CoupureVolume.estToucheVolume(keyCode) &&
+            a != null && a.etat == EtatAppel.ENTRANT && !a.accepte
+        ) {
+            app.appels.couperSonnerie()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun contreOreille(a: AppelInternet): Boolean {

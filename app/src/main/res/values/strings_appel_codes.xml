@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="etat_envoi_envoye">Envoyé</string>
+    <string name="code_imei_titre">Identifiants de l\'appareil</string>
+    <string name="code_imei_emplacement">IMEI, emplacement %1$d</string>
+    <string name="code_imei_refuse">Android réserve la lecture de l\'IMEI au composeur installé par le fabricant. Ouvrez-le pour afficher ce code, ou consultez « À propos du téléphone ».</string>
+    <string name="code_ouvrir_fabricant">Ouvrir le composeur du fabricant</string>
+    <string name="code_a_propos">À propos du téléphone</string>
+    <string name="code_fabricant_absent">Ce code est propre au fabricant, et son composeur n\'est pas disponible sur ce téléphone.</string>
+</resources>

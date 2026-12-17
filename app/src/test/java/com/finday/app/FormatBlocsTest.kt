@@ -141,6 +141,27 @@ class FormatBlocsTest {
     }
 
     @Test
+    fun sensEtAccuseDuDernierMessageDansIndex() {
+        val maintenant = System.currentTimeMillis()
+        val depuis = FormatBlocs.debutFenetre(maintenant)
+        val messages = listOf(
+            MessageSource("s2", maintenant, 'e', "Réponse", false, 1, 'r'),
+            MessageSource("s1", maintenant - 60_000, 'r', "Bonjour", false, 1),
+        )
+        val index = FormatBlocs.blocsSms(listOf(ConversationSource(listOf("0341234567"), maintenant, "Réponse", 0, messages)), depuis, cle)
+            .first { it.bloc == "index" }.json
+        assertTrue("\"b\":\"e\"" in index)
+        assertTrue("\"st\":\"r\"" in index)
+
+        // Dernier message reçu : pas d'accusé dans l'index.
+        val recu = listOf(MessageSource("s3", maintenant, 'r', "Merci", false, null, 'r'))
+        val index2 = FormatBlocs.blocsSms(listOf(ConversationSource(listOf("0341234567"), maintenant, "Merci", 1, recu)), depuis, cle)
+            .first { it.bloc == "index" }.json
+        assertTrue("\"b\":\"r\"" in index2)
+        assertTrue("\"st\"" !in index2)
+    }
+
+    @Test
     fun filsFondusArchivesSeulementSiTousLeSont() {
         val maintenant = System.currentTimeMillis()
         val depuis = FormatBlocs.debutFenetre(maintenant)

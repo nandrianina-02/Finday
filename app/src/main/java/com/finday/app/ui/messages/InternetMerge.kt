@@ -173,7 +173,15 @@ private fun conversationInternet(
     hasError = ic.dernierEnEchec,
     hasAttachment = false,
     draft = null,
+    lastBox = boiteInternet(ic),
 )
+
+/** Sens du dernier message Internet ; l'accusé n'est pas connu à ce niveau, d'où Delivery.NONE. */
+private fun boiteInternet(ic: ConversationInternet): Box = when {
+    !ic.dernierSortant -> Box.RECEIVED
+    ic.dernierEnEchec -> Box.FAILED
+    else -> Box.SENT
+}
 
 /**
  * Le message le plus récent, SMS ou Internet, donne l'aperçu, la date et l'état d'échec de la
@@ -183,7 +191,12 @@ internal fun fusionnerInternet(conv: Conversation, ic: ConversationInternet): Co
     val nonLus = conv.unread + ic.nonLus
     if (ic.date <= conv.date) return conv.copy(unread = nonLus)
     val (apercu, date, echec) = EtatConversation.dernier(conv.snippet, conv.date, conv.hasError, ic.dernierTexte, ic.date, ic.dernierEnEchec)
-    return conv.copy(snippet = apercu, date = date, hasError = echec, hasAttachment = false, unread = nonLus)
+    val internet = date == ic.date && ic.date > conv.date
+    return conv.copy(
+        snippet = apercu, date = date, hasError = echec, hasAttachment = false, unread = nonLus,
+        lastBox = if (internet) boiteInternet(ic) else conv.lastBox,
+        lastDelivery = if (internet) Delivery.NONE else conv.lastDelivery,
+    )
 }
 
 /**

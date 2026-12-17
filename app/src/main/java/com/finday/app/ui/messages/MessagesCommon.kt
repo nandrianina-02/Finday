@@ -53,6 +53,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
@@ -120,6 +123,30 @@ internal fun refreshSmsProvider(context: Context) {
     runCatching { context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null) }
 }
 
+/**
+ * État du dernier message quand il vient de l'utilisateur. Pas d'état « échec » ici : la
+ * conversation en échec a déjà son pictogramme d'alerte et son texte (Conversation.hasError).
+ */
+internal enum class EtatEnvoi(val icone: ImageVector, val libelle: Int) {
+    EN_COURS(Icons.Outlined.Schedule, R.string.msg_status_sending),
+    ENVOYE(Icons.Rounded.Done, R.string.etat_envoi_envoye),
+    REMIS(Icons.Rounded.DoneAll, R.string.msg_status_delivered),
+    NON_REMIS(Icons.Rounded.ErrorOutline, R.string.msg_status_not_delivered),
+    ;
+
+    companion object {
+        fun de(boite: com.finday.app.data.sms.Box, remise: com.finday.app.data.sms.Delivery): EtatEnvoi? = when (boite) {
+            com.finday.app.data.sms.Box.SENDING -> EN_COURS
+            com.finday.app.data.sms.Box.SENT -> when (remise) {
+                com.finday.app.data.sms.Delivery.DELIVERED -> REMIS
+                com.finday.app.data.sms.Delivery.FAILED -> NON_REMIS
+                else -> ENVOYE
+            }
+            else -> null
+        }
+    }
+}
+
 /** Ligne de conversation (CDC 14.1) : avatar rond, nom, aperçu, heure et compteur à droite. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -161,6 +188,9 @@ internal fun ConversationRow(
             else -> AnnotatedString(c.snippet.replace('\n', ' '))
         }
     }
+    // Dernier message écrit par l'utilisateur : un pictogramme d'état plutôt qu'un préfixe « Vous : ».
+    val etatEnvoi = if (c.draft == null && !c.hasError) EtatEnvoi.de(c.lastBox, c.lastDelivery) else null
+    val libelleEnvoi = etatEnvoi?.let { stringResource(it.libelle) }
     // Une seule phrase pour TalkBack : nom, non-lus, épingle, aperçu, heure (CDC 20).
     val resources = LocalContext.current.resources
     val epinglee = stringResource(R.string.msg_pinned)
@@ -178,6 +208,7 @@ internal fun ConversationRow(
         if (unread) resources.getQuantityString(R.plurals.a11y_unread, c.unread, c.unread) else null,
         if (c.pinned) epinglee else null,
         if (c.muted) sourdine else null,
+        libelleEnvoi,
         apercu.text.takeIf { it.isNotBlank() },
         quand,
     ).joinToString(", ")
@@ -249,6 +280,14 @@ internal fun ConversationRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (c.hasError && c.draft == null) {
                     Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                } else if (etatEnvoi != null) {
+                    Icon(
+                        etatEnvoi.icone,
+                        null,
+                        tint = if (etatEnvoi == EtatEnvoi.NON_REMIS) scheme.error else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(

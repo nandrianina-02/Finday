@@ -30,6 +30,7 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import com.finday.app.app
+import com.finday.app.core.appel.CoupureVolume
 import com.finday.app.core.log.Journal
 
 /**
@@ -59,10 +60,16 @@ class FindayInCallService : InCallService() {
     /** Appels entrants dont la décision de blocage n'est pas encore prise (fil principal seulement). */
     private val enExamen = mutableSetOf<Int>()
 
+    /** Appel dont la sonnerie a été coupée par une touche de volume : elle ne doit pas repartir au changement suivant. */
+    private var sonnerieCoupeePour: Int? = null
+
+    private val coupure by lazy { CoupureVolume(this) { couperSonnerie(depuisTouche = true) } }
+
     override fun onCreate() {
         super.onCreate()
         CallManager.attach(this)
         CallManager.onChanged = { update() }
+        CallManager.couperSonnerie = { couperSonnerie(depuisTouche = true) }
         portee.launch { app.prefs.settings.collect { reglages = it } }
     }
 
@@ -70,6 +77,7 @@ class FindayInCallService : InCallService() {
         portee.cancel()
         stopRinging()
         CallManager.onChanged = null
+        CallManager.couperSonnerie = null
         CallManager.detach()
         app.callNotifier.cancelCall()
         super.onDestroy()
@@ -189,12 +197,40 @@ class FindayInCallService : InCallService() {
         }
     }.getOrDefault(true)
 
+    /**
+     * Android le demande quand il intercepte lui-même une touche de volume pendant que le
+     * téléphone sonne (Android 10 et plus). Finday jouant sa propre sonnerie, c'est à lui
+     * de l'arrêter ; l'appel continue de sonner à l'écran et peut être pris.
+     */
+    override fun onSilenceRinger() {
+        couperSonnerie(depuisTouche = false)
+        // Un appel Internet qui sonne au même moment se tait aussi (sans effet s'il n'y en a pas).
+        app.appels.couperSonnerie()
+    }
+
+    /**
+     * Arrête sonnerie et vibration de l'appel entrant, sans le refuser. [depuisTouche] : la
+     * demande vient de Finday (écran d'appel, session de volume) ; on prévient aussi Telecom,
+     * au cas où une sonnerie du système jouerait en plus de la nôtre.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun couperSonnerie(depuisTouche: Boolean) {
+        val r = CallManager.ringing() ?: return
+        sonnerieCoupeePour = r.id
+        stopRinging()
+        if (depuisTouche) {
+            runCatching { getSystemService(TelecomManager::class.java)?.silenceRinger() }
+        }
+        Journal.event("appel", "sonnerie coupée")
+    }
+
     /** Sonnerie et notifications suivent l'état de l'ensemble des appels. */
     private fun update() {
         val notifier = app.callNotifier
         val index = app.contacts.index.value
         val ringing = CallManager.ringing()
         val primary = CallManager.primary()
+        if (ringing == null || ringing.id != sonnerieCoupeePour) sonnerieCoupeePour = null
         if (ringing != null && primary == null) {
             startRinging(ringing)
             notifier.notifyIncoming(ringing, index.find(ringing.number)?.name)
@@ -218,6 +254,7 @@ class FindayInCallService : InCallService() {
      */
     private fun startRinging(info: CallInfo) {
         if (sonnerie?.isPlaying == true || boucle != null) return
+        if (info.id == sonnerieCoupeePour) return
         val audio = getSystemService(AudioManager::class.java) ?: return
         val nm = getSystemService(NotificationManager::class.java)
         val filtre = nm?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
@@ -232,6 +269,8 @@ class FindayInCallService : InCallService() {
         if (mode == AudioManager.RINGER_MODE_SILENT) return
         val vibrerAussi = mode == AudioManager.RINGER_MODE_VIBRATE ||
             Settings.System.getInt(contentResolver, "vibrate_when_ringing", 0) == 1
+        // Une touche de volume coupera ce qui va sonner ou vibrer.
+        coupure.armer()
         if (vibrerAussi) startVibration()
         if (mode == AudioManager.RINGER_MODE_NORMAL) {
             val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE)
@@ -273,6 +312,7 @@ class FindayInCallService : InCallService() {
     }
 
     private fun stopRinging() {
+        coupure.liberer()
         boucle?.let { handler.removeCallbacks(it) }
         boucle = null
         runCatching { sonnerie?.stop() }

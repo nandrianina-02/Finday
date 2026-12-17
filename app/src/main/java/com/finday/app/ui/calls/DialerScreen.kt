@@ -111,6 +111,8 @@ import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.core.util.UssdMenus
+import com.finday.app.core.util.CodeComposeur
+import com.finday.app.core.util.CodesComposeur
 import com.finday.app.core.util.CurseurSaisie
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -298,6 +300,8 @@ fun DialerScreen(number: String?) {
     var ussdCode by remember { mutableStateOf("") }
     var ussdSim by remember { mutableStateOf<Sim?>(null) }
     var choixSimUssd by remember { mutableStateOf<String?>(null) }
+    // `*#06#` : identifiants lus (liste vide = Android refuse), null = fenêtre fermée.
+    var identifiants by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
 
     val simsPresentes by container.sims.sims.collectAsStateWithLifecycle()
     // SIM de cet appel, visible et changeable d'un toucher en double SIM (CDC 9).
@@ -398,6 +402,30 @@ fun DialerScreen(number: String?) {
         if (sim != null && simsPresentes.size > 1) Actions.placeCall(context, n, sim.account) else appeler(n)
     }
 
+    /** Code d'appareil : il reste sur le téléphone, rien ne part vers le réseau. Faux pour un numéro ou un code réseau. */
+    fun executerCode(n: String): Boolean {
+        when (val code = CodesComposeur.classer(n)) {
+            CodeComposeur.Imei -> identifiants = CodesAppareil.identifiants(context).orEmpty()
+            is CodeComposeur.Secret -> {
+                val transmis = CodesAppareil.codeSecret(context, code.code) || CodesAppareil.ouvrirComposeurFabricant(context, n)
+                if (!transmis) scope.launch { snackbar.showSnackbar(context.getString(R.string.code_fabricant_absent)) }
+                remplacer("")
+            }
+            is CodeComposeur.Fabricant -> {
+                if (!CodesAppareil.ouvrirComposeurFabricant(context, n)) {
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.code_fabricant_absent)) }
+                }
+            }
+            CodeComposeur.Reseau, CodeComposeur.Numero -> return false
+        }
+        return true
+    }
+
+    // Comme les composeurs du système : `*#06#` et les codes secrets agissent dès le dernier caractère tapé.
+    LaunchedEffect(saisie) {
+        if (CodesComposeur.immediat(saisie)) executerCode(saisie.trim())
+    }
+
     fun composer() {
         val n = saisie.trim()
         if (n.isEmpty()) {
@@ -405,6 +433,7 @@ fun DialerScreen(number: String?) {
             recents.firstOrNull()?.let { remplacer(it.number) }
             return
         }
+        if (executerCode(n)) return
         if (isSingleShotUssd(n)) {
             if (!permAppel.granted) {
                 permAppel.request()
@@ -677,6 +706,24 @@ fun DialerScreen(number: String?) {
         )
     }
 
+    identifiants?.let { liste ->
+        IdentifiantsDialog(
+            identifiants = liste,
+            onCopy = { t -> Actions.copy(context, t, sensitive = true) },
+            onFabricant = {
+                identifiants = null
+                if (!CodesAppareil.ouvrirComposeurFabricant(context, "*#06#")) {
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.code_fabricant_absent)) }
+                }
+            },
+            onAPropos = {
+                identifiants = null
+                CodesAppareil.ouvrirAPropos(context)
+            },
+            onDismiss = { identifiants = null },
+        )
+    }
+
     ussd?.let { etat ->
         UssdDialog(
             state = etat,
@@ -882,6 +929,54 @@ private fun SuggestionRow(
         }
         if (trailing != null) trailing()
     }
+}
+
+/**
+ * Identifiants de l'appareil (`*#06#`). Liste vide : Android ne les donne qu'au composeur
+ * du fabricant ; la fenêtre l'explique et mène vers lui ou vers « À propos du téléphone ».
+ */
+@Composable
+private fun IdentifiantsDialog(
+    identifiants: List<Pair<Int, String>>,
+    onCopy: (String) -> Unit,
+    onFabricant: () -> Unit,
+    onAPropos: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.code_imei_titre), modifier = Modifier.semantics { heading() }) },
+        text = {
+            if (identifiants.isEmpty()) {
+                Text(stringResource(R.string.code_imei_refuse), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Column {
+                    identifiants.forEach { (emplacement, valeur) ->
+                        Text(
+                            stringResource(R.string.code_imei_emplacement, emplacement),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        SelectionContainer {
+                            Text(valeur, style = MaterialTheme.typography.titleMedium)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (identifiants.isEmpty()) {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = onFabricant) { Text(stringResource(R.string.code_ouvrir_fabricant)) }
+                    TextButton(onClick = onAPropos) { Text(stringResource(R.string.code_a_propos)) }
+                }
+            } else {
+                TextButton(onClick = { onCopy(identifiants.joinToString("\n") { it.second }) }) { Text(stringResource(R.string.common_copy)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
+    )
 }
 
 /** Réponse USSD dans une fenêtre lisible (CDC 4). */

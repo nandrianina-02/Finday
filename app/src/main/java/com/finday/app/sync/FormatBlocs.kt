@@ -234,6 +234,12 @@ object FormatBlocs {
                 if (g.indesirable) put("sp", true)
                 if (g.sourdine) put("mu", true)
                 if (g.bloquee) put("bl", true)
+                // Sens et accusé du dernier message (section 15) : le web montre un pictogramme
+                // d'état devant l'aperçu quand il vient de l'utilisateur.
+                g.messages.maxByOrNull { it.date }?.let { dernier ->
+                    put("b", dernier.etat.toString())
+                    if (dernier.etat == 'e' && !dernier.mms) dernier.statut?.let { put("st", it.toString()) }
+                }
             }
             for ((mois, deMois) in recents.groupBy { mois(it.date) }) {
                 blocs += blocsDuMois(c, mois, deMois, pieces)

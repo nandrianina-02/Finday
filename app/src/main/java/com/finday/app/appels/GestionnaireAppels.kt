@@ -121,6 +121,9 @@ class GestionnaireAppels(
     private var delai: Job? = null
     private var nettoyage: Job? = null
     private val sonnerie = SonnerieAppel(contexte)
+
+    /** Touche de volume pendant la sonnerie : coupe sonnerie et vibration, l'appel reste affiché. */
+    private val coupure = com.finday.app.core.appel.CoupureVolume(contexte) { couperSonnerie() }
     private val tonalite = TonaliteAppel()
     private var joignabilite: Job? = null
 
@@ -438,6 +441,7 @@ class GestionnaireAppels(
             // La notification plein écran (service de premier plan) annonce l'appel quand Finday n'est pas visible.
             ServiceAppel.demarrer(contexte)
             sonnerie.demarrer()
+            coupure.armer()
             if (internet.auPremierPlan) ouvrirEcran()
             return
         }
@@ -928,7 +932,23 @@ class GestionnaireAppels(
         }
     }
 
-    private fun arreterSonnerie() = sonnerie.arreter()
+    private fun arreterSonnerie() {
+        coupure.liberer()
+        sonnerie.arreter()
+    }
+
+    /**
+     * Coupe la sonnerie et la vibration de l'appel entrant sans le refuser (touche de
+     * volume) : il continue de s'afficher et peut être pris jusqu'à son expiration.
+     */
+    fun couperSonnerie() {
+        ordre.launch {
+            val a = _appel.value ?: return@launch
+            if (a.etat != EtatAppel.ENTRANT || a.accepte) return@launch
+            arreterSonnerie()
+            Journal.event("appel_internet", "sonnerie coupée")
+        }
+    }
 
     /** « Appel Internet manqué » : le nom suit le réglage d'aperçu des notifications (CDC 17). */
     private fun signalerManque(a: AppelInternet) {
