@@ -190,7 +190,14 @@ internal fun ConversationRow(
     }
     val libelleEnvoi = etatEnvoi?.let { stringResource(it.libelle) }
     val motEnvoi = etatEnvoi?.let { stringResource(if (it == EtatEnvoi.EN_COURS) R.string.etat_court_envoi else it.libelle) }
-    val apercu: AnnotatedString = remember(c.draft, c.snippet, c.hasAttachment, motEnvoi, etatEnvoi, scheme.primary, scheme.error, scheme.onSurfaceVariant) {
+    // Une couleur par état, distincte de celle de l'aperçu : le mot se détache du message.
+    val couleurEnvoi = when (etatEnvoi) {
+        EtatEnvoi.EN_COURS -> FindayTheme.colors.warning
+        EtatEnvoi.ENVOYE -> scheme.primary
+        EtatEnvoi.REMIS -> FindayTheme.colors.success
+        EtatEnvoi.NON_REMIS, EtatEnvoi.ECHEC, null -> scheme.error
+    }
+    val apercu: AnnotatedString = remember(c.draft, c.snippet, c.hasAttachment, motEnvoi, couleurEnvoi, scheme.primary, scheme.error, scheme.onSurfaceVariant) {
         when {
             c.draft != null -> buildAnnotatedString {
                 withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.Medium)) { append("$brouillon ") }
@@ -198,8 +205,7 @@ internal fun ConversationRow(
             }
             else -> buildAnnotatedString {
                 if (motEnvoi != null) {
-                    val couleur = if (etatEnvoi == EtatEnvoi.NON_REMIS || etatEnvoi == EtatEnvoi.ECHEC) scheme.error else scheme.onSurfaceVariant
-                    withStyle(SpanStyle(color = couleur, fontWeight = FontWeight.Medium)) { append("$motEnvoi \u00B7 ") }
+                    withStyle(SpanStyle(color = couleurEnvoi, fontWeight = FontWeight.Medium)) { append("$motEnvoi \u00B7 ") }
                 }
                 append(if (c.snippet.isBlank() && c.hasAttachment) pieceJointe else c.snippet.replace('\n', ' '))
             }
