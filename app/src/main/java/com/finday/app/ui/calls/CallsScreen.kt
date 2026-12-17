@@ -1,5 +1,7 @@
 package com.finday.app.ui.calls
 
+import com.finday.app.core.ui.rememberEtatBoutonFlottant
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.finday.app.telecom.CallReminders
 import androidx.compose.material.icons.rounded.AlarmAdd
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -84,7 +86,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -223,6 +224,8 @@ fun CallsScreen() {
     val settings by container.prefs.settings.collectAsStateWithLifecycle(Settings())
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    // Libellé replié en descendant, rouvert en remontant, avec un seuil pour ne pas clignoter.
+    val boutonFlottant = rememberEtatBoutonFlottant(listState)
 
     var filtre by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
     var periode by rememberSaveable { mutableStateOf(Period.ALL) }
@@ -326,10 +329,6 @@ fun CallsScreen() {
         }
     }
 
-    // Libellé replié en descendant, rouvert dès qu'on remonte (et toujours en haut).
-    val enHaut by remember {
-        derivedStateOf { !listState.canScrollBackward || !listState.lastScrolledForward }
-    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -339,7 +338,7 @@ fun CallsScreen() {
             if (selection.isEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { navigator.dialer() },
-                    expanded = enHaut,
+                    expanded = boutonFlottant.etendu,
                     icon = { Icon(Icons.Rounded.Dialpad, null) },
                     text = { Text(stringResource(R.string.call_dialpad)) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -438,7 +437,7 @@ fun CallsScreen() {
                 entries == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FindayLoader() }
                 else -> LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().nestedScroll(boutonFlottant.connexion),
                     contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
                     item(key = "role") {

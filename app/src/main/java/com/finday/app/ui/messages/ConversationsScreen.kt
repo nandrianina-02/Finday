@@ -1,5 +1,7 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.rememberEtatBoutonFlottant
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.ui.ListDivider
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -79,7 +81,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -194,6 +195,8 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
     var sourdinePour by remember { mutableStateOf<Set<Long>?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    // Libellé replié en descendant, rouvert en remontant, avec un seuil pour ne pas clignoter.
+    val boutonFlottant = rememberEtatBoutonFlottant(listState)
 
     LifecycleResumeEffect(Unit) {
         parDefaut = Roles.isDefaultSms(context)
@@ -418,10 +421,6 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
             }
         },
         floatingActionButton = {
-            // Libellé replié en descendant, rouvert dès qu'on remonte (et toujours en haut).
-            val etendu by remember {
-                derivedStateOf { !listState.canScrollBackward || !listState.lastScrolledForward }
-            }
             androidx.compose.animation.AnimatedVisibility(
                 visible = selection.isEmpty() && perm.granted,
                 enter = scaleIn(tween(200), initialScale = 0.85f) + fadeIn(tween(200)),
@@ -429,7 +428,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
             ) {
                 ExtendedFloatingActionButton(
                     onClick = { nav.compose() },
-                    expanded = etendu,
+                    expanded = boutonFlottant.etendu,
                     icon = { Icon(Icons.Rounded.Edit, null) },
                     text = { Text(stringResource(R.string.msg_compose)) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -452,7 +451,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
             else -> LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().nestedScroll(boutonFlottant.connexion),
             ) {
                 item(key = "bandeau") {
                     InfoBanner(

@@ -1,5 +1,7 @@
 package com.finday.app.ui.contacts
 
+import com.finday.app.core.ui.rememberEtatBoutonFlottant
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.finday.app.data.birthdays.Birthday
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -202,6 +204,8 @@ fun ContactsScreen() {
     var clesExport by remember { mutableStateOf<List<String>>(emptyList()) }
     val selectionActive = selection.isNotEmpty()
     val listState = rememberLazyListState()
+    // Libellé replié en descendant, rouvert en remontant, avec un seuil pour ne pas clignoter.
+    val boutonFlottant = rememberEtatBoutonFlottant(listState)
     var groupesOuverts by remember { mutableStateOf(false) }
     // Grand écran (tablette, pliable ouvert) : liste et fiche côte à côte (CDC 14.2).
     val large = LocalConfiguration.current.screenWidthDp >= 600
@@ -288,10 +292,6 @@ fun ContactsScreen() {
             val i = listState.firstVisibleItemIndex
             (i downTo 0).firstNotNullOfOrNull { (entrees.getOrNull(it) as? Entry.Header)?.letter }
         }
-    }
-    // Libellé replié en descendant, rouvert dès qu'on remonte (et toujours en haut).
-    val enHaut by remember {
-        derivedStateOf { !listState.canScrollBackward || !listState.lastScrolledForward }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri: Uri? ->
@@ -494,7 +494,7 @@ fun ContactsScreen() {
             ) {
                 ExtendedFloatingActionButton(
                     onClick = { nav.editContact() },
-                    expanded = enHaut,
+                    expanded = boutonFlottant.etendu,
                     icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = null) },
                     text = { Text(stringResource(R.string.contact_add)) },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -528,7 +528,7 @@ fun ContactsScreen() {
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(bottom = 96.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().nestedScroll(boutonFlottant.connexion),
                     ) {
                         entrees.forEach { e ->
                             when (e) {
