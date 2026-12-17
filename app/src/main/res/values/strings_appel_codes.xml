@@ -9,4 +9,5 @@
     <string name="code_fabricant_absent">Ce code est propre au fabricant, et son composeur n\'est pas disponible sur ce téléphone.</string>
     <!-- Mot d'état court devant l'aperçu d'une conversation, pour un message en cours d'envoi. -->
     <string name="etat_court_envoi">Envoi…</string>
+    <string name="etat_court_echec">Échec</string>
 </resources>

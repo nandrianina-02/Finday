@@ -9,4 +9,5 @@
     <string name="code_fabricant_absent">This code belongs to the manufacturer, and its dialer is not available on this phone.</string>
     <!-- Mot d'état court devant l'aperçu d'une conversation, pour un message en cours d'envoi. -->
     <string name="etat_court_envoi">Sending…</string>
+    <string name="etat_court_echec">Failed</string>
 </resources>

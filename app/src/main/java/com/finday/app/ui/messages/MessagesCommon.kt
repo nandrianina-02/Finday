@@ -133,11 +133,13 @@ internal enum class EtatEnvoi(val icone: ImageVector, val libelle: Int) {
     ENVOYE(Icons.Outlined.CheckCircle, R.string.etat_envoi_envoye),
     REMIS(Icons.Filled.CheckCircle, R.string.msg_status_delivered),
     NON_REMIS(Icons.Rounded.ErrorOutline, R.string.msg_status_not_delivered),
+    ECHEC(Icons.Rounded.ErrorOutline, R.string.etat_court_echec),
     ;
 
     companion object {
         fun de(boite: com.finday.app.data.sms.Box, remise: com.finday.app.data.sms.Delivery): EtatEnvoi? = when (boite) {
             com.finday.app.data.sms.Box.SENDING -> EN_COURS
+            com.finday.app.data.sms.Box.FAILED -> ECHEC
             com.finday.app.data.sms.Box.SENT -> when (remise) {
                 com.finday.app.data.sms.Delivery.DELIVERED -> REMIS
                 com.finday.app.data.sms.Delivery.FAILED -> NON_REMIS
@@ -176,24 +178,27 @@ internal fun ConversationRow(
         label = "fond",
     )
     val brouillon = stringResource(R.string.msg_draft_prefix)
-    val echec = stringResource(R.string.msg_preview_failed)
     val pieceJointe = stringResource(R.string.msg_preview_attachment)
     // Dernier message écrit par l'utilisateur : un mot d'état court devant l'aperçu
     // (« Envoyé · », « Remis · »…) plutôt qu'un préfixe « Vous : » ou des coches, que
     // toutes les messageries emploient déjà.
-    val etatEnvoi = if (c.draft == null && !c.hasError) EtatEnvoi.de(c.lastBox, c.lastDelivery) else null
+    // L'échec se lit aussi sur le dernier message : la date d'échec du fil ne coïncide pas sur tous les téléphones.
+    val etatEnvoi = when {
+        c.draft != null -> null
+        c.hasError -> EtatEnvoi.ECHEC
+        else -> EtatEnvoi.de(c.lastBox, c.lastDelivery)
+    }
     val libelleEnvoi = etatEnvoi?.let { stringResource(it.libelle) }
     val motEnvoi = etatEnvoi?.let { stringResource(if (it == EtatEnvoi.EN_COURS) R.string.etat_court_envoi else it.libelle) }
-    val apercu: AnnotatedString = remember(c.draft, c.hasError, c.snippet, c.hasAttachment, motEnvoi, etatEnvoi, scheme.primary, scheme.error, scheme.onSurfaceVariant) {
+    val apercu: AnnotatedString = remember(c.draft, c.snippet, c.hasAttachment, motEnvoi, etatEnvoi, scheme.primary, scheme.error, scheme.onSurfaceVariant) {
         when {
             c.draft != null -> buildAnnotatedString {
                 withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.Medium)) { append("$brouillon ") }
                 append(c.draft.replace('\n', ' '))
             }
-            c.hasError -> buildAnnotatedString { withStyle(SpanStyle(color = scheme.error)) { append(echec) } }
             else -> buildAnnotatedString {
                 if (motEnvoi != null) {
-                    val couleur = if (etatEnvoi == EtatEnvoi.NON_REMIS) scheme.error else scheme.onSurfaceVariant
+                    val couleur = if (etatEnvoi == EtatEnvoi.NON_REMIS || etatEnvoi == EtatEnvoi.ECHEC) scheme.error else scheme.onSurfaceVariant
                     withStyle(SpanStyle(color = couleur, fontWeight = FontWeight.Medium)) { append("$motEnvoi \u00B7 ") }
                 }
                 append(if (c.snippet.isBlank() && c.hasAttachment) pieceJointe else c.snippet.replace('\n', ' '))
@@ -287,10 +292,6 @@ internal fun ConversationRow(
             }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (c.hasError && c.draft == null) {
-                    Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                }
                 Text(
                     apercu,
                     style = MaterialTheme.typography.bodyMedium,

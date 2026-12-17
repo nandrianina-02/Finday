@@ -9,4 +9,5 @@
     <string name="code_fabricant_absent">Kaodin\'ny mpanamboatra ity, ary tsy misy amin\'ity finday ity ny fiantsoany.</string>
     <!-- Mot d'état court devant l'aperçu d'une conversation, pour un message en cours d'envoi. -->
     <string name="etat_court_envoi">Mandeha…</string>
+    <string name="etat_court_echec">Tsy lasa</string>
 </resources>
