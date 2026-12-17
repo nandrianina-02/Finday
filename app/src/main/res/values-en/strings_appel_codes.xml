@@ -7,4 +7,6 @@
     <string name="code_ouvrir_fabricant">Open the manufacturer\'s dialer</string>
     <string name="code_a_propos">About phone</string>
     <string name="code_fabricant_absent">This code belongs to the manufacturer, and its dialer is not available on this phone.</string>
+    <!-- Mot d'état court devant l'aperçu d'une conversation, pour un message en cours d'envoi. -->
+    <string name="etat_court_envoi">Sending…</string>
 </resources>

@@ -178,20 +178,28 @@ internal fun ConversationRow(
     val brouillon = stringResource(R.string.msg_draft_prefix)
     val echec = stringResource(R.string.msg_preview_failed)
     val pieceJointe = stringResource(R.string.msg_preview_attachment)
-    val apercu: AnnotatedString = remember(c.draft, c.hasError, c.snippet, c.hasAttachment, scheme.primary, scheme.error) {
+    // Dernier message écrit par l'utilisateur : un mot d'état court devant l'aperçu
+    // (« Envoyé · », « Remis · »…) plutôt qu'un préfixe « Vous : » ou des coches, que
+    // toutes les messageries emploient déjà.
+    val etatEnvoi = if (c.draft == null && !c.hasError) EtatEnvoi.de(c.lastBox, c.lastDelivery) else null
+    val libelleEnvoi = etatEnvoi?.let { stringResource(it.libelle) }
+    val motEnvoi = etatEnvoi?.let { stringResource(if (it == EtatEnvoi.EN_COURS) R.string.etat_court_envoi else it.libelle) }
+    val apercu: AnnotatedString = remember(c.draft, c.hasError, c.snippet, c.hasAttachment, motEnvoi, etatEnvoi, scheme.primary, scheme.error, scheme.onSurfaceVariant) {
         when {
             c.draft != null -> buildAnnotatedString {
                 withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.Medium)) { append("$brouillon ") }
                 append(c.draft.replace('\n', ' '))
             }
             c.hasError -> buildAnnotatedString { withStyle(SpanStyle(color = scheme.error)) { append(echec) } }
-            c.snippet.isBlank() && c.hasAttachment -> AnnotatedString(pieceJointe)
-            else -> AnnotatedString(c.snippet.replace('\n', ' '))
+            else -> buildAnnotatedString {
+                if (motEnvoi != null) {
+                    val couleur = if (etatEnvoi == EtatEnvoi.NON_REMIS) scheme.error else scheme.onSurfaceVariant
+                    withStyle(SpanStyle(color = couleur, fontWeight = FontWeight.Medium)) { append("$motEnvoi \u00B7 ") }
+                }
+                append(if (c.snippet.isBlank() && c.hasAttachment) pieceJointe else c.snippet.replace('\n', ' '))
+            }
         }
     }
-    // Dernier message écrit par l'utilisateur : un pictogramme d'état plutôt qu'un préfixe « Vous : ».
-    val etatEnvoi = if (c.draft == null && !c.hasError) EtatEnvoi.de(c.lastBox, c.lastDelivery) else null
-    val libelleEnvoi = etatEnvoi?.let { stringResource(it.libelle) }
     // Une seule phrase pour TalkBack : nom, non-lus, épingle, aperçu, heure (CDC 20).
     val resources = LocalContext.current.resources
     val epinglee = stringResource(R.string.msg_pinned)
@@ -281,14 +289,6 @@ internal fun ConversationRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (c.hasError && c.draft == null) {
                     Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                } else if (etatEnvoi != null) {
-                    Icon(
-                        etatEnvoi.icone,
-                        null,
-                        tint = if (etatEnvoi == EtatEnvoi.NON_REMIS) scheme.error else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(

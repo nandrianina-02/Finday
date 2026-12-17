@@ -7,4 +7,6 @@
     <string name="code_ouvrir_fabricant">Sokafy ny fiantsoan\'ny mpanamboatra</string>
     <string name="code_a_propos">Momba ny finday</string>
     <string name="code_fabricant_absent">Kaodin\'ny mpanamboatra ity, ary tsy misy amin\'ity finday ity ny fiantsoany.</string>
+    <!-- Mot d'état court devant l'aperçu d'une conversation, pour un message en cours d'envoi. -->
+    <string name="etat_court_envoi">Mandeha…</string>
 </resources>
