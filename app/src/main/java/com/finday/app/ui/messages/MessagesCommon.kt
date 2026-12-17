@@ -53,8 +53,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Done
-import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PushPin
@@ -129,8 +129,9 @@ internal fun refreshSmsProvider(context: Context) {
  */
 internal enum class EtatEnvoi(val icone: ImageVector, val libelle: Int) {
     EN_COURS(Icons.Outlined.Schedule, R.string.msg_status_sending),
-    ENVOYE(Icons.Rounded.Done, R.string.etat_envoi_envoye),
-    REMIS(Icons.Rounded.DoneAll, R.string.msg_status_delivered),
+    // Coches entourées : la coche simple et la double coche sont la signature de WhatsApp.
+    ENVOYE(Icons.Outlined.CheckCircle, R.string.etat_envoi_envoye),
+    REMIS(Icons.Filled.CheckCircle, R.string.msg_status_delivered),
     NON_REMIS(Icons.Rounded.ErrorOutline, R.string.msg_status_not_delivered),
     ;
 

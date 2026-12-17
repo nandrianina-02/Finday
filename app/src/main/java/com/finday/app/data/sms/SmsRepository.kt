@@ -300,6 +300,66 @@ class SmsRepository(
      */
     private fun derniersEtats(fils: List<RawThread>): Map<Long, Pair<Box, Delivery>> {
         if (fils.isEmpty()) return emptyMap()
+        val m = HashMap(derniersParConversations())
+        // Repli pour les fils que la vue des conversations n'a pas rendus (fournisseur de constructeur incomplet).
+        val manquants = fils.filter { it.id !in m }
+        if (manquants.isNotEmpty()) derniersParDate(manquants).forEach { (fil, etat) -> m.putIfAbsent(fil, etat) }
+        return m
+    }
+
+    /**
+     * Dernier message de chaque fil, en une requête : la vue « conversations »
+     * d'Android rend une ligne par fil, celle de son message le plus récent.
+     * Rapprocher la date du fil de celle d'un SMS ne suffit pas : sur bien des
+     * téléphones, la date du fil n'est pas exactement celle du dernier message
+     * (elle est arrondie, ou reprise à l'envoi), et l'état n'apparaissait alors
+     * sur aucune conversation SMS.
+     */
+    private fun derniersParConversations(): Map<Long, Pair<Box, Delivery>> {
+        val m = HashMap<Long, Pair<Box, Delivery>>()
+        runCatching {
+            resolver.safeQuery(
+                Telephony.MmsSms.CONTENT_CONVERSATIONS_URI,
+                arrayOf(
+                    Telephony.Sms.THREAD_ID, Telephony.MmsSms.TYPE_DISCRIMINATOR_COLUMN,
+                    Telephony.Sms.TYPE, Telephony.Sms.STATUS, Telephony.Mms.MESSAGE_BOX,
+                ),
+                null, null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val fil = c.long(Telephony.Sms.THREAD_ID, -1L)
+                    if (fil < 0) continue
+                    val genre = c.str(Telephony.MmsSms.TYPE_DISCRIMINATOR_COLUMN)
+                    val type = c.int(Telephony.Sms.TYPE, -1)
+                    val estSms = genre == "sms" || (genre == null && type > 0)
+                    m[fil] = if (estSms) {
+                        if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT || type < 0) continue
+                        etatSms(type, c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE))
+                    } else {
+                        boiteMms(c.int(Telephony.Mms.MESSAGE_BOX)) to Delivery.NONE
+                    }
+                }
+            }
+        }
+        return m
+    }
+
+    private fun etatSms(type: Int, status: Int): Pair<Box, Delivery> = box(type) to when {
+        type != Telephony.Sms.MESSAGE_TYPE_SENT -> Delivery.NONE
+        status == Telephony.Sms.STATUS_COMPLETE -> Delivery.DELIVERED
+        status == Telephony.Sms.STATUS_PENDING -> Delivery.PENDING
+        status == Telephony.Sms.STATUS_FAILED -> Delivery.FAILED
+        else -> Delivery.NONE
+    }
+
+    private fun boiteMms(boite: Int): Box = when (boite) {
+        Telephony.Mms.MESSAGE_BOX_SENT -> Box.SENT
+        Telephony.Mms.MESSAGE_BOX_OUTBOX -> Box.SENDING
+        Telephony.Mms.MESSAGE_BOX_FAILED -> Box.FAILED
+        else -> Box.RECEIVED
+    }
+
+    private fun derniersParDate(fils: List<RawThread>): Map<Long, Pair<Box, Delivery>> {
         val attendues = fils.associate { it.id to it.date }
         val m = HashMap<Long, Pair<Box, Delivery>>()
         fils.map { it.date }.distinct().chunked(LOT_DATES).forEach { lot ->
@@ -314,14 +374,7 @@ class SmsRepository(
                     if (attendues[fil] != c.long(Telephony.Sms.DATE)) continue
                     val type = c.int(Telephony.Sms.TYPE)
                     if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
-                    val status = c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE)
-                    m[fil] = box(type) to when {
-                        type != Telephony.Sms.MESSAGE_TYPE_SENT -> Delivery.NONE
-                        status == Telephony.Sms.STATUS_COMPLETE -> Delivery.DELIVERED
-                        status == Telephony.Sms.STATUS_PENDING -> Delivery.PENDING
-                        status == Telephony.Sms.STATUS_FAILED -> Delivery.FAILED
-                        else -> Delivery.NONE
-                    }
+                    m[fil] = etatSms(type, c.int(Telephony.Sms.STATUS, Telephony.Sms.STATUS_NONE))
                 }
             }
             // Les dates MMS sont en secondes : seules les dates de fil rondes peuvent venir d'un MMS.
@@ -335,12 +388,7 @@ class SmsRepository(
                     while (c.moveToNext()) {
                         val fil = c.long(Telephony.Mms.THREAD_ID)
                         if (attendues[fil] != c.long(Telephony.Mms.DATE) * 1000L || fil in m) continue
-                        m[fil] = when (c.int(Telephony.Mms.MESSAGE_BOX)) {
-                            Telephony.Mms.MESSAGE_BOX_SENT -> Box.SENT
-                            Telephony.Mms.MESSAGE_BOX_OUTBOX -> Box.SENDING
-                            Telephony.Mms.MESSAGE_BOX_FAILED -> Box.FAILED
-                            else -> Box.RECEIVED
-                        } to Delivery.NONE
+                        m[fil] = boiteMms(c.int(Telephony.Mms.MESSAGE_BOX)) to Delivery.NONE
                     }
                 }
             }
