@@ -137,7 +137,7 @@ import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.core.util.VCard
 import com.finday.app.data.contacts.Contact
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material3.FilterChip
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.Dispatchers
@@ -587,7 +587,7 @@ fun ContactsScreen() {
                                             },
                                             label = { Text(stringResource(R.string.joignables_filtre, nombreSurFinday)) },
                                             leadingIcon = {
-                                                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                                             },
                                         )
                                     }
@@ -796,7 +796,7 @@ private fun ContactRow(
                 if (surFinday) {
                     Spacer(Modifier.width(6.dp))
                     Icon(
-                        Icons.Outlined.ChatBubbleOutline,
+                        Icons.Rounded.ChatBubbleOutline,
                         contentDescription = stringResource(R.string.joignables_badge),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp),

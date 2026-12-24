@@ -1,7 +1,7 @@
 package com.finday.app.ui.settings
 
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.foundation.layout.padding
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.theme.FindayTheme
@@ -12,16 +12,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.SimCard
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -101,7 +101,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_appearance),
                     subtitle = themeName(s.theme) + " · " + accentName(s.accent),
-                    icon = Icons.Outlined.Palette,
+                    icon = Icons.Rounded.Palette,
                     onClick = { nav.settings(SettingsSections.APPEARANCE) },
                 )
             }
@@ -109,7 +109,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_notifications),
                     subtitle = stringResource(if (notifActives) R.string.set_notifications_on else R.string.set_notifications_off),
-                    icon = Icons.Outlined.Notifications,
+                    icon = Icons.Rounded.Notifications,
                     onClick = { nav.settings(SettingsSections.NOTIFICATIONS) },
                 )
             }
@@ -119,7 +119,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_messages),
                     subtitle = stringResource(R.string.set_messages_summary),
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = Icons.Rounded.ChatBubbleOutline,
                     onClick = { nav.settings(SettingsSections.MESSAGES) },
                 )
             }
@@ -130,7 +130,7 @@ fun SettingsScreen() {
                     subtitle = (compte as? com.finday.app.unichat.EtatCompte.Connecte)?.let {
                         stringResource(R.string.internet_settings_subtitle_on, com.finday.app.core.util.PhoneNumbers.pretty(it.numero))
                     } ?: stringResource(R.string.internet_settings_subtitle_off),
-                    icon = Icons.Outlined.Cloud,
+                    icon = Icons.Rounded.Cloud,
                     onClick = { nav.settings(SettingsSections.INTERNET) },
                 )
             }
@@ -138,7 +138,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_calls),
                     subtitle = stringResource(R.string.set_calls_summary),
-                    icon = Icons.Outlined.Call,
+                    icon = Icons.Rounded.Call,
                     onClick = { nav.settings(SettingsSections.CALLS) },
                 )
             }
@@ -150,7 +150,7 @@ fun SettingsScreen() {
                         1 -> stringResource(R.string.set_sims_one, sims.first().label)
                         else -> stringResource(R.string.set_sims_many, sims.size)
                     },
-                    icon = Icons.Outlined.SimCard,
+                    icon = Icons.Rounded.SimCard,
                     onClick = { nav.settings(SettingsSections.SIMS) },
                 )
             }
@@ -160,7 +160,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_privacy),
                     subtitle = stringResource(if (s.appLock) R.string.set_privacy_locked else R.string.set_privacy_unlocked),
-                    icon = Icons.Outlined.Lock,
+                    icon = Icons.Rounded.Lock,
                     onClick = { nav.settings(SettingsSections.PRIVACY) },
                 )
             }
@@ -173,7 +173,7 @@ fun SettingsScreen() {
                         roles.dialer -> stringResource(R.string.set_roles_dialer_only)
                         else -> stringResource(R.string.set_roles_none)
                     },
-                    icon = Icons.Outlined.VerifiedUser,
+                    icon = Icons.Rounded.VerifiedUser,
                     onClick = { nav.settings(SettingsSections.PERMISSIONS) },
                 )
             }
@@ -185,7 +185,7 @@ fun SettingsScreen() {
                     } else {
                         stringResource(R.string.set_backup_never)
                     },
-                    icon = Icons.Outlined.Backup,
+                    icon = Icons.Rounded.Backup,
                     onClick = { nav.settings(SettingsSections.BACKUP) },
                 )
             }
@@ -193,7 +193,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_storage),
                     subtitle = stringResource(R.string.set_storage_summary),
-                    icon = Icons.Outlined.Storage,
+                    icon = Icons.Rounded.Storage,
                     onClick = { nav.settings(SettingsSections.STORAGE) },
                 )
             }
@@ -201,7 +201,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_stats),
                     subtitle = stringResource(R.string.set_stats_text),
-                    icon = Icons.Outlined.Insights,
+                    icon = Icons.Rounded.Insights,
                     onClick = { nav.stats() },
                 )
             }
@@ -210,7 +210,7 @@ fun SettingsScreen() {
                 SettingRow(
                     title = stringResource(R.string.set_about),
                     subtitle = stringResource(R.string.set_about_version, BuildConfig.VERSION_NAME),
-                    icon = Icons.Outlined.Info,
+                    icon = Icons.Rounded.Info,
                     onClick = { nav.settings(SettingsSections.ABOUT) },
                 )
             }

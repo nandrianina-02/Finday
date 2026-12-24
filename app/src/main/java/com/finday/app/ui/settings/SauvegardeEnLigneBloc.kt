@@ -24,14 +24,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Dialpad
-import androidx.compose.material.icons.outlined.Password
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -398,7 +398,7 @@ fun SauvegardeEnLigneBloc() {
                 SettingRow(
                     title = stringResource(R.string.restau_activer),
                     subtitle = stringResource(R.string.restau_activer_texte),
-                    icon = Icons.Outlined.Backup,
+                    icon = Icons.Rounded.Backup,
                     enabled = !enCours,
                     // S'il existe déjà une sauvegarde (autre téléphone), on propose de la restaurer avant d'en créer une autre.
                     onClick = { chercherPuis { choisirCode(ObjetCode.ACTIVATION) } },
@@ -407,7 +407,7 @@ fun SauvegardeEnLigneBloc() {
                 SettingRow(
                     title = stringResource(R.string.restau_restaurer),
                     subtitle = stringResource(R.string.restau_restaurer_texte),
-                    icon = Icons.Outlined.Restore,
+                    icon = Icons.Rounded.Restore,
                     enabled = !enCours,
                     onClick = { chercherEtRestaurer() },
                 )
@@ -425,7 +425,7 @@ fun SauvegardeEnLigneBloc() {
                 } else {
                     stringResource(R.string.restau_derniere_aucune)
                 },
-                icon = Icons.Outlined.CloudDone,
+                icon = Icons.Rounded.CloudDone,
             )
             etat.echec?.let { echec ->
                 Text(
@@ -438,7 +438,7 @@ fun SauvegardeEnLigneBloc() {
                     SettingRow(
                         title = stringResource(R.string.restau_reprendre),
                         subtitle = stringResource(R.string.restau_reprendre_texte),
-                        icon = Icons.Outlined.SwapHoriz,
+                        icon = Icons.Rounded.SwapHoriz,
                         enabled = !enCours,
                         onClick = { sauvegarderMaintenant(forcer = true) },
                     )
@@ -447,7 +447,7 @@ fun SauvegardeEnLigneBloc() {
             SettingRow(
                 title = stringResource(R.string.restau_sauvegarder_maintenant),
                 subtitle = stringResource(R.string.restau_sauvegarder_texte),
-                icon = Icons.Outlined.Backup,
+                icon = Icons.Rounded.Backup,
                 enabled = !enCours,
                 onClick = { sauvegarderMaintenant() },
                 trailing = if (enCours) { { FindayLoader(size = 20.dp) } } else null,
@@ -456,7 +456,7 @@ fun SauvegardeEnLigneBloc() {
                 SettingRow(
                     title = stringResource(R.string.restau_changer_code),
                     subtitle = stringResource(R.string.restau_changer_code_texte),
-                    icon = Icons.Outlined.Password,
+                    icon = Icons.Rounded.Password,
                     enabled = !enCours,
                     onClick = { choisirCode(ObjetCode.CHANGEMENT) },
                 )
@@ -464,7 +464,7 @@ fun SauvegardeEnLigneBloc() {
                 SettingRow(
                     title = stringResource(R.string.restau_code),
                     subtitle = stringResource(R.string.restau_code_texte),
-                    icon = Icons.Outlined.Password,
+                    icon = Icons.Rounded.Password,
                     onClick = {
                         val code = CoffreCode(context).lire()
                         if (code != null) fenetre = Fenetre.VoirCode(code) else message = texteEchec(context, EchecSauvegarde.CODE_ABSENT)
@@ -473,14 +473,14 @@ fun SauvegardeEnLigneBloc() {
                 SettingRow(
                     title = stringResource(R.string.restau_passer_code_court),
                     subtitle = stringResource(R.string.restau_passer_code_court_texte),
-                    icon = Icons.Outlined.Dialpad,
+                    icon = Icons.Rounded.Dialpad,
                     enabled = !enCours,
                     onClick = { choisirCode(ObjetCode.PASSAGE) },
                 )
             }
             SettingRow(
                 title = stringResource(R.string.restau_desactiver),
-                icon = Icons.Outlined.CloudOff,
+                icon = Icons.Rounded.CloudOff,
                 danger = true,
                 enabled = !enCours,
                 onClick = { fenetre = Fenetre.Desactiver },
@@ -621,12 +621,12 @@ private fun FenetreCode(
                         copierCode(context, code)
                         retour = context.getString(R.string.restau_copie)
                     }) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.restau_copier))
                     }
                     OutlinedButton(onClick = { enregistrer() }) {
-                        Icon(Icons.Outlined.Password, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Password, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.restau_enregistrer))
                     }

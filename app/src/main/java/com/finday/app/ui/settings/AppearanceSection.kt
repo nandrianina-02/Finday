@@ -2,15 +2,15 @@ package com.finday.app.ui.settings
 
 import com.finday.app.ui.messages.ChatStyleSheet
 import com.finday.app.core.theme.ChatStyle
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Cake
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Vibration
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.ScreenLockPortrait
-import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.Password
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
@@ -31,8 +31,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -114,7 +114,7 @@ internal fun AppearanceSection() {
                     title = stringResource(R.string.set_pure_black),
                     subtitle = stringResource(R.string.set_pure_black_text),
                     checked = s.pureBlack,
-                    icon = Icons.Outlined.DarkMode,
+                    icon = Icons.Rounded.DarkMode,
                     onChange = { v -> scope.launch { container.prefs.setPureBlack(v) } },
                 )
             }
@@ -150,7 +150,7 @@ internal fun AppearanceSection() {
                 title = stringResource(R.string.conf_emojis_google_titre),
                 subtitle = stringResource(R.string.conf_emojis_google_texte),
                 checked = s.animationsEmojisGoogle,
-                icon = Icons.Outlined.EmojiEmotions,
+                icon = Icons.Rounded.EmojiEmotions,
                 onChange = { v -> scope.launch { container.prefs.setAnimationsEmojisGoogle(v) } },
             )
         }
@@ -206,7 +206,7 @@ internal fun AppearanceSection() {
             SwitchRow(
                 title = stringResource(R.string.set_haptics),
                 subtitle = stringResource(R.string.set_haptics_hint),
-                icon = Icons.Outlined.Vibration,
+                icon = Icons.Rounded.Vibration,
                 checked = s.haptics,
                 onChange = { scope.launch { container.prefs.setHaptics(it) } },
             )
@@ -224,7 +224,7 @@ private fun ChatStyleRow() {
     SettingRow(
         title = stringResource(R.string.set_chat_style),
         subtitle = stringResource(R.string.set_chat_style_hint),
-        icon = Icons.Outlined.Palette,
+        icon = Icons.Rounded.Palette,
         onClick = { ouvert = true },
     )
     if (ouvert) {
@@ -256,7 +256,7 @@ private fun LanguageRow() {
     SettingRow(
         title = stringResource(R.string.set_language),
         subtitle = options.firstOrNull { it.first == langue }?.second ?: options.first().second,
-        icon = Icons.Outlined.Language,
+        icon = Icons.Rounded.Language,
         onClick = { choix = true },
     )
     if (choix) {
@@ -366,7 +366,7 @@ internal fun NotificationsSection() {
                 SettingRow(
                     title = stringResource(R.string.set_notif_disabled),
                     subtitle = stringResource(R.string.set_notif_disabled_text),
-                    icon = Icons.Outlined.NotificationsOff,
+                    icon = Icons.Rounded.NotificationsOff,
                     onClick = { if (!permission.granted) permission.request() else openAppNotificationSettings(context) },
                 ) {
                     Button(onClick = { if (!permission.granted) permission.request() else openAppNotificationSettings(context) }) {
@@ -383,7 +383,7 @@ internal fun NotificationsSection() {
                 subtitle = stringResource(R.string.set_notif_preview_text),
                 checked = s.notificationPreview,
                 // Une icône par ligne du groupe : sans elle, ces trois titres sortaient de l'alignement des deux suivants.
-                icon = Icons.Outlined.Visibility,
+                icon = Icons.Rounded.Visibility,
                 onChange = { v -> scope.launch { container.prefs.setNotificationPreview(v) } },
             )
         }
@@ -393,7 +393,7 @@ internal fun NotificationsSection() {
                 subtitle = stringResource(R.string.set_notif_lockscreen_text),
                 checked = s.showOnLockScreen,
                 // Même icône que le même réglage dans Confidentialité.
-                icon = Icons.Outlined.ScreenLockPortrait,
+                icon = Icons.Rounded.ScreenLockPortrait,
                 onChange = { v -> scope.launch { container.prefs.setShowOnLockScreen(v) } },
             )
         }
@@ -402,7 +402,7 @@ internal fun NotificationsSection() {
                 title = stringResource(R.string.set_notif_otp),
                 subtitle = stringResource(R.string.set_notif_otp_text),
                 checked = s.otpInNotification,
-                icon = Icons.Outlined.Password,
+                icon = Icons.Rounded.Password,
                 onChange = { v -> scope.launch { container.prefs.setOtpInNotification(v) } },
             )
         }
@@ -411,7 +411,7 @@ internal fun NotificationsSection() {
                 title = stringResource(R.string.set_sons_discussion),
                 subtitle = stringResource(R.string.set_sons_discussion_text),
                 checked = s.sonsDiscussion,
-                icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 onChange = { v -> scope.launch { container.prefs.setSonsDiscussion(v) } },
             )
         }
@@ -420,7 +420,7 @@ internal fun NotificationsSection() {
                 title = stringResource(R.string.set_birthdays),
                 subtitle = stringResource(R.string.set_birthdays_text),
                 checked = s.birthdayReminders,
-                icon = Icons.Outlined.Cake,
+                icon = Icons.Rounded.Cake,
                 onChange = { v -> scope.launch { container.prefs.setBirthdayReminders(v) } },
             )
         }

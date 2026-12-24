@@ -2,32 +2,32 @@ package com.finday.app.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Mic
 import com.finday.app.core.enregistrement.ModeAuto
 import com.finday.app.ui.enregistrements.AvertissementEnregistrement
-import androidx.compose.material.icons.outlined.SwipeLeft
-import androidx.compose.material.icons.outlined.SwipeRight
-import androidx.compose.material.icons.outlined.Password
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.PhoneDisabled
-import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material.icons.outlined.MarkChatUnread
+import androidx.compose.material.icons.rounded.SwipeLeft
+import androidx.compose.material.icons.rounded.SwipeRight
+import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.PhoneDisabled
+import androidx.compose.material.icons.rounded.PersonOff
+import androidx.compose.material.icons.rounded.MarkChatUnread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Dialpad
-import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.Quickreply
-import androidx.compose.material.icons.outlined.Sms
-import androidx.compose.material.icons.outlined.SimCard
-import androidx.compose.material.icons.outlined.SimCardAlert
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.Quickreply
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.SimCardAlert
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -146,7 +146,7 @@ internal fun MessagesSection() {
 
     SectionScaffold(stringResource(R.string.set_messages), snackbar) {
         item {
-            RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Outlined.Sms, com.finday.app.core.system.Roles.SMS)
+            RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Rounded.Sms, com.finday.app.core.system.Roles.SMS)
         }
         if (sims.size > 1) {
             item {
@@ -154,7 +154,7 @@ internal fun MessagesSection() {
                     title = stringResource(R.string.set_sim_for_sms),
                     subtitle = container.sims.bySubscription(s.smsSubscriptionId)?.let { libelleSim(it) }
                         ?: stringResource(R.string.set_sim_ask),
-                    icon = Icons.Outlined.SimCard,
+                    icon = Icons.Rounded.SimCard,
                     onClick = { nav.settings(SettingsSections.SIMS) },
                 )
             }
@@ -166,14 +166,14 @@ internal fun MessagesSection() {
                 title = stringResource(R.string.set_auto_categories),
                 subtitle = stringResource(R.string.set_auto_categories_text),
                 checked = s.autoCategories,
-                icon = Icons.Outlined.Category,
+                icon = Icons.Rounded.Category,
                 onChange = { v -> scope.launch { container.prefs.setAutoCategories(v) } },
             )
         }
         item {
             SettingRow(
                 title = stringResource(R.string.set_categories_reset),
-                icon = Icons.Outlined.Restore,
+                icon = Icons.Rounded.Restore,
                 onClick = { confirmeReset = true },
             )
         }
@@ -182,14 +182,14 @@ internal fun MessagesSection() {
                 title = stringResource(R.string.set_spam_filter),
                 subtitle = stringResource(R.string.set_spam_filter_text),
                 checked = s.spamFilter,
-                icon = Icons.Outlined.FilterAlt,
+                icon = Icons.Rounded.FilterAlt,
                 onChange = { v -> scope.launch { container.prefs.setSpamFilter(v) } },
             )
         }
         item {
             SettingRow(
                 title = stringResource(R.string.set_spam_words),
-                icon = Icons.Outlined.Block,
+                icon = Icons.Rounded.Block,
                 onClick = { nav.settings(SettingsSections.SPAM) },
             )
         }
@@ -197,7 +197,7 @@ internal fun MessagesSection() {
             SettingRow(
                 title = stringResource(R.string.set_quick_replies),
                 subtitle = stringResource(R.string.set_quick_replies_text),
-                icon = Icons.Outlined.Quickreply,
+                icon = Icons.Rounded.Quickreply,
                 onClick = { nav.settings(SettingsSections.QUICK_REPLIES) },
             )
         }
@@ -206,7 +206,7 @@ internal fun MessagesSection() {
                 title = stringResource(R.string.set_confirm_delete),
                 subtitle = stringResource(R.string.set_confirm_delete_text),
                 checked = s.confirmDelete,
-                icon = Icons.Outlined.Delete,
+                icon = Icons.Rounded.Delete,
                 onChange = { v -> scope.launch { container.prefs.setConfirmDelete(v) } },
             )
         }
@@ -217,7 +217,7 @@ internal fun MessagesSection() {
             SettingRow(
                 title = stringResource(R.string.set_swipe_left),
                 subtitle = actionsBalayage.firstOrNull { it.first == s.swipeLeft }?.second,
-                icon = Icons.Outlined.SwipeLeft,
+                icon = Icons.Rounded.SwipeLeft,
                 onClick = { choix = "gauche" },
             )
         }
@@ -225,7 +225,7 @@ internal fun MessagesSection() {
             SettingRow(
                 title = stringResource(R.string.set_swipe_right),
                 subtitle = actionsBalayage.firstOrNull { it.first == s.swipeRight }?.second,
-                icon = Icons.Outlined.SwipeRight,
+                icon = Icons.Rounded.SwipeRight,
                 onClick = { choix = "droite" },
             )
         }
@@ -235,7 +235,7 @@ internal fun MessagesSection() {
             SettingRow(
                 title = stringResource(R.string.set_clean_otp),
                 subtitle = delaisCodes.firstOrNull { it.first == s.autoCleanOtpHours }?.second,
-                icon = Icons.Outlined.Password,
+                icon = Icons.Rounded.Password,
                 onClick = { choix = "codes" },
             )
         }
@@ -243,7 +243,7 @@ internal fun MessagesSection() {
             SettingRow(
                 title = stringResource(R.string.set_clean_promo),
                 subtitle = delaisPromos.firstOrNull { it.first == s.autoCleanPromoDays }?.second,
-                icon = Icons.Outlined.CleaningServices,
+                icon = Icons.Rounded.CleaningServices,
                 onClick = { choix = "promos" },
             )
         }
@@ -362,7 +362,7 @@ internal fun CallsSection() {
 
     SectionScaffold(stringResource(R.string.set_calls)) {
         item {
-            RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad, com.finday.app.core.system.Roles.DIALER)
+            RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Rounded.Dialpad, com.finday.app.core.system.Roles.DIALER)
         }
         if (sims.size > 1) {
             item {
@@ -370,7 +370,7 @@ internal fun CallsSection() {
                     title = stringResource(R.string.set_sim_for_calls),
                     subtitle = container.sims.byAccountId(s.callAccountId)?.let { libelleSim(it) }
                         ?: stringResource(R.string.set_sim_ask),
-                    icon = Icons.Outlined.SimCard,
+                    icon = Icons.Rounded.SimCard,
                     onClick = { nav.settings(SettingsSections.SIMS) },
                 )
             }
@@ -379,7 +379,7 @@ internal fun CallsSection() {
             SettingRow(
                 title = stringResource(R.string.set_reject_messages),
                 subtitle = stringResource(R.string.set_reject_messages_text),
-                icon = Icons.Outlined.Quickreply,
+                icon = Icons.Rounded.Quickreply,
                 onClick = { nav.settings(SettingsSections.QUICK_REPLIES) },
             )
         }
@@ -387,7 +387,7 @@ internal fun CallsSection() {
             SettingRow(
                 title = stringResource(R.string.photo_appel_titre),
                 subtitle = stringResource(R.string.photo_appel_reglage_texte),
-                icon = Icons.Outlined.Wallpaper,
+                icon = Icons.Rounded.Wallpaper,
                 onClick = { nav.photoAppel() },
             )
         }
@@ -395,7 +395,7 @@ internal fun CallsSection() {
             SettingRow(
                 title = stringResource(R.string.set_blocked_numbers),
                 subtitle = stringResource(R.string.set_blocked_numbers_text),
-                icon = Icons.Outlined.Block,
+                icon = Icons.Rounded.Block,
                 onClick = { nav.blocked() },
             )
         }
@@ -406,7 +406,7 @@ internal fun CallsSection() {
                 title = stringResource(R.string.set_block_hidden),
                 subtitle = stringResource(R.string.set_block_hidden_text),
                 checked = s.blockHiddenCalls,
-                icon = Icons.Outlined.PhoneDisabled,
+                icon = Icons.Rounded.PhoneDisabled,
                 onChange = { v -> scope.launch { container.prefs.setBlockHiddenCalls(v) } },
             )
         }
@@ -415,7 +415,7 @@ internal fun CallsSection() {
                 title = stringResource(R.string.set_block_unknown),
                 subtitle = stringResource(R.string.set_block_unknown_text),
                 checked = s.blockUnknownCalls,
-                icon = Icons.Outlined.PersonOff,
+                icon = Icons.Rounded.PersonOff,
                 onChange = { v ->
                     if (v) avertirInconnus = true else scope.launch { container.prefs.setBlockUnknownCalls(false) }
                 },
@@ -426,7 +426,7 @@ internal fun CallsSection() {
                 title = stringResource(R.string.set_block_unknown_sms),
                 subtitle = stringResource(R.string.set_block_unknown_sms_text),
                 checked = s.unknownSmsToSpam,
-                icon = Icons.Outlined.MarkChatUnread,
+                icon = Icons.Rounded.MarkChatUnread,
                 onChange = { v -> scope.launch { container.prefs.setUnknownSmsToSpam(v) } },
             )
         }
@@ -441,7 +441,7 @@ internal fun CallsSection() {
             SettingRow(
                 title = stringResource(R.string.enreg_titre),
                 subtitle = stringResource(R.string.enreg_set_liste_texte),
-                icon = Icons.Outlined.Mic,
+                icon = Icons.Rounded.Mic,
                 onClick = { nav.enregistrements() },
             )
         }
@@ -449,7 +449,7 @@ internal fun CallsSection() {
             SettingRow(
                 title = stringResource(R.string.enreg_set_auto),
                 subtitle = libelleAuto(s.enregistrementAuto),
-                icon = Icons.Outlined.FiberManualRecord,
+                icon = Icons.Rounded.FiberManualRecord,
                 onClick = { choixAuto = true },
             )
         }
@@ -458,7 +458,7 @@ internal fun CallsSection() {
                 title = stringResource(R.string.enreg_set_dossier),
                 subtitle = nomDossierEnregistrements(s.enregistrementDossier)
                     ?: (stringResource(R.string.enreg_dossier_finday) + " · " + stringResource(R.string.enreg_dossier_finday_texte)),
-                icon = Icons.Outlined.FolderOpen,
+                icon = Icons.Rounded.FolderOpen,
                 onClick = { choixDossier = true },
             )
         }
@@ -495,7 +495,7 @@ internal fun SimsSection() {
             item {
                 Box(Modifier.fillMaxWidth()) {
                     EmptyState(
-                        icon = Icons.Outlined.SimCard,
+                        icon = Icons.Rounded.SimCard,
                         title = stringResource(R.string.perm_phone_title),
                         text = stringResource(if (permission.permanentlyDenied) R.string.perm_denied_forever else R.string.set_sims_perm_text),
                     ) {
@@ -510,7 +510,7 @@ internal fun SimsSection() {
         if (sims.isEmpty()) {
             item {
                 EmptyState(
-                    icon = Icons.Outlined.SimCardAlert,
+                    icon = Icons.Rounded.SimCardAlert,
                     title = stringResource(R.string.set_sims_none),
                     text = stringResource(R.string.set_sims_none_text),
                 )
@@ -525,7 +525,7 @@ internal fun SimsSection() {
                     subtitle = sim.carrier.takeIf { it.isNotBlank() && it != sim.label },
                     trailing = {
                         Icon(
-                            Icons.Outlined.SimCard, null,
+                            Icons.Rounded.SimCard, null,
                             tint = if (sim.color != 0) Color(sim.color) else MaterialTheme.colorScheme.primary,
                         )
                     },

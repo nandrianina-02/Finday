@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AlternateEmail
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,12 +90,12 @@ internal fun IdentifiantFinday(pseudo: String) {
         SettingRow(
             title = stringResource(R.string.internet_id_titre),
             subtitle = identifiant,
-            icon = Icons.Outlined.AlternateEmail,
+            icon = Icons.Rounded.AlternateEmail,
             onClick = { qrOuvert = true },
             trailing = {
                 Row {
-                    IconButton(onClick = { copier() }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.common_copy)) }
-                    IconButton(onClick = { partager() }) { Icon(Icons.Outlined.Share, stringResource(R.string.common_share)) }
+                    IconButton(onClick = { copier() }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.common_copy)) }
+                    IconButton(onClick = { partager() }) { Icon(Icons.Rounded.Share, stringResource(R.string.common_share)) }
                 }
             },
         )

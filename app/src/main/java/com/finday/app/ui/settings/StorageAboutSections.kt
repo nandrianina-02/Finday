@@ -1,6 +1,6 @@
 package com.finday.app.ui.settings
 
-import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.rounded.SystemUpdate
 import com.finday.app.core.update.Updates
 import com.finday.app.core.ui.SwitchRow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -9,21 +9,21 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.AppSettingsAlt
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.SaveAlt
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.AppSettingsAlt
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,21 +81,21 @@ internal fun StorageSection() {
             SettingRow(
                 title = stringResource(R.string.set_storage_cache),
                 subtitle = taille(cache),
-                icon = Icons.Outlined.CleaningServices,
+                icon = Icons.Rounded.CleaningServices,
             )
         }
         item {
             SettingRow(
                 title = stringResource(R.string.set_storage_images),
                 subtitle = taille(images),
-                icon = Icons.Outlined.Image,
+                icon = Icons.Rounded.Image,
             )
         }
         item {
             SettingRow(
                 title = stringResource(R.string.set_storage_db),
                 subtitle = taille(base),
-                icon = Icons.Outlined.Storage,
+                icon = Icons.Rounded.Storage,
             )
         }
         item {
@@ -103,7 +103,7 @@ internal fun StorageSection() {
                 title = stringResource(R.string.set_cache_clear),
                 subtitle = stringResource(R.string.set_cache_clear_text),
                 // Sans icône, le titre sortait de l'alignement des lignes au-dessus.
-                icon = Icons.Outlined.DeleteSweep,
+                icon = Icons.Rounded.DeleteSweep,
                 onClick = {
                     scope.launch {
                         withContext(Dispatchers.IO) {
@@ -178,14 +178,14 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.app_name),
                 subtitle = stringResource(R.string.set_about_version, BuildConfig.VERSION_NAME),
-                icon = Icons.Outlined.Info,
+                icon = Icons.Rounded.Info,
             )
         }
         item {
             SettingRow(
                 title = stringResource(R.string.chg_title),
                 subtitle = stringResource(R.string.chg_hint),
-                icon = Icons.Outlined.History,
+                icon = Icons.Rounded.History,
                 onClick = { nav.settings(SettingsSections.CHANGELOG) },
             )
         }
@@ -194,7 +194,7 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.set_about_credits),
                 subtitle = stringResource(R.string.set_about_credits_text),
-                icon = Icons.Outlined.EmojiEmotions,
+                icon = Icons.Rounded.EmojiEmotions,
             )
         }
         item { ListDivider() }
@@ -206,7 +206,7 @@ internal fun AboutSection() {
                     title = stringResource(R.string.set_update_auto),
                     subtitle = stringResource(R.string.set_update_auto_text),
                     checked = s.updateCheck,
-                    icon = Icons.Outlined.SystemUpdate,
+                    icon = Icons.Rounded.SystemUpdate,
                     onChange = { v ->
                         scope.launch {
                             container.prefs.setUpdateCheck(v)
@@ -224,7 +224,7 @@ internal fun AboutSection() {
                         title = stringResource(R.string.set_update_test),
                         subtitle = stringResource(R.string.set_update_test_text),
                         checked = versionsTest,
-                        icon = Icons.Outlined.Science,
+                        icon = Icons.Rounded.Science,
                         onChange = { v ->
                             versionsTest = v
                             Updates.setVersionsDeTest(context.applicationContext, v)
@@ -243,7 +243,7 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.set_privacy_local),
                 subtitle = stringResource(R.string.set_privacy_local_text),
-                icon = Icons.Outlined.Shield,
+                icon = Icons.Rounded.Shield,
                 onClick = { com.finday.app.core.ui.Actions.openUrl(context, Distribution.POLITIQUE) },
             )
         }
@@ -253,7 +253,7 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.set_battery),
                 subtitle = stringResource(if (batterieOk) R.string.set_battery_ok else R.string.set_battery_text),
-                icon = Icons.Outlined.BatteryAlert,
+                icon = Icons.Rounded.BatteryAlert,
                 onClick = { Reliability.openBatterySettings(context) },
             )
         }
@@ -262,7 +262,7 @@ internal fun AboutSection() {
                 SettingRow(
                     title = stringResource(R.string.set_autostart),
                     subtitle = stringResource(R.string.set_autostart_text, fabricant),
-                    icon = Icons.Outlined.PlayCircleOutline,
+                    icon = Icons.Rounded.PlayCircleOutline,
                     onClick = { Reliability.openAutostartSettings(context) },
                 )
             }
@@ -271,7 +271,7 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.set_log_share),
                 subtitle = stringResource(R.string.set_log_text),
-                icon = Icons.Outlined.Share,
+                icon = Icons.Rounded.Share,
                 onClick = {
                     val envoi = Intent(Intent.ACTION_SEND)
                         .setType("text/plain")
@@ -284,7 +284,7 @@ internal fun AboutSection() {
         item {
             SettingRow(
                 title = stringResource(R.string.set_log_save),
-                icon = Icons.Outlined.SaveAlt,
+                icon = Icons.Rounded.SaveAlt,
                 onClick = { sauverJournal.launch("finday-journal.txt") },
             )
         }
@@ -292,7 +292,7 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.set_android_app_settings),
                 // Même icône que la ligne identique de Autorisations et applications par défaut.
-                icon = Icons.Outlined.AppSettingsAlt,
+                icon = Icons.Rounded.AppSettingsAlt,
                 onClick = { com.finday.app.core.ui.openAppSettings(context) },
             )
         }
@@ -301,7 +301,7 @@ internal fun AboutSection() {
             SettingRow(
                 title = stringResource(R.string.set_prefs_reset),
                 subtitle = stringResource(R.string.set_prefs_reset_hint),
-                icon = Icons.Outlined.RestartAlt,
+                icon = Icons.Rounded.RestartAlt,
                 onClick = { confirmeReset = true },
             )
         }

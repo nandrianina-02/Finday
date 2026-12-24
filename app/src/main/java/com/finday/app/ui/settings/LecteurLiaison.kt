@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,7 +63,7 @@ internal fun LecteurLiaison(
             Box(Modifier.fillMaxSize()) {
                 when {
                     !camera.granted -> PermissionRequest(
-                        icon = Icons.Outlined.QrCodeScanner,
+                        icon = Icons.Rounded.QrCodeScanner,
                         title = stringResource(R.string.internet_liaison_camera_title),
                         text = stringResource(R.string.internet_liaison_camera_text),
                         state = camera,
@@ -97,7 +97,7 @@ internal fun LecteurLiaison(
                     modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(4.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.Close,
+                        Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.common_close),
                         tint = if (vise) FindayTheme.colors.onPhoto else MaterialTheme.colorScheme.onSurface,
                     )

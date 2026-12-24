@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,7 +80,7 @@ internal fun SpamSection() {
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { ajouter() }, enabled = saisie.trim().length >= 2) {
-                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.set_add))
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.set_add))
                 }
             }
         }
@@ -96,7 +96,7 @@ internal fun SpamSection() {
                             haptics.reject()
                             scope.launch { container.blocks.removeSpamWord(mot) }
                         }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_delete))
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_delete))
                         }
                     },
                 )
@@ -107,7 +107,7 @@ internal fun SpamSection() {
             SettingRow(
                 title = stringResource(R.string.set_blocked_numbers),
                 subtitle = stringResource(R.string.set_blocked_numbers_text),
-                icon = Icons.Outlined.Block,
+                icon = Icons.Rounded.Block,
                 onClick = { nav.blocked() },
             )
         }
@@ -187,7 +187,7 @@ private fun LazyListScope.groupe(
     item(key = "ajout-$kind") {
         SettingRow(
             title = stringResource(R.string.set_add),
-            icon = Icons.Outlined.Add,
+            icon = Icons.Rounded.Add,
             onClick = { onEdit(QuickReply(kind = kind, text = "", position = lignes.size)) },
         )
     }
