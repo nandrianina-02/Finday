@@ -76,6 +76,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -431,7 +432,7 @@ fun ComposeScreen(to: String?, body: String?) {
             }
             if (!plusieurs && pieces.isNotEmpty()) {
                 Text(
-                    stringResource(R.string.msg_share_pending, pieces.size),
+                    pluralStringResource(R.plurals.msg_share_pending, pieces.size, pieces.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),

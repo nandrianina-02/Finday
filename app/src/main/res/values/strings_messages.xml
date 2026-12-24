@@ -40,14 +40,17 @@
     <string name="msg_archives_empty_text">Balayez une conversation vers la gauche pour la ranger ici.</string>
     <plurals name="msg_archived_count">
         <item quantity="one">%1$d conversation archivée</item>
+        <item quantity="many">%1$d conversations archivées</item>
         <item quantity="other">%1$d conversations archivées</item>
     </plurals>
     <plurals name="msg_unarchived_count">
         <item quantity="one">%1$d conversation désarchivée</item>
+        <item quantity="many">%1$d conversations désarchivées</item>
         <item quantity="other">%1$d conversations désarchivées</item>
     </plurals>
     <plurals name="msg_deleted_count">
         <item quantity="one">%1$d conversation supprimée</item>
+        <item quantity="many">%1$d conversations supprimées</item>
         <item quantity="other">%1$d conversations supprimées</item>
     </plurals>
 
@@ -131,7 +134,11 @@
     <string name="msg_attach_failed">Impossible de joindre cet élément.</string>
     <string name="msg_attach_too_many">Cinq pièces jointes au maximum par message.</string>
     <string name="msg_mms_too_big_size">Pièce trop lourde pour un MMS : %1$s au plus chez votre opérateur.</string>
-    <string name="msg_share_pending">%1$d pièce(s) à envoyer : choisissez le destinataire.</string>
+    <plurals name="msg_share_pending">
+        <item quantity="one">%1$d pièce à envoyer : choisissez le destinataire.</item>
+        <item quantity="many">%1$d pièces à envoyer : choisissez le destinataire.</item>
+        <item quantity="other">%1$d pièces à envoyer : choisissez le destinataire.</item>
+    </plurals>
     <string name="msg_schedule">Programmer</string>
     <string name="msg_schedule_title">Programmer l\'envoi</string>
     <string name="msg_schedule_tomorrow">Demain</string>
@@ -239,5 +246,9 @@
     <string name="msg_style_text_common">Revenir à la taille commune</string>
     <string name="msg_transferer">Transférer</string>
     <string name="msg_selection_plus">Répondre, réagir, autres actions</string>
-    <string name="msg_supprimer_choisis_titre">Supprimer %1$d message(s) ?</string>
+    <plurals name="msg_supprimer_choisis_titre">
+        <item quantity="one">Supprimer %1$d message ?</item>
+        <item quantity="many">Supprimer %1$d messages ?</item>
+        <item quantity="other">Supprimer %1$d messages ?</item>
+    </plurals>
 </resources>

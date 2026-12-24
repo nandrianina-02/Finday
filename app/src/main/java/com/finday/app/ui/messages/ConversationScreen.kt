@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -1160,7 +1161,7 @@ fun ConversationScreen(
     }
     if (confirmerSuppressionChoisis) {
         ConfirmDialog(
-            title = stringResource(R.string.msg_supprimer_choisis_titre, choisis.size),
+            title = pluralStringResource(R.plurals.msg_supprimer_choisis_titre, choisis.size, choisis.size),
             text = stringResource(R.string.common_confirm_delete_text),
             confirmLabel = stringResource(R.string.common_delete),
             onConfirm = {

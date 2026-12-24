@@ -127,7 +127,10 @@
     <string name="msg_attach_failed">This item could not be attached.</string>
     <string name="msg_attach_too_many">Five attachments at most per message.</string>
     <string name="msg_mms_too_big_size">Attachment too large for an MMS: %1$s at most with your carrier.</string>
-    <string name="msg_share_pending">%1$d attachment(s) to send: choose the recipient.</string>
+    <plurals name="msg_share_pending">
+        <item quantity="one">%1$d attachment to send: choose the recipient.</item>
+        <item quantity="other">%1$d attachments to send: choose the recipient.</item>
+    </plurals>
     <string name="msg_schedule">Schedule</string>
     <string name="msg_schedule_title">Schedule message</string>
     <string name="msg_schedule_tomorrow">Tomorrow</string>
@@ -235,5 +238,8 @@
     <string name="msg_style_text_common">Back to the shared size</string>
     <string name="msg_transferer">Forward</string>
     <string name="msg_selection_plus">Reply, react, more actions</string>
-    <string name="msg_supprimer_choisis_titre">Delete %1$d message(s)?</string>
+    <plurals name="msg_supprimer_choisis_titre">
+        <item quantity="one">Delete %1$d message?</item>
+        <item quantity="other">Delete %1$d messages?</item>
+    </plurals>
 </resources>
