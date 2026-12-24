@@ -152,7 +152,13 @@ fun CallDetailsScreen(number: String) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.call_copy_number)) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
-                                onClick = { haptics.tap(); menu = false; Actions.copy(context, number) },
+                                onClick = {
+                                    haptics.tap()
+                                    menu = false
+                                    Actions.copy(context, number)
+                                    // Même confirmation que la copie depuis le journal d'appels.
+                                    scope.launch { snackbar.showSnackbar(context.getString(R.string.call_numero_copie)) }
+                                },
                             )
                             if (appels.orEmpty().isNotEmpty()) {
                                 DropdownMenuItem(
