@@ -192,6 +192,10 @@ object Updates {
             if (deja > 0) c.setRequestProperty("Range", "bytes=$deja-")
             try {
                 val code = c.responseCode
+                // 416 : le morceau gardé n'est plus repris par le serveur (fichier complet resté sous
+                // son nom provisoire, ou APK remplacé entre-temps). Sans l'effacer, chaque essai
+                // redemanderait la même plage et la mise à jour resterait bloquée pour de bon.
+                if (code == 416) partiel.delete()
                 if (code !in 200..299) return@runCatching null
                 // 206 : le serveur reprend ; 200 : il renvoie tout, on repart de zéro.
                 val reprise = code == 206 && deja > 0
