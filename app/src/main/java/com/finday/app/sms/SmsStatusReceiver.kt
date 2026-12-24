@@ -5,11 +5,14 @@ import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Telephony
 import android.telephony.SmsMessage
 import com.finday.app.app
 import com.finday.app.core.log.Journal
 import com.finday.app.sync.MoteurSync
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Retours d'envoi et de remise d'un SMS (CDC 7, 9). Un message découpé en
@@ -23,17 +26,40 @@ class SmsStatusReceiver : BroadcastReceiver() {
         val container = context.app
         val part = intent.getIntExtra(EXTRA_PART, 0)
         val total = intent.getIntExtra(EXTRA_TOTAL, 1)
+        // Lu avant goAsync() : ensuite, le récepteur ne porte plus le résultat du broadcast.
+        val code = resultCode
+        // Les écritures dans le fournisseur SMS et le fichier des parties ne tiennent pas sur le fil
+        // principal : sur un téléphone lent, une rafale de retours d'envoi gelait l'interface.
+        val enCours = goAsync()
+        container.scope.launch(Dispatchers.IO) {
+            try {
+                traiter(context, intent, uri, part, total, code)
+                // Envoyé, échoué ou remis : le web montre cet état sous la bulle, il doit l'apprendre même Finday fermée.
+                // L'état change sans que la date du fil bouge : la passe doit relire ce fil plutôt que le reprendre de mémoire.
+                runCatching { MoteurSync.relireFil(container.sms.threadIdOf(uri)) }
+                MoteurSync.declencher(context)
+            } catch (e: Exception) {
+                // SQLiteException, ou SecurityException si le rôle SMS a été retiré entre-temps.
+                Journal.error("envoi-sms", e)
+            } finally {
+                enCours.finish()
+            }
+        }
+    }
+
+    private fun traiter(context: Context, intent: Intent, uri: Uri, part: Int, total: Int, code: Int) {
+        val container = context.app
         when (intent.action) {
             ACTION_SENT -> {
-                val reussie = resultCode == Activity.RESULT_OK
-                if (!reussie) Journal.event("envoi-sms", "échec code $resultCode")
+                val reussie = code == Activity.RESULT_OK
+                if (!reussie) Journal.event("envoi-sms", "échec code $code")
                 val essai = intent.getLongExtra(EXTRA_ESSAI, 0L)
                 when (suivre(context, uri.toString(), essai, part, total, reussie)) {
                     SuiviParties.Decision.MARQUER_ENVOYE -> container.sms.updateMessage(uri, ContentValues().apply {
                         put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
                     })
                     SuiviParties.Decision.MARQUER_ECHOUE -> {
-                        container.smsSender.markFailed(uri, resultCode)
+                        container.smsSender.markFailed(uri, code)
                         container.messageNotifier.notifySendFailed(uri)
                     }
                     SuiviParties.Decision.RIEN -> Unit
@@ -56,10 +82,6 @@ class SmsStatusReceiver : BroadcastReceiver() {
                 }
             }
         }
-        // Envoyé, échoué ou remis : le web montre cet état sous la bulle, il doit l'apprendre même Finday fermée.
-        // L'état change sans que la date du fil bouge : la passe doit relire ce fil plutôt que le reprendre de mémoire.
-        runCatching { MoteurSync.relireFil(container.sms.threadIdOf(uri)) }
-        MoteurSync.declencher(context)
     }
 
     /**
