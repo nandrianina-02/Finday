@@ -88,6 +88,8 @@ class TelecomAppel(
         val termine = CompletableDeferred<Unit>()
         fin = termine
         tache = portee.launch {
+            // Portée de CET appel : la fin d'une déclaration précédente ne doit pas effacer celle du suivant.
+            var celleCi: CallControlScope? = null
             try {
                 if (!enregistre) {
                     gestion.registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE)
@@ -109,6 +111,7 @@ class TelecomAppel(
                     { surAttente(false) },
                     { surAttente(true) },
                 ) {
+                    celleCi = this
                     controle = this
                     launch { availableEndpoints.collect { dispo = it; surSorties() } }
                     launch { currentCallEndpoint.collect { courant = it; surSorties() } }
@@ -120,9 +123,13 @@ class TelecomAppel(
             } catch (e: Exception) {
                 Journal.event("appel_internet_telecom", "refuse")
             } finally {
-                controle = null
-                dispo = emptyList()
-                courant = null
+                // Un nouvel appel a pu être déclaré pendant que celui-ci se terminait : on ne
+                // remet à zéro que ce qui lui appartient, sinon le suivant perdait son routage audio.
+                if (controle === celleCi) {
+                    controle = null
+                    dispo = emptyList()
+                    courant = null
+                }
             }
         }
     }

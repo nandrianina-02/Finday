@@ -10,6 +10,7 @@ import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.ui.EmptyState
+import com.finday.app.core.ui.FindayLoader
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.block.BlockedNumber
@@ -72,7 +74,8 @@ fun BlockedScreen() {
     val container = LocalContext.current.app
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    val liste by remember { container.blocks.observe() }.collectAsStateWithLifecycle(emptyList())
+    // Null tant que la base n'a pas répondu : sinon l'état vide s'affichait un instant avant la liste.
+    val liste by remember { container.blocks.observe() }.collectAsStateWithLifecycle(null)
     var ajout by remember { mutableStateOf(false) }
     var ajoutPrefixe by remember { mutableStateOf(false) }
     val systeme = remember { container.blocks.canUseSystem() }
@@ -140,7 +143,12 @@ fun BlockedScreen() {
                     ListDivider()
                 }
             }
-            if (liste.isEmpty()) {
+            val bloques = liste
+            if (bloques == null) {
+                item(key = "charge") {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { FindayLoader() }
+                }
+            } else if (bloques.isEmpty()) {
                 item(key = "vide") {
                     EmptyState(
                         icon = Icons.Rounded.Block,
@@ -149,7 +157,7 @@ fun BlockedScreen() {
                     )
                 }
             }
-            items(liste, key = { it.key }) { b ->
+            items(bloques.orEmpty(), key = { it.key }) { b ->
                 BlockedRow(b, Modifier.animateItem().revealOnScroll()) {
                     haptics.confirm()
                     scope.launch { container.blocks.unblockEntry(b) }

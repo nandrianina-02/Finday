@@ -394,7 +394,7 @@ private fun ReglagesRendu(rendu: RenduPhoto, onChange: (RenduPhoto) -> Unit, onF
                 aide = null,
                 valeur = rendu.flou,
                 bornes = PhotosAppel.FLOU,
-                texte = "${rendu.flou.toInt()} dp",
+                texte = stringResource(R.string.photo_appel_flou_valeur, rendu.flou.toInt()),
                 onChange = { onChange(rendu.copy(flou = it)) },
                 onFini = onFini,
             )
@@ -404,7 +404,8 @@ private fun ReglagesRendu(rendu: RenduPhoto, onChange: (RenduPhoto) -> Unit, onF
             aide = stringResource(R.string.photo_appel_assombrir_texte),
             valeur = rendu.assombrir,
             bornes = PhotosAppel.ASSOMBRIR,
-            texte = "${(rendu.assombrir * 100).toInt()} %",
+            // Unité et espace avant « % » selon la langue (« 50 % » en français, « 50% » en anglais).
+            texte = stringResource(R.string.photo_appel_assombrir_valeur, (rendu.assombrir * 100).toInt()),
             onChange = { onChange(rendu.copy(assombrir = it)) },
             onFini = onFini,
         )

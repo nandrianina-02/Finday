@@ -28,6 +28,8 @@
     <string name="photo_appel_flou">Blur</string>
     <string name="photo_appel_assombrir">Darkening</string>
     <string name="photo_appel_assombrir_texte">Keeps the name and buttons readable on a bright photo</string>
+    <string name="photo_appel_flou_valeur">%1$d dp</string>
+    <string name="photo_appel_assombrir_valeur">%1$d%%</string>
     <string name="photo_appel_apercu">Preview</string>
     <string name="photo_appel_apercu_statut">Incoming call</string>
     <string name="photo_appel_enregistrer">Save</string>

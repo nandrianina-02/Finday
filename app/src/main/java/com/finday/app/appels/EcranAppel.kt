@@ -405,20 +405,24 @@ private fun EnCours(a: AppelInternet) {
         Spacer(Modifier.weight(1f))
         if (actif) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                val neutre = MaterialTheme.colorScheme.surfaceVariant
-                val choisi = MaterialTheme.colorScheme.primary
+                // Mêmes teintes que les commandes de l'appel téléphonique (InCallScreen) : une option
+                // active est un cercle plein clair, une option inactive un cercle neutre.
+                val neutre = MaterialTheme.colorScheme.surfaceContainerHigh
+                val choisi = MaterialTheme.colorScheme.onSurface
+                val encreNeutre = MaterialTheme.colorScheme.onSurface
+                val encreChoisie = FindayTheme.colors.callBackground
                 Action(
                     if (a.microCoupe) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                     stringResource(if (a.microCoupe) R.string.appel_micro_coupe else R.string.appel_micro),
                     if (a.microCoupe) choisi else neutre,
-                    if (a.microCoupe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (a.microCoupe) encreChoisie else encreNeutre,
                     taille = 64.dp,
                 ) { gestionnaire.couperMicro(!a.microCoupe) }
                 val special = a.sortie != TypeSortie.ECOUTEUR
                 SelecteurSortie(
                     a,
                     if (special) choisi else neutre,
-                    if (special) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (special) encreChoisie else encreNeutre,
                 )
             }
             Spacer(Modifier.height(32.dp))
