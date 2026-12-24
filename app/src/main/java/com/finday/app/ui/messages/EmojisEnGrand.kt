@@ -73,8 +73,8 @@ private object EmojisAnimes {
  * format Lottie. Le fichier est téléchargé à la première apparition de l'émoji
  * puis gardé dans le cache de Lottie, ce qui le rend disponible hors connexion.
  * Seul le code de l'émoji part vers Google, jamais le message. Uniquement si
- * le réglage « Animations d'émojis de Google » est activé (désactivé par
- * défaut) : sinon aucune requête ne part, le mouvement intégré suffit.
+ * le réglage « Animations d'émojis de Google » est activé (actif par défaut) :
+ * sinon aucune requête ne part, le mouvement intégré suffit.
  */
 private object Noto {
     private const val ADRESSE = "https://fonts.gstatic.com/s/e/notoemoji/latest/%s/lottie.json"

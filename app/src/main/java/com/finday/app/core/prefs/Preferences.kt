@@ -89,10 +89,12 @@ data class Settings(
     /** Thème sombre noir profond, économe sur les écrans AMOLED. */
     val pureBlack: Boolean = false,
     /**
-     * Animations Noto des émojis, téléchargées sur fonts.gstatic.com : désactivées par défaut,
-     * pour qu'aucune requête ne parte vers Google sans choix de la personne (politique de confidentialité).
+     * Animations Noto des émojis, téléchargées sur fonts.gstatic.com : actives par défaut, à la
+     * demande du propriétaire, pour que chaque émoji ait sa propre animation. Seul le code de
+     * l'émoji part vers Google, jamais le message (politique de confidentialité) ; le réglage
+     * dans Apparence les coupe, et l'animation intégrée prend alors le relais sans connexion.
      */
-    val animationsEmojisGoogle: Boolean = false,
+    val animationsEmojisGoogle: Boolean = true,
     /**
      * Vérification quotidienne des nouvelles versions (version hors Google Play) : active par
      * défaut, sinon les téléphones partagés restaient des mois sur une ancienne version sans le
