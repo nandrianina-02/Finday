@@ -581,7 +581,7 @@ fun ConversationScreen(
                         // l'avatar fait partie de la zone qui ouvre la fiche.
                         Avatar(
                             name = titre,
-                            key = premiere,
+                            key = cleAvatar(premiere),
                             photoUri = contact?.photoUri,
                             size = 38.dp,
                             kind = kind,

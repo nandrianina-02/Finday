@@ -604,7 +604,7 @@ private fun SuggestionRow(s: Suggestion, showNumber: Boolean = true, sousTitre: 
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(name = s.name, key = s.number, photoUri = s.photoUri, size = 40.dp)
+        Avatar(name = s.name, key = cleAvatar(s.number), photoUri = s.photoUri, size = 40.dp)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

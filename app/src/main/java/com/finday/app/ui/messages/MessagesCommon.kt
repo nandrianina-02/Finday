@@ -109,6 +109,13 @@ internal fun categoryLabel(c: Category): String = stringResource(
     },
 )
 
+/**
+ * Clé de teinte d'avatar, la même que dans les Contacts (avatarKey : numéro ramené par
+ * [PhoneNumbers.key]) : « +261 34… » et « 034… » donnaient deux couleurs, et l'interlocuteur
+ * changeait de teinte entre l'onglet Messages et sa fiche. Vide, l'avatar se rabat sur le nom.
+ */
+internal fun cleAvatar(adresse: String?): String? = PhoneNumbers.key(adresse).takeIf { it.isNotEmpty() }
+
 internal fun avatarKind(c: Conversation): AvatarKind = when {
     c.isGroup || c.address.startsWith(PhoneNumbers.INTERNAL_GROUP) -> AvatarKind.GROUP
     PhoneNumbers.isShortCode(c.address) -> AvatarKind.SERVICE
@@ -271,7 +278,7 @@ internal fun ConversationRow(
                     val photo = onAvatarClick != null && c.photoUri != null
                     Avatar(
                         name = c.title,
-                        key = c.address,
+                        key = cleAvatar(c.address),
                         photoUri = c.photoUri,
                         size = 48.dp,
                         kind = avatarKind(c),

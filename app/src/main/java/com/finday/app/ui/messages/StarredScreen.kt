@@ -140,7 +140,7 @@ private fun StarredRow(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Avatar(name = avatarName, key = e.address, photoUri = photoUri, size = 44.dp)
+        Avatar(name = avatarName, key = cleAvatar(e.address), photoUri = photoUri, size = 44.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
