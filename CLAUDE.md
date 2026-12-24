@@ -27,7 +27,10 @@ l'APK. Vérifier que la construction est verte après chaque envoi
   (`core/theme/Theme.kt`).
 - Animations : 150 à 400 ms, discrètes, sans rebond ni rotation ; elles
   accompagnent un changement d'état. Chargement : `FindayLoader`, pas la roue
-  générique.
+  générique. Durées et courbes : `core/ui/Mouvement.kt`. Exceptions voulues par le
+  propriétaire, à ne pas « corriger » : le double saut du bouton Répondre
+  (`sautAppel`), le geste des icônes d'onglet (`IconeOnglet` : combiné qui sonne,
+  roue qui tourne) et les animations des émojis seuls dans un message.
 
 ## Conventions
 

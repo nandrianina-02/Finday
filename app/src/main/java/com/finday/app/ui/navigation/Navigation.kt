@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -403,7 +402,7 @@ fun FindayNavHost(
                                             containerColor = if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                         ) { Text(if (compteur > 99) "99+" else compteur.toString()) }
                                     }) {
-                                        Icon(if (selected) t.iconSelected else t.icon, contentDescription = null)
+                                        IconeOnglet(t.route, selected, t.icon, t.iconSelected)
                                     }
                                 },
                                 label = { Text(stringResource(t.label)) },
@@ -442,7 +441,7 @@ fun FindayNavHost(
                                         containerColor = if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                     ) { Text(if (compteur > 99) "99+" else compteur.toString()) }
                                 }) {
-                                    Icon(if (selected) t.iconSelected else t.icon, contentDescription = null)
+                                    IconeOnglet(t.route, selected, t.icon, t.iconSelected)
                                 }
                             },
                             label = { Text(stringResource(t.label)) },
