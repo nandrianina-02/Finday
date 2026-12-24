@@ -504,7 +504,9 @@ internal fun LazyListScope.conversationItems(
                 conversation = c,
                 leftAction = leftAction,
                 rightAction = rightAction,
-                archivedList = archivedList,
+                // La liste privée mêle conversations archivées ou non, et son balayage suit l'état de
+                // chacune : le libellé doit annoncer ce que fera le geste, donc « Désarchiver » ici.
+                archivedList = archivedList || c.archived,
                 onSwipe = { a -> onSwipe(c, a) },
             ) {
                 ConversationRow(
