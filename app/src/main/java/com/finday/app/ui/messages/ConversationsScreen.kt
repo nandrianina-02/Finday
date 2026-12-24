@@ -51,7 +51,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Category
@@ -66,9 +66,9 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -270,7 +270,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                             )
                             Box {
                                 IconButton(onClick = { menu = true }) {
-                                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more))
+                                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.common_more))
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(
@@ -435,7 +435,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
                 ExtendedFloatingActionButton(
                     onClick = { nav.compose() },
                     expanded = boutonFlottant.etendu,
-                    icon = { Icon(Icons.Rounded.Edit, null) },
+                    icon = { Icon(Icons.Outlined.Edit, null) },
                     text = { Text(stringResource(R.string.msg_compose)) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -628,7 +628,7 @@ fun ArchivedScreen() {
                         title = { Text(stringResource(R.string.msg_archives), modifier = Modifier.semantics { heading() }) },
                         navigationIcon = {
                             IconButton(onClick = { nav.back() }) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
                             }
                         },
                     )
@@ -818,7 +818,7 @@ private fun SelectionBar(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
         navigationIcon = {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
+            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.common_close)) }
         },
         title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.common_selected, count, count), modifier = Modifier.semantics { heading() }) },
         actions = {
@@ -833,7 +833,7 @@ private fun SelectionBar(
             }
             IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete)) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.common_more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     // Pictogrammes comme dans le menu de la discussion et la sélection de messages.
                     DropdownMenuItem(

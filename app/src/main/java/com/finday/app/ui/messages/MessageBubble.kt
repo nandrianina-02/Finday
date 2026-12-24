@@ -47,8 +47,8 @@ import com.finday.app.unichat.MessageInternet
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
@@ -337,7 +337,7 @@ internal fun MessageItem(
                             Text(Dates.time(m.date), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                             when {
                                 m.box == BoiteMessage.SENDING -> Icon(
-                                    Icons.Rounded.Schedule,
+                                    Icons.Outlined.Schedule,
                                     stringResource(R.string.msg_status_sending),
                                     tint = couleurs.bubbleMeta,
                                     modifier = Modifier.size(13.dp),
@@ -399,7 +399,7 @@ internal fun MessageItem(
                         Text(Dates.time(m.date), style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                         when {
                             m.box == BoiteMessage.SENDING -> Icon(
-                                Icons.Rounded.Schedule,
+                                Icons.Outlined.Schedule,
                                 stringResource(R.string.msg_status_sending),
                                 tint = couleurs.bubbleMeta,
                                 modifier = Modifier.size(13.dp),
@@ -562,7 +562,7 @@ internal fun MessageItem(
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.msg_failed_retry), style = MaterialTheme.typography.labelMedium, color = scheme.error)
             }

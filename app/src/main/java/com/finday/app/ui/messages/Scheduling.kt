@@ -21,8 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
@@ -30,8 +30,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -273,7 +272,7 @@ internal fun ScheduledBubble(
             ) {
                 Text(s.text, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(if (s.failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Schedule, null, tint = couleur, modifier = Modifier.size(14.dp))
+                    Icon(if (s.failed) Icons.Outlined.ErrorOutline else Icons.Outlined.Schedule, null, tint = couleur, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         if (s.failed) stringResource(R.string.msg_scheduled_failed_short) else stringResource(R.string.msg_scheduled_for, scheduleLabel(s.at)),
@@ -285,7 +284,7 @@ internal fun ScheduledBubble(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.msg_scheduled_send_now)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Send, null) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Send, null) },
                     onClick = { menu = false; haptics.confirm(); onSendNow() },
                 )
                 DropdownMenuItem(
@@ -321,7 +320,7 @@ fun ScheduledScreen() {
             TopAppBar(
                 title = { Text(stringResource(R.string.msg_scheduled_title), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
+                    IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
             )
@@ -377,7 +376,7 @@ fun ScheduledScreen() {
                                     )
                                 }
                                 IconButton(onClick = { haptics.confirm(); scope.launch { c.scheduled.sendNow(s.id) } }) {
-                                    Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.msg_scheduled_send_now))
+                                    Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.msg_scheduled_send_now))
                                 }
                                 IconButton(onClick = { haptics.reject(); scope.launch { c.scheduled.cancel(s.id) } }) {
                                     Icon(Icons.Outlined.Close, stringResource(R.string.msg_scheduled_cancel))

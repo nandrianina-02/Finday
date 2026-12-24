@@ -28,7 +28,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.AlertDialog
@@ -45,8 +45,8 @@ import com.finday.app.unichat.donnees.TypeRecherche
 import com.finday.app.unichat.donnees.proposerRechercheEnLigne
 import com.finday.app.unichat.donnees.typeRecherche
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -277,7 +277,7 @@ fun ComposeScreen(to: String?, body: String?) {
                 title = { Text(stringResource(R.string.msg_new_message), modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = { quitter() }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -397,7 +397,7 @@ fun ComposeScreen(to: String?, body: String?) {
                                 destinataires.remove(d)
                             },
                             label = { Text(nomDe(d, contacts), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.msg_remove_recipient), Modifier.size(InputChipDefaults.IconSize)) },
+                            trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.msg_remove_recipient), Modifier.size(InputChipDefaults.IconSize)) },
                         )
                     }
                     BasicTextField(
@@ -427,7 +427,7 @@ fun ComposeScreen(to: String?, body: String?) {
                     )
                 }
                 IconButton(onClick = { clavierNumerique = !clavierNumerique }) {
-                    Icon(Icons.Rounded.Dialpad, stringResource(R.string.msg_numeric_keyboard))
+                    Icon(Icons.Outlined.Dialpad, stringResource(R.string.msg_numeric_keyboard))
                 }
             }
             if (!plusieurs && pieces.isNotEmpty()) {

@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.AddReaction
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -349,7 +349,7 @@ internal fun BandeauSaisie(
                     Text(extrait, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = onFermer) {
-                    Icon(Icons.Rounded.Close, descriptionFermer, tint = scheme.onSurfaceVariant)
+                    Icon(Icons.Outlined.Close, descriptionFermer, tint = scheme.onSurfaceVariant)
                 }
             }
         }

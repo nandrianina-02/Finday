@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.TimerOff
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,8 +63,8 @@ internal fun MmsPendingRow(m: Message, color: Color) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             when {
                 telechargement -> FindayLoader(size = 20.dp)
-                echec -> Icon(Icons.Rounded.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
-                expire -> Icon(Icons.Rounded.TimerOff, null, tint = color, modifier = Modifier.size(20.dp))
+                echec -> Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                expire -> Icon(Icons.Outlined.TimerOff, null, tint = color, modifier = Modifier.size(20.dp))
                 else -> Icon(Icons.Outlined.Download, null, tint = color, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(10.dp))
