@@ -122,6 +122,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.rememberUpdatedState
@@ -429,8 +430,9 @@ fun DialerScreen(number: String?) {
     fun composer() {
         val n = saisie.trim()
         if (n.isEmpty()) {
-            // Comme sur les claviers usuels : un appui sur Appeler à vide rappelle le dernier numéro composé.
-            recents.firstOrNull()?.let { remplacer(it.number) }
+            // Comme sur les claviers usuels : un appui sur Appeler à vide rappelle le dernier numéro composé,
+            // pas celui du dernier appel reçu.
+            recents.firstOrNull { it.type == com.finday.app.data.calls.CallType.OUTGOING }?.let { remplacer(it.number) }
             return
         }
         if (executerCode(n)) return
@@ -531,7 +533,8 @@ fun DialerScreen(number: String?) {
                             subtitle = PhoneNumbers.pretty(s.number),
                             leading = { Avatar(s.contact.name, s.contact.lookupKey, s.contact.photoUri, size = 40.dp) },
                             modifier = Modifier.animateItem(),
-                            onClick = { appeler(s.number) },
+                            // Avec la SIM choisie sur cet écran, comme les appels récents et le bouton Appeler.
+                            onClick = { haptic.tap(); appelerAvecSim(s.number) },
                             trailing = { OperatorTag(s.number, operateurSim, Modifier.padding(end = 4.dp)) },
                         )
                     }
@@ -584,8 +587,9 @@ fun DialerScreen(number: String?) {
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
+                    // Durées explicites, comme le volet du journal : les ressorts par défaut dépassaient 400 ms.
+                    enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
                 ) {
                     Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                         if (exact == null) {
@@ -667,7 +671,7 @@ fun DialerScreen(number: String?) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.common_call), Modifier.size(30.dp)) }
                 }
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(tween(150)), exit = fadeOut(tween(120))) {
                         @Suppress("DEPRECATION")
                         Icon(
                             Icons.Rounded.Backspace,
