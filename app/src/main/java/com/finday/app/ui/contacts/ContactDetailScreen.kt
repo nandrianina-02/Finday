@@ -92,6 +92,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.finday.app.core.ui.pulsation
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -758,8 +759,8 @@ private fun QuickActions(
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Fondu entre étoile vide et pleine, sans rebond.
-            Crossfade(targetState = detail.starred, animationSpec = tween(200), label = "favori") { favori ->
+            // Fondu entre étoile vide et pleine ; l'étoile enfle un instant quand on la coche.
+            Crossfade(targetState = detail.starred, animationSpec = tween(200), label = "favori", modifier = Modifier.pulsation(detail.starred)) { favori ->
                 Icon(
                     if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                     contentDescription = null,

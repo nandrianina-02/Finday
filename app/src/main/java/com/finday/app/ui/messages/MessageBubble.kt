@@ -57,6 +57,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.finday.app.core.ui.Mouvement
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -282,10 +287,7 @@ internal fun MessageItem(
                     }
                     Spacer(Modifier.size(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (starred) {
-                            Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = couleurs.bubbleMeta, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(4.dp))
-                        }
+                        EtoileImportant(starred, couleurs.bubbleMeta, espace = true)
                         Text(
                             listOfNotNull(simLabel, Dates.time(m.date)).joinToString(" · "),
                             style = MaterialTheme.typography.labelSmall,
@@ -328,9 +330,7 @@ internal fun MessageItem(
                         onClick = if (selectionActive) onSelectionner else null,
                         libelleOptions = libelleOptions,
                         meta = {
-                            if (starred) {
-                                Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = couleurs.bubbleMeta, modifier = Modifier.size(13.dp))
-                            }
+                            EtoileImportant(starred, couleurs.bubbleMeta)
                             if (simLabel != null) {
                                 Text(simLabel, style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                             }
@@ -387,9 +387,7 @@ internal fun MessageItem(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (starred) {
-                            Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = couleurs.bubbleMeta, modifier = Modifier.size(13.dp))
-                        }
+                        EtoileImportant(starred, couleurs.bubbleMeta)
                         if (simLabel != null) {
                             Text(simLabel, style = MaterialTheme.typography.labelSmall, color = couleurs.bubbleMeta)
                         }
@@ -638,6 +636,25 @@ private fun MmsParts(parts: List<MmsPart>, color: Color) {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Étoile d'un message important, dans la ligne d'heure de la bulle. Elle apparaît en
+ * grandissant quand on marque le message, et s'efface quand on retire la marque ; une bulle
+ * déjà marquée qui arrive à l'écran l'affiche sans animation.
+ */
+@Composable
+private fun EtoileImportant(starred: Boolean, teinte: Color, espace: Boolean = false) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = starred,
+        enter = scaleIn(Mouvement.entree()) + fadeIn(Mouvement.entree()),
+        exit = scaleOut(Mouvement.sortie()) + fadeOut(Mouvement.sortie()),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Star, stringResource(R.string.msg_starred_label), tint = teinte, modifier = Modifier.size(13.dp))
+            if (espace) Spacer(Modifier.width(4.dp))
         }
     }
 }

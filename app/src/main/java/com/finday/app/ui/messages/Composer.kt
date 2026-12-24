@@ -51,6 +51,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.finday.app.core.ui.Mouvement
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -104,6 +109,17 @@ internal fun Composer(
     val actif = value.text.isNotBlank() || attachments.isNotEmpty()
     val echelle by animateFloatAsState(if (actif) 1f else 0.88f, tween(180), label = "echelle")
     val fondEnvoi by animateColorAsState(if (actif) scheme.primary else scheme.surfaceContainerHighest, tween(180), label = "fond")
+    // Envol de la flèche au toucher d'Envoyer : elle part vers le haut à droite, puis une
+    // nouvelle revient en place. Joué seulement à l'envoi, jamais à l'affichage.
+    val envol = remember { Animatable(1f) }
+    val portee = rememberCoroutineScope()
+    val envoyer: () -> Unit = {
+        onSend()
+        portee.launch {
+            envol.snapTo(0f)
+            envol.animateTo(1f, tween(Mouvement.MOYEN, easing = LinearEasing))
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -241,7 +257,7 @@ internal fun Composer(
                 .background(fondEnvoi)
                 .combinedClickable(
                     enabled = actif,
-                    onClick = onSend,
+                    onClick = envoyer,
                     onLongClickLabel = if (onSchedule != null && attachments.isEmpty()) stringResource(R.string.msg_schedule) else null,
                     onLongClick = if (onSchedule != null && attachments.isEmpty()) onSchedule else null,
                 ),
@@ -251,6 +267,23 @@ internal fun Composer(
                 Icons.AutoMirrored.Outlined.Send,
                 stringResource(R.string.msg_send),
                 tint = if (actif) scheme.onPrimary else scheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer {
+                    val t = envol.value
+                    val ecart = 18f * density
+                    if (t < 0.5f) {
+                        // Départ : la flèche file vers le haut à droite et s'efface.
+                        val d = t / 0.5f
+                        translationX = ecart * d
+                        translationY = -ecart * d
+                        alpha = 1f - d
+                    } else {
+                        // Retour : la suivante arrive d'en bas à gauche et se pose.
+                        val r = 1f - (t - 0.5f) / 0.5f
+                        translationX = -ecart * 0.5f * r
+                        translationY = ecart * 0.5f * r
+                        alpha = 1f - r
+                    }
+                },
             )
         }
     }

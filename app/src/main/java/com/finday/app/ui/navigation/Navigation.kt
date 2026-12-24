@@ -46,7 +46,6 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -398,9 +397,7 @@ fun FindayNavHost(
                                 onClick = { if (!selected) { haptics.tap(); navigator.tab(t.route) } },
                                 icon = {
                                     BadgedBox(badge = {
-                                        if (compteur > 0) Badge(
-                                            containerColor = if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                        ) { Text(if (compteur > 99) "99+" else compteur.toString()) }
+                                        PastilleCompteur(compteur, if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                                     }) {
                                         IconeOnglet(t.route, selected, t.icon, t.iconSelected)
                                     }
@@ -437,10 +434,8 @@ fun FindayNavHost(
                             onClick = { if (!selected) { haptics.tap(); navigator.tab(t.route) } },
                             icon = {
                                 BadgedBox(badge = {
-                                    if (compteur > 0) Badge(
-                                        containerColor = if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                    ) { Text(if (compteur > 99) "99+" else compteur.toString()) }
-                                }) {
+                                        PastilleCompteur(compteur, if (t.route == Routes.CALLS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                    }) {
                                     IconeOnglet(t.route, selected, t.icon, t.iconSelected)
                                 }
                             },

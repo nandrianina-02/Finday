@@ -87,7 +87,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -188,6 +190,17 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
     val settings by c.prefs.settings.collectAsStateWithLifecycle(Settings())
     var categorie by rememberSaveable { mutableStateOf<String?>(null) }
     var filtre by rememberSaveable { mutableStateOf(Filtre.AUCUN) }
+    val changementFiltre = remember { Animatable(1f) }
+    val filtreDejaVu = remember { booleanArrayOf(false) }
+    LaunchedEffect(categorie, filtre) {
+        // Pas de fondu à l'ouverture de l'onglet : seulement quand la personne change de filtre.
+        if (!filtreDejaVu[0]) {
+            filtreDejaVu[0] = true
+            return@LaunchedEffect
+        }
+        changementFiltre.snapTo(0f)
+        changementFiltre.animateTo(1f, Mouvement.entree(Mouvement.COURT))
+    }
     var selection by remember { mutableStateOf(emptySet<Long>()) }
     var parDefaut by remember { mutableStateOf(Roles.isDefaultSms(context)) }
     var bandeauFerme by rememberSaveable { mutableStateOf(false) }
@@ -458,7 +471,16 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
             else -> LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-                modifier = Modifier.fillMaxSize().nestedScroll(boutonFlottant.connexion),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(boutonFlottant.connexion)
+                    .graphicsLayer {
+                        // Changement de catégorie ou de filtre : la nouvelle liste se pose en fondu,
+                        // en montant de quelques pixels, au lieu de remplacer l'ancienne d'un coup.
+                        val t = changementFiltre.value
+                        alpha = t
+                        translationY = (1f - t) * 8f * density
+                    },
             ) {
                 item(key = "bandeau") {
                     InfoBanner(
