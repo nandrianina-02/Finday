@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PermMedia
-import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -117,7 +117,7 @@ internal fun AttachmentThumb(a: Attachment, modifier: Modifier = Modifier) {
         return
     }
     val (icone, libelle) = when {
-        a.isVideo -> Icons.Rounded.PlayCircle to stringResource(R.string.msg_part_video)
+        a.isVideo -> Icons.Outlined.PlayCircle to stringResource(R.string.msg_part_video)
         a.isVcard -> Icons.Outlined.ContactPage to (a.name ?: stringResource(R.string.msg_part_contact))
         else -> Icons.Outlined.Description to (a.name ?: stringResource(R.string.msg_part_file))
     }

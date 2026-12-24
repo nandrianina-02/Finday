@@ -16,8 +16,8 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,7 +73,7 @@ internal fun BarreSelectionMessages(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
         navigationIcon = {
-            IconButton(onClick = onFermer) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
+            IconButton(onClick = onFermer) { Icon(Icons.Outlined.Close, stringResource(R.string.common_close)) }
         },
         title = {
             // Le compte change en fondu ; TalkBack l'annonce à chaque ajout ou retrait.
@@ -102,7 +102,7 @@ internal fun BarreSelectionMessages(
                 IconButton(onClick = onSupprimer) { Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete)) }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.common_more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (avecTexte) {
                         DropdownMenuItem(

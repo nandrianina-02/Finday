@@ -34,10 +34,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Close
 import com.finday.app.data.mms.Attachment
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.Button
@@ -136,7 +136,7 @@ internal fun Composer(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                androidx.compose.material.icons.Icons.Rounded.Close,
+                                androidx.compose.material.icons.Icons.Outlined.Close,
                                 stringResource(R.string.msg_attach_remove),
                                 tint = scheme.inverseOnSurface,
                                 modifier = Modifier.size(16.dp),
@@ -248,7 +248,7 @@ internal fun Composer(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.AutoMirrored.Rounded.Send,
+                Icons.AutoMirrored.Outlined.Send,
                 stringResource(R.string.msg_send),
                 tint = if (actif) scheme.onPrimary else scheme.onSurfaceVariant,
             )

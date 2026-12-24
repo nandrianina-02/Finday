@@ -56,7 +56,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -138,8 +138,8 @@ internal enum class EtatEnvoi(val icone: ImageVector, val libelle: Int) {
     EN_COURS(Icons.Outlined.Schedule, R.string.msg_status_sending),
     ENVOYE(Icons.Outlined.CheckCircle, R.string.etat_envoi_envoye),
     REMIS(Icons.Filled.CheckCircle, R.string.msg_status_delivered),
-    NON_REMIS(Icons.Rounded.ErrorOutline, R.string.msg_status_not_delivered),
-    ECHEC(Icons.Rounded.ErrorOutline, R.string.etat_court_echec),
+    NON_REMIS(Icons.Outlined.ErrorOutline, R.string.msg_status_not_delivered),
+    ECHEC(Icons.Outlined.ErrorOutline, R.string.etat_court_echec),
     ;
 
     companion object {

@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -130,11 +130,11 @@ fun PrivateScreen() {
                 navigationIcon = {
                     if (selection.isEmpty()) {
                         IconButton(onClick = { nav.back() }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
                         }
                     } else {
                         IconButton(onClick = { selection = emptySet() }) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.common_close))
+                            Icon(Icons.Outlined.Close, stringResource(R.string.common_close))
                         }
                     }
                 },

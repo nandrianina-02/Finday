@@ -10,9 +10,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,7 +67,7 @@ internal fun ConversationSearchBar(
     val scheme = MaterialTheme.colorScheme
     TopAppBar(
         navigationIcon = {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.msg_search_close)) }
+            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.msg_search_close)) }
         },
         title = {
             Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
@@ -100,10 +100,10 @@ internal fun ConversationSearchBar(
                 )
             }
             IconButton(onClick = onOlder, enabled = count > 1) {
-                Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.msg_search_older))
+                Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.msg_search_older))
             }
             IconButton(onClick = onNewer, enabled = count > 1) {
-                Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.msg_search_newer))
+                Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.msg_search_newer))
             }
         },
     )
