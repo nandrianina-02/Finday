@@ -358,6 +358,14 @@ internal fun NotificationsSection() {
         Channels.ONGOING_CALLS to R.string.channel_ongoing_calls,
         Channels.SENDING to R.string.channel_sending,
         Channels.BACKUP to R.string.channel_backup,
+        Channels.BIRTHDAYS to R.string.contact_birthday_channel,
+        Channels.NEW_ON_FINDAY to R.string.joignables_channel,
+        Channels.WEB_SENT to R.string.web_sent_channel,
+        Channels.AGENT to R.string.agent_channel,
+    ) + listOfNotNull(
+        // Mêmes conditions qu'à la création des canaux (FindayApp) : un canal absent ouvrirait une page vide.
+        (Channels.UPDATES to R.string.set_update_channel).takeIf { Channels.updatesAvailable },
+        (Channels.WEB_SYNC to R.string.sync_channel).takeIf { Channels.webSyncVisible },
     )
 
     SectionScaffold(stringResource(R.string.set_notifications)) {

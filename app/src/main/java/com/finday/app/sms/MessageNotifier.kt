@@ -18,6 +18,7 @@ import com.finday.app.MainActivity
 import com.finday.app.NotificationIds
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.theme.CouleurNotification
 import com.finday.app.core.util.Otp
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.sms.Box
@@ -39,7 +40,7 @@ class MessageNotifier(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             nm.areNotificationsEnabled()
 
-    private fun couleur(): Int = ContextCompat.getColor(context, R.color.finday_bleu)
+    private fun couleur(): Int = CouleurNotification.argb(context)
 
     private fun ouvrir(threadId: Long): PendingIntent =
         PendingIntent.getActivity(

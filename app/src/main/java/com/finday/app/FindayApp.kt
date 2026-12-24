@@ -286,6 +286,20 @@ class FindayApp : Application() {
             },
             NotificationChannel(Channels.SENDING, getString(R.string.channel_sending), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(Channels.BACKUP, getString(R.string.channel_backup), NotificationManager.IMPORTANCE_LOW),
+            // Ces canaux n'étaient créés qu'à leur premier usage : jusque-là, leur page dans les
+            // réglages d'Android s'ouvrait vide. Même importance qu'à leur création d'origine,
+            // que les fichiers concernés gardent en secours.
+            NotificationChannel(Channels.BIRTHDAYS, getString(R.string.contact_birthday_channel), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(Channels.NEW_ON_FINDAY, getString(R.string.joignables_channel), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(Channels.WEB_SENT, getString(R.string.web_sent_channel), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(Channels.AGENT, getString(R.string.agent_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        ) + listOfNotNull(
+            // Canaux sans objet selon la variante ou la version d'Android : ne pas afficher un réglage
+            // qui ne servirait jamais (CDC 22).
+            NotificationChannel(Channels.UPDATES, getString(R.string.set_update_channel), NotificationManager.IMPORTANCE_LOW)
+                .takeIf { Channels.updatesAvailable },
+            NotificationChannel(Channels.WEB_SYNC, getString(R.string.sync_channel), NotificationManager.IMPORTANCE_MIN)
+                .takeIf { Channels.webSyncVisible },
         )
         nm.createNotificationChannels(canaux)
     }
@@ -319,6 +333,23 @@ object Channels {
     const val ONGOING_CALLS = "appels_en_cours"
     const val SENDING = "envoi"
     const val BACKUP = "sauvegarde"
+    // Identifiants repris tels quels des fichiers qui créaient ces canaux à leur premier
+    // usage : Android garde les réglages de l'utilisateur par identifiant.
+    const val BIRTHDAYS = "anniversaires"
+    const val UPDATES = "mises_a_jour"
+    const val NEW_ON_FINDAY = "nouveaux_sur_finday"
+    const val WEB_SENT = "envois_web"
+    const val WEB_SYNC = "synchro_web"
+    const val AGENT = "agent_finday"
+
+    /** Mises à jour intégrées : seule la variante « direct » les propose (Distribution). */
+    val updatesAvailable: Boolean get() = BuildConfig.MISE_A_JOUR_INTEGREE
+
+    /**
+     * Synchronisation web en service de premier plan : seulement avant Android 12, où un
+     * travail « expedited » doit montrer une notification (MoteurSync.getForegroundInfo).
+     */
+    val webSyncVisible: Boolean get() = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S
 }
 
 /**

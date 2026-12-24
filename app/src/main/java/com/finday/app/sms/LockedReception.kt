@@ -17,6 +17,7 @@ import com.finday.app.Channels
 import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
+import com.finday.app.core.theme.CouleurNotification
 import com.finday.app.core.util.long
 import com.finday.app.core.util.safeQuery
 import com.finday.app.core.util.str
@@ -75,7 +76,7 @@ object LockedReception {
         )
         val n = NotificationCompat.Builder(context, Channels.MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.finday_bleu))
+            .setColor(CouleurNotification.argb(context))
             .setContentTitle(context.getString(R.string.msg_notif_new_message))
             .setContentText(context.getString(R.string.locked_message_text))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)

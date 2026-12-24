@@ -436,7 +436,7 @@ class CommandesWeb(
 
         /** Écart d'horloge toléré entre le navigateur et le téléphone. */
         const val AVANCE_MAX = 5 * 60 * 1000L
-        const val CANAL = "envois_web"
+        const val CANAL = com.finday.app.Channels.WEB_SENT
 
         /** Code de requête de l'intention d'ouverture, commun à tous les avis d'envoi (ce n'est pas un identifiant de notification). */
         const val CODE_OUVERTURE = 4200

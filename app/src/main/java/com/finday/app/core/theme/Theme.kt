@@ -33,13 +33,16 @@ import com.finday.app.core.ui.Mouvement
  * pour le thème sombre, plus lisible sur fond nuit.
  */
 enum class Accent(val key: String, val light: Color, val dark: Color) {
-    // Variantes claires légèrement assombries par rapport aux teintes de
-    // départ (#1E6FE8, #0B8577, #D2492F) : un lien ou un libellé d'accent sur
-    // le fond doit atteindre un contraste de 4,5:1 (CDC 20).
-    BLEU("bleu", Color(0xFF1C69DE), Color(0xFF5B9BFF)),
-    SARCELLE("sarcelle", Color(0xFF0A7C6F), Color(0xFF4CCDBD)),
+    // Variantes claires assombries par rapport aux teintes de départ
+    // (#1E6FE8, #0B8577, #D2492F), à teinte égale (seule la luminance Oklab
+    // baisse) : un lien ou un libellé d'accent doit atteindre 4,5:1 (CDC 20)
+    // sur le fond, sur chaque surfaceContainer et sur les conteneurs teintés
+    // (secondaryContainer, primaryContainer). À #1C69DE, #0A7C6F et #C4432B,
+    // le bouton du bandeau d'information tombait à 4,3:1 sur son conteneur.
+    BLEU("bleu", Color(0xFF1261D6), Color(0xFF5B9BFF)),
+    SARCELLE("sarcelle", Color(0xFF007367), Color(0xFF4CCDBD)),
     VIOLET("violet", Color(0xFF5E4AD6), Color(0xFFA596FF)),
-    CORAIL("corail", Color(0xFFC4432B), Color(0xFFFF8A70)),
+    CORAIL("corail", Color(0xFFB93921), Color(0xFFFF8A70)),
     ARDOISE("ardoise", Color(0xFF3F5470), Color(0xFF9DB2CF));
 
     companion object {

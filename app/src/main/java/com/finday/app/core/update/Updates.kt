@@ -60,7 +60,7 @@ object Updates {
     private const val CANAL_TEST = "test"
     private const val CLE_VERSIONS_TEST = "versions_test"
     private const val TRAVAIL = "mise-a-jour"
-    private const val CANAL = "mises_a_jour"
+    private const val CANAL = com.finday.app.Channels.UPDATES
     private const val NOTIF_ID = com.finday.app.NotificationIds.UPDATE_AVAILABLE
     private const val MEMOIRE = "mise_a_jour"
 
