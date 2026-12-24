@@ -72,6 +72,7 @@ import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.EmptyState
+import com.finday.app.core.ui.FullScreenLoader
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.rememberHaptics
@@ -89,11 +90,19 @@ import java.time.ZoneOffset
 
 /** Libellé lisible d'une heure programmée : « Aujourd'hui 20:00 », « Demain 08:00 », « lun. 14:30 ». */
 @Composable
-internal fun scheduleLabel(at: Long): String {
-    val jour = Dates.day(at, today = stringResource(R.string.common_today), yesterday = stringResource(R.string.common_yesterday))
-    val demain = LocalDate.now().plusDays(1)
-    val d = Dates.dayOf(at)
-    val libelleJour = if (d == demain) stringResource(R.string.msg_schedule_tomorrow) else jour
+internal fun scheduleLabel(at: Long): String = libelleProgramme(
+    at,
+    aujourdhui = stringResource(R.string.common_today),
+    hier = stringResource(R.string.common_yesterday),
+    demain = stringResource(R.string.msg_schedule_tomorrow),
+)
+
+/**
+ * Même libellé hors composition (avis de confirmation) : la confirmation et la bulle du
+ * message programmé doivent nommer le jour de la même façon, « Demain » compris.
+ */
+internal fun libelleProgramme(at: Long, aujourdhui: String, hier: String, demain: String): String {
+    val libelleJour = if (Dates.dayOf(at) == LocalDate.now().plusDays(1)) demain else Dates.day(at, today = aujourdhui, yesterday = hier)
     return "$libelleJour, ${Dates.time(at)}"
 }
 
@@ -320,7 +329,9 @@ fun ScheduledScreen() {
     ) { padding ->
         SheetBox(Modifier.padding(padding).padding(bottom = 6.dp).fillMaxSize()) {
             val l = liste
-            if (l != null && l.isEmpty()) {
+            if (l == null) {
+                FullScreenLoader()
+            } else if (l.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         icon = Icons.Outlined.Schedule,
@@ -330,7 +341,7 @@ fun ScheduledScreen() {
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(l.orEmpty(), key = { it.id }) { s ->
+                    items(l, key = { it.id }) { s ->
                         val nom = s.addresses.joinToString(", ") { a -> index.find(a)?.name ?: PhoneNumbers.pretty(a) }
                         Column(Modifier.animateItem().revealOnScroll()) {
                             Row(

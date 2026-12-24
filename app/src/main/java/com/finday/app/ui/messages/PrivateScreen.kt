@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
@@ -97,8 +98,10 @@ fun PrivateScreen() {
 
     LaunchedEffect(Unit) { if (!ouvert) deverrouiller() }
     // Reverrouillage au passage en arrière-plan, sauf pendant l'authentification
-    // (la saisie du code du téléphone ouvre un écran du système).
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+    // (la saisie du code du téléphone ouvre un écran du système). Le cycle de vie suivi est
+    // celui de l'application : celui de l'écran s'arrête aussi quand on ouvre une conversation
+    // privée, et le retour à la liste redemandait alors l'empreinte à chaque fois.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) {
         if (protegeable && !enAuthentification) {
             ouvert = false
             selection = emptySet()

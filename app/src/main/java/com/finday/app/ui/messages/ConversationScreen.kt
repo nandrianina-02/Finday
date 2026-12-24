@@ -284,11 +284,12 @@ fun ConversationScreen(
             onPick = { at ->
                 programmer = false
                 vm.schedule(at, simEnvoi)
-                val quand = com.finday.app.core.util.Dates.day(
+                val quand = libelleProgramme(
                     at,
-                    today = context.getString(R.string.common_today),
-                    yesterday = context.getString(R.string.common_yesterday),
-                ) + ", " + com.finday.app.core.util.Dates.time(at)
+                    aujourdhui = context.getString(R.string.common_today),
+                    hier = context.getString(R.string.common_yesterday),
+                    demain = context.getString(R.string.msg_schedule_tomorrow),
+                )
                 scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_scheduled_done, quand)) }
             },
             onDismiss = { programmer = false },
