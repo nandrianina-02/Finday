@@ -178,6 +178,32 @@ private sealed interface UssdState {
     data class Failure(val message: Int, val code: Int? = null) : UssdState
 }
 
+/**
+ * Réponse USSD arrivée après la sortie du clavier : l'état de l'écran n'existe
+ * plus et la réponse était perdue. Elle est gardée en mémoire seulement, jamais
+ * écrite ni journalisée (CDC 17), et rendue à la prochaine ouverture du clavier
+ * si elle est encore récente.
+ */
+private object ReponseUssdTardive {
+    class Attente(val code: String, val sim: Sim?, val texte: String, val recueLe: Long)
+
+    /** Au-delà, un solde ou un forfait affiché n'a plus de contexte : mieux vaut ne rien montrer. */
+    private const val VALIDITE_MS = 5 * 60 * 1000L
+
+    @Volatile private var attente: Attente? = null
+
+    fun garder(code: String, sim: Sim?, texte: String) {
+        attente = Attente(code, sim, texte, System.currentTimeMillis())
+    }
+
+    /** Rend la réponse une seule fois, puis l'oublie. */
+    fun prendre(): Attente? {
+        val a = attente ?: return null
+        attente = null
+        return a.takeIf { System.currentTimeMillis() - it.recueLe < VALIDITE_MS }
+    }
+}
+
 internal data class Suggestion(val contact: Contact, val number: String)
 
 /** Clavier téléphonique : lettre vers chiffre, pour la recherche T9. */
@@ -326,6 +352,18 @@ fun DialerScreen(number: String?) {
     }
     DisposableEffect(Unit) { onDispose { tonalites?.release() } }
 
+    // Clavier encore affiché ? Une réponse USSD arrivée après sa fermeture est
+    // gardée pour la prochaine ouverture au lieu de se perdre.
+    val ecranActif = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { ecranActif.set(false) } }
+    LaunchedEffect(Unit) {
+        ReponseUssdTardive.prendre()?.let { r ->
+            ussdCode = r.code
+            ussdSim = r.sim
+            ussd = UssdState.Response(r.texte)
+        }
+    }
+
     LaunchedEffect(ussd) {
         if (ussd == UssdState.Running) {
             delay(30_000)
@@ -369,6 +407,10 @@ fun DialerScreen(number: String?) {
             }
             ussd = UssdState.Running
             sendUssd(context, code, sim) { etat ->
+                if (etat is UssdState.Response && !ecranActif.get()) {
+                    ReponseUssdTardive.garder(code, sim, etat.text)
+                    return@sendUssd
+                }
                 // Pas de réponse lisible : c'est presque toujours un menu, que le
                 // système sait afficher. On l'ouvre au lieu d'afficher une erreur.
                 if (etat is UssdState.Failure && etat.message == R.string.call_ussd_failed) {
