@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -137,7 +137,7 @@ internal fun UpdateRow(state: UpdateState) {
                 UpdateStep.Error -> stringResource(R.string.set_update_error)
                 else -> stringResource(R.string.set_about_version, BuildConfig.VERSION_NAME)
             },
-            icon = Icons.Rounded.Refresh,
+            icon = Icons.Outlined.Refresh,
             onClick = { haptics.tap(); verifier() },
         )
         UpdateStep.Checking -> Row(

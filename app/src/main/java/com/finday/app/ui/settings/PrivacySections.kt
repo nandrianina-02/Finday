@@ -2,20 +2,20 @@ package com.finday.app.ui.settings
 
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Dialpad
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.ScreenLockPortrait
-import androidx.compose.material.icons.rounded.AppSettingsAlt
-import androidx.compose.material.icons.rounded.Sms
-import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Dialpad
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.AppSettingsAlt
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -101,7 +101,7 @@ internal fun PrivacySection() {
                 subtitle = stringResource(if (disponible) R.string.set_app_lock_text else R.string.set_app_lock_unavailable),
                 checked = s.appLock && disponible,
                 enabled = disponible,
-                icon = Icons.Rounded.Lock,
+                icon = Icons.Outlined.Lock,
                 onChange = { v -> basculerVerrou(v) },
             )
         }
@@ -121,7 +121,7 @@ internal fun PrivacySection() {
                 title = stringResource(R.string.set_notif_lockscreen),
                 subtitle = stringResource(R.string.set_notif_lockscreen_text),
                 checked = s.showOnLockScreen,
-                icon = Icons.Rounded.ScreenLockPortrait,
+                icon = Icons.Outlined.ScreenLockPortrait,
                 onChange = { v -> scope.launch { container.prefs.setShowOnLockScreen(v) } },
             )
         }
@@ -132,7 +132,7 @@ internal fun PrivacySection() {
                 title = stringResource(R.string.set_search_history),
                 subtitle = stringResource(R.string.set_search_history_text),
                 checked = s.searchHistory,
-                icon = Icons.Rounded.History,
+                icon = Icons.Outlined.History,
                 onChange = { v ->
                     scope.launch {
                         container.prefs.setSearchHistory(v)
@@ -145,7 +145,7 @@ internal fun PrivacySection() {
             // Icône comme les autres lignes de l'écran : sans elle, le titre sortait de l'alignement.
             SettingRow(
                 title = stringResource(R.string.set_search_history_clear),
-                icon = Icons.Rounded.DeleteSweep,
+                icon = Icons.Outlined.DeleteSweep,
                 onClick = {
                     scope.launch {
                         container.db.searchHistory().clear()
@@ -161,7 +161,7 @@ internal fun PrivacySection() {
                 title = stringResource(R.string.set_crash_reports),
                 subtitle = stringResource(R.string.set_crash_reports_text),
                 checked = s.crashReports,
-                icon = Icons.Rounded.BugReport,
+                icon = Icons.Outlined.BugReport,
                 onChange = { v -> scope.launch { container.prefs.setCrashReports(v) } },
             )
         }
@@ -173,7 +173,7 @@ internal fun PrivacySection() {
             SettingRow(
                 title = stringResource(R.string.set_finday_data_delete),
                 subtitle = stringResource(R.string.set_finday_data_delete_hint),
-                icon = Icons.Rounded.DeleteForever,
+                icon = Icons.Outlined.DeleteForever,
                 // Irréversible, comme la suppression du compte Internet : même couleur d'alerte.
                 danger = true,
                 onClick = { confirmeEffacement = true },
@@ -196,23 +196,23 @@ internal fun PermissionsSection() {
 
     SectionScaffold(stringResource(R.string.set_permissions)) {
         item { SectionHeader(stringResource(R.string.set_default_apps)) }
-        item { RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Rounded.Sms, com.finday.app.core.system.Roles.SMS) }
-        item { RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Rounded.Dialpad, com.finday.app.core.system.Roles.DIALER) }
+        item { RoleRow(stringResource(R.string.set_role_sms), roles.sms, roles.requestSms, Icons.Outlined.Sms, com.finday.app.core.system.Roles.SMS) }
+        item { RoleRow(stringResource(R.string.set_role_dialer), roles.dialer, roles.requestDialer, Icons.Outlined.Dialpad, com.finday.app.core.system.Roles.DIALER) }
         item { NoteText(stringResource(R.string.set_roles_independent)) }
         item {
             SettingRow(
                 title = stringResource(R.string.set_previous_app),
                 subtitle = stringResource(R.string.set_previous_app_text),
-                icon = Icons.Rounded.SwapHoriz,
+                icon = Icons.Outlined.SwapHoriz,
                 onClick = { safeStart(context, Roles.defaultAppsSettings()) },
             )
         }
         item { ListDivider() }
         item { SectionHeader(stringResource(R.string.set_permissions_section)) }
-        item { PermissionRow(Icons.Rounded.Contacts, stringResource(R.string.perm_contacts_title), stringResource(R.string.perm_contacts_text), contacts) }
+        item { PermissionRow(Icons.Outlined.Contacts, stringResource(R.string.perm_contacts_title), stringResource(R.string.perm_contacts_text), contacts) }
         item {
             PermissionRow(
-                Icons.Rounded.Call,
+                Icons.Outlined.Call,
                 stringResource(R.string.perm_calllog_title),
                 stringResource(if (journal.roleTenu) R.string.perm_calllog_text else R.string.conf_calllog_role_court),
                 journal.etat,
@@ -221,24 +221,24 @@ internal fun PermissionsSection() {
         }
         item {
             PermissionRow(
-                Icons.Rounded.Sms,
+                Icons.Outlined.Sms,
                 stringResource(R.string.perm_sms_title),
                 stringResource(if (sms.roleTenu) R.string.perm_sms_text else R.string.conf_sms_role_court),
                 sms.etat,
                 if (sms.roleTenu) null else stringResource(R.string.role_sms_action),
             )
         }
-        item { PermissionRow(Icons.Rounded.PhoneAndroid, stringResource(R.string.perm_phone_title), stringResource(R.string.perm_phone_text), telephone) }
+        item { PermissionRow(Icons.Outlined.PhoneAndroid, stringResource(R.string.perm_phone_title), stringResource(R.string.perm_phone_text), telephone) }
         if (Perms.NOTIFICATIONS.isNotEmpty()) {
             item {
-                PermissionRow(Icons.Rounded.Notifications, stringResource(R.string.perm_notifications_title), stringResource(R.string.perm_notifications_text), notifications)
+                PermissionRow(Icons.Outlined.Notifications, stringResource(R.string.perm_notifications_title), stringResource(R.string.perm_notifications_text), notifications)
             }
         }
         item { ListDivider() }
         item {
             SettingRow(
                 title = stringResource(R.string.set_android_app_settings),
-                icon = Icons.Rounded.AppSettingsAlt,
+                icon = Icons.Outlined.AppSettingsAlt,
                 onClick = { openAppSettings(context) },
             )
         }

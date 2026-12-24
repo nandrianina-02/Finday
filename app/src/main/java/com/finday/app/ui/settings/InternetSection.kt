@@ -1,6 +1,6 @@
 package com.finday.app.ui.settings
 
-import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.outlined.Computer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -29,22 +29,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.NotificationsActive
 import com.finday.app.unichat.DiagnosticNotifications
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.ScreenLockPortrait
-import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
@@ -385,7 +385,7 @@ internal fun InternetSection() {
                         Text(stringResource(R.string.internet_delete_relogin), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                         // Déconnecter ramène à l'écran de connexion : la personne se reconnecte aussitôt.
                         TextButton(onClick = { scope.launch { internet.deconnecter() } }) {
-                            Icon(Icons.Rounded.Logout, contentDescription = null)
+                            Icon(Icons.Outlined.Logout, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.internet_use_phone_relogin_action))
                         }
@@ -497,7 +497,7 @@ internal fun InternetSection() {
                 SettingRow(
                     title = stringResource(R.string.internet_archive_titre),
                     subtitle = pluralStringResource(R.plurals.internet_archive_nombre, anciennes, anciennes),
-                    icon = Icons.Rounded.DeleteSweep,
+                    icon = Icons.Outlined.DeleteSweep,
                 ) {
                     TextButton(onClick = { confirmeAnciennes = true }) { Text(stringResource(R.string.internet_archive_effacer)) }
                 }
@@ -539,7 +539,7 @@ internal fun InternetSection() {
                             onClick = { context.activite()?.let { activite -> lancer { internet.connecterGoogle(activite) } } },
                             enabled = !enCours,
                         ) {
-                            Icon(Icons.Rounded.AccountCircle, contentDescription = null)
+                            Icon(Icons.Outlined.AccountCircle, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.internet_google_continue))
                         }
@@ -570,7 +570,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.internet_sans_numero),
                         subtitle = stringResource(R.string.internet_sans_numero_hint),
-                        icon = Icons.Rounded.AccountCircle,
+                        icon = Icons.Outlined.AccountCircle,
                         onClick = { internet.continuerSansNumero() },
                     )
                 }
@@ -578,7 +578,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.internet_logout),
                         subtitle = stringResource(R.string.internet_logout_hint),
-                        icon = Icons.Rounded.Logout,
+                        icon = Icons.Outlined.Logout,
                         onClick = { confirmeDeconnexion = true },
                     )
                 }
@@ -639,7 +639,7 @@ internal fun InternetSection() {
                         } else {
                             stringResource(R.string.internet_connected_as, PhoneNumbers.pretty(e.numero))
                         },
-                        icon = Icons.Rounded.Cloud,
+                        icon = Icons.Outlined.Cloud,
                     )
                 }
                 if (e.numero.isBlank()) {
@@ -647,7 +647,7 @@ internal fun InternetSection() {
                         SettingRow(
                             title = stringResource(R.string.internet_add_number),
                             subtitle = stringResource(R.string.internet_add_number_hint),
-                            icon = Icons.Rounded.PhoneAndroid,
+                            icon = Icons.Outlined.PhoneAndroid,
                             onClick = { internet.demanderNumero() },
                         )
                     }
@@ -675,14 +675,14 @@ internal fun InternetSection() {
                                 Spacer(Modifier.height(8.dp))
                                 // Déconnecter ramène à l'écran de connexion : la personne se reconnecte aussitôt.
                                 Button(onClick = { scope.launch { internet.deconnecter() } }) {
-                                    Icon(Icons.Rounded.Logout, contentDescription = null)
+                                    Icon(Icons.Outlined.Logout, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.internet_use_phone_relogin_action))
                                 }
                             } else {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Button(onClick = { confirmeCles = true }, enabled = !enCours) {
-                                        Icon(Icons.Rounded.PhoneAndroid, contentDescription = null)
+                                        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null)
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.internet_use_phone_action))
                                     }
@@ -702,7 +702,7 @@ internal fun InternetSection() {
                                 modeDonneur = false
                                 lecteurOuvert = true
                             }) {
-                                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
+                                Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.internet_link_action))
                             }
@@ -721,7 +721,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.internet_reachable_title),
                         subtitle = pluralStringResource(R.plurals.internet_reachable_count, joignables.size, joignables.size),
-                        icon = Icons.Rounded.Contacts,
+                        icon = Icons.Outlined.Contacts,
                         // La liste elle-même : écrire ou appeler chacun par Internet.
                         onClick = { haptics.tap(); nav.joignables() },
                         trailing = {
@@ -740,7 +740,7 @@ internal fun InternetSection() {
                     SwitchRow(
                         title = stringResource(R.string.joignables_annonce_titre),
                         subtitle = stringResource(R.string.joignables_annonce_aide),
-                        icon = Icons.Rounded.PersonAdd,
+                        icon = Icons.Outlined.PersonAdd,
                         checked = annonce,
                         onChange = { v ->
                             annonce = v
@@ -753,7 +753,7 @@ internal fun InternetSection() {
                         SettingRow(
                             title = stringResource(R.string.internet_suspendue_title),
                             subtitle = stringResource(R.string.internet_suspendue_hint),
-                            icon = Icons.Rounded.Cloud,
+                            icon = Icons.Outlined.Cloud,
                         )
                     }
                 }
@@ -761,7 +761,7 @@ internal fun InternetSection() {
                     SwitchRow(
                         title = stringResource(R.string.internet_notifications),
                         subtitle = stringResource(R.string.internet_notifications_hint),
-                        icon = Icons.Rounded.Notifications,
+                        icon = Icons.Outlined.Notifications,
                         checked = notifications,
                         onChange = { v ->
                             notifications = v
@@ -774,7 +774,7 @@ internal fun InternetSection() {
                         SettingRow(
                             title = stringResource(R.string.internet_essai_titre),
                             subtitle = stringResource(if (essaiEnCours) R.string.internet_essai_en_cours else R.string.internet_essai_aide),
-                            icon = Icons.Rounded.NotificationsActive,
+                            icon = Icons.Outlined.NotificationsActive,
                             enabled = !essaiEnCours,
                             onClick = {
                                 essaiEnCours = true
@@ -791,7 +791,7 @@ internal fun InternetSection() {
                     SwitchRow(
                         title = stringResource(R.string.internet_appels_wifi),
                         subtitle = stringResource(R.string.internet_appels_wifi_hint),
-                        icon = Icons.Rounded.Wifi,
+                        icon = Icons.Outlined.Wifi,
                         checked = reglages.appelsWifiSeulement,
                         onChange = { v -> scope.launch { c.prefs.setAppelsWifiSeulement(v) } },
                     )
@@ -802,7 +802,7 @@ internal fun InternetSection() {
                         SettingRow(
                             title = stringResource(R.string.appel_plein_ecran_titre),
                             subtitle = stringResource(R.string.appel_plein_ecran_aide),
-                            icon = Icons.Rounded.ScreenLockPortrait,
+                            icon = Icons.Outlined.ScreenLockPortrait,
                             onClick = { runCatching { lanceurPleinEcran.launch(NotificationsAppel.intentionPleinEcran(context)) } },
                         )
                     }
@@ -812,7 +812,7 @@ internal fun InternetSection() {
                     SwitchRow(
                         title = stringResource(R.string.web_sync_title),
                         subtitle = stringResource(R.string.web_sync_hint),
-                        icon = Icons.Rounded.Sync,
+                        icon = Icons.Outlined.Sync,
                         checked = syncActive,
                         // Activer demande un consentement explicite ; désactiver efface les copies (CDC 17).
                         // L'effacement est confirmé comme depuis la ligne « Effacer » : c'est la même action.
@@ -850,7 +850,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.web_link_title),
                         subtitle = stringResource(if (chiffrement == EtatChiffrement.PRET) R.string.web_link_hint else R.string.web_link_unavailable),
-                        icon = Icons.Rounded.QrCodeScanner,
+                        icon = Icons.Outlined.QrCodeScanner,
                         enabled = chiffrement == EtatChiffrement.PRET,
                         // Avertir d'abord : lire le code de quelqu'un d'autre lui donnerait vos SMS.
                         onClick = { avertirLiaison = true },
@@ -879,7 +879,7 @@ internal fun InternetSection() {
                             } else {
                                 stringResource(R.string.devices_seen, com.finday.app.core.util.Dates.short(a.vuLe, yesterday = stringResource(R.string.common_yesterday)))
                             },
-                            icon = if (a.plateforme == "web") Icons.Rounded.Computer else Icons.Rounded.PhoneAndroid,
+                            icon = if (a.plateforme == "web") Icons.Outlined.Computer else Icons.Outlined.PhoneAndroid,
                             trailing = if (a.actuel) null else {
                                 { TextButton(onClick = { aDeconnecter = a }) { Text(stringResource(R.string.devices_disconnect)) } }
                             },
@@ -900,7 +900,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.web_erase_title),
                         subtitle = stringResource(R.string.web_erase_hint),
-                        icon = Icons.Rounded.DeleteSweep,
+                        icon = Icons.Outlined.DeleteSweep,
                         onClick = { confirmeEffacement = true },
                     )
                 }
@@ -918,7 +918,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.internet_logout),
                         subtitle = stringResource(R.string.internet_logout_hint),
-                        icon = Icons.Rounded.Logout,
+                        icon = Icons.Outlined.Logout,
                         onClick = { confirmeDeconnexion = true },
                     )
                 }
@@ -926,7 +926,7 @@ internal fun InternetSection() {
                     SettingRow(
                         title = stringResource(R.string.internet_delete_title),
                         subtitle = stringResource(R.string.internet_delete_hint),
-                        icon = Icons.Rounded.DeleteForever,
+                        icon = Icons.Outlined.DeleteForever,
                         danger = true,
                         onClick = { suppressionOuverte = true },
                     )
@@ -974,7 +974,7 @@ private fun NumerosDuCompte() {
                         onValueChange = { numero = it },
                         label = { Text(stringResource(R.string.internet_phone)) },
                         singleLine = true,
-                        leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, null) },
+                        leadingIcon = { Icon(Icons.Outlined.PhoneAndroid, null) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1015,7 +1015,7 @@ private fun NumerosDuCompte() {
             SettingRow(
                 title = PhoneNumbers.pretty(n),
                 subtitle = stringResource(R.string.internet_sim2_attached),
-                icon = Icons.Rounded.PhoneAndroid,
+                icon = Icons.Outlined.PhoneAndroid,
                 trailing = { TextButton(onClick = { aRetirer = n }) { Text(stringResource(R.string.internet_sim2_remove)) } },
             )
         }
@@ -1030,7 +1030,7 @@ private fun NumerosDuCompte() {
                 SettingRow(
                     title = stringResource(R.string.internet_sim2_add),
                     subtitle = if (candidat != null) PhoneNumbers.pretty(candidat) else stringResource(R.string.internet_sim2_add_hint),
-                    icon = Icons.Rounded.PhoneAndroid,
+                    icon = Icons.Outlined.PhoneAndroid,
                     onClick = {
                         if (candidat != null) c.activation.lancerSecondaire(candidat) else saisie = true
                     },
@@ -1078,7 +1078,7 @@ private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvo
                 onValueChange = { numero = it },
                 label = { Text(stringResource(R.string.internet_phone)) },
                 singleLine = true,
-                leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.PhoneAndroid, null) },
+                leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.PhoneAndroid, null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 isError = erreur != null,
                 supportingText = { Text(erreur ?: stringResource(R.string.internet_phone_hint)) },
@@ -1099,7 +1099,7 @@ private fun Connexion(enCours: Boolean, erreur: String?, libelle: String, onEnvo
                     if (numerosDeLaSim.size > 1) {
                         RadioButton(selected = numero == joli, onClick = null)
                     } else {
-                        Icon(Icons.Rounded.PhoneAndroid, contentDescription = null)
+                        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null)
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(joli, style = MaterialTheme.typography.titleMedium)

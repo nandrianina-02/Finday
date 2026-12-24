@@ -39,10 +39,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.Sms
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.WifiCalling
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.WifiCalling
 import com.finday.app.unichat.EtatCompte
 import com.finday.app.unichat.Invitation
 import androidx.compose.material.icons.rounded.Block
@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Sync
@@ -349,7 +350,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                             }
                                             IconButton(onClick = { nav.conversationWith(p.number) }) {
                                                 Icon(
-                                                    Icons.Rounded.Sms,
+                                                    Icons.Outlined.Sms,
                                                     contentDescription = stringResource(R.string.contact_send_message),
                                                     tint = MaterialTheme.colorScheme.primary,
                                                 )
@@ -372,7 +373,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                 Column(Modifier.animateItem()) {
                                     SectionHeader(stringResource(R.string.joignables_section))
                                     InfoRow(
-                                        icon = Icons.Rounded.ChatBubbleOutline,
+                                        icon = Icons.Outlined.ChatBubbleOutline,
                                         primary = stringResource(R.string.joignables_detail_message),
                                         secondary = stringResource(R.string.joignables_detail_hint),
                                         onClick = { nav.conversationWith(numeroFinday) },
@@ -381,7 +382,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                                     // Pas d'appel Internet quand l'administration a suspendu la messagerie Internet.
                                     if (internetAutorisee) {
                                         InfoRow(
-                                            icon = Icons.Rounded.WifiCalling,
+                                            icon = Icons.Outlined.WifiCalling,
                                             primary = stringResource(R.string.appel_bouton),
                                             secondary = null,
                                             onClick = { appelInternet(compteFinday.utilisateurId, d.name) },
@@ -395,7 +396,7 @@ internal fun ContactDetailContent(id: Long, embedded: Boolean, onGone: () -> Uni
                         ) {
                             item(key = "inviter") {
                                 InfoRow(
-                                    icon = Icons.Rounded.PersonAdd,
+                                    icon = Icons.Outlined.PersonAdd,
                                     primary = stringResource(R.string.internet_inviter),
                                     secondary = stringResource(R.string.internet_inviter_aide),
                                     onClick = { Invitation.partager(context) },
@@ -892,7 +893,7 @@ private fun HistoryRow(event: HistoryEvent, onClick: () -> Unit, modifier: Modif
             val recu = m.box == Box.RECEIVED
             val echec = m.box == Box.FAILED
             Apparence(
-                icon = if (recu) Icons.Rounded.Sms else Icons.Rounded.Sms,
+                icon = if (recu) Icons.Outlined.Sms else Icons.Rounded.Sms,
                 tint = if (echec) couleurs.missed else neutre,
                 title = stringResource(if (recu) R.string.contact_sms_received else R.string.contact_sms_sent),
                 detail = m.body.replace('\n', ' ').takeIf { it.isNotBlank() },

@@ -1,7 +1,7 @@
 package com.finday.app.ui.settings
 
 import com.finday.app.data.backup.AutoBackupWorker
-import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.outlined.FolderOpen
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,10 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -280,7 +280,7 @@ internal fun BackupSection() {
                     trailingIcon = {
                         IconButton(onClick = { voirMotDePasse = !voirMotDePasse }) {
                             Icon(
-                                if (voirMotDePasse) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                if (voirMotDePasse) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = stringResource(R.string.backup_password_show),
                             )
                         }
@@ -300,7 +300,7 @@ internal fun BackupSection() {
             SettingRow(
                 title = stringResource(R.string.backup_export),
                 subtitle = stringResource(R.string.backup_export_text),
-                icon = Icons.Rounded.SaveAlt,
+                icon = Icons.Outlined.SaveAlt,
                 // Les discussions Internet seules forment une sauvegarde valable, comme à la restauration.
                 enabled = !occupe && (avecSms || avecMms || avecInternet || avecAppels || avecReglages),
                 onClick = { exporter.launch("finday-${LocalDate.now()}.fdy") },
@@ -312,7 +312,7 @@ internal fun BackupSection() {
             SettingRow(
                 title = stringResource(R.string.backup_restore),
                 subtitle = stringResource(if (roles.sms) R.string.backup_restore_text else R.string.backup_restore_text_no_role),
-                icon = Icons.Rounded.Restore,
+                icon = Icons.Outlined.Restore,
                 enabled = !occupe,
                 onClick = { ouvrir.launch(arrayOf("*/*")) },
             )
@@ -348,7 +348,7 @@ internal fun BackupSection() {
             SettingRow(
                 title = stringResource(R.string.backup_auto_folder),
                 subtitle = nomDossier(s.autoBackupFolder) ?: stringResource(R.string.backup_auto_folder_none),
-                icon = Icons.Rounded.FolderOpen,
+                icon = Icons.Outlined.FolderOpen,
                 onClick = { runCatching { choisirDossier.launch(null) } },
             )
         }

@@ -18,8 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +77,7 @@ internal fun LigneComptesBloques() {
     SettingRow(
         title = stringResource(R.string.comptes_bloques_titre),
         subtitle = if (bloques.isEmpty()) stringResource(R.string.comptes_bloques_aide) else bloques.size.toString(),
-        icon = Icons.Rounded.Block,
+        icon = Icons.Outlined.Block,
         onClick = { haptics.tap(); nav.comptesBloques() },
         trailing = {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -128,14 +128,14 @@ fun ComptesBloquesScreen() {
             val liste = cartes
             when {
                 erreur -> EmptyState(
-                    icon = Icons.Rounded.CloudOff,
+                    icon = Icons.Outlined.CloudOff,
                     title = stringResource(R.string.comptes_bloques_erreur),
                     action = { TextButton(onClick = { essai++ }) { Text(stringResource(R.string.comptes_bloques_reessayer)) } },
                 )
                 liste == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.TopCenter) { FindayLoader() }
                 // Le dernier débloqué ici vide aussi la liste.
                 liste.none { it.id in bloques } -> EmptyState(
-                    icon = Icons.Rounded.Block,
+                    icon = Icons.Outlined.Block,
                     title = stringResource(R.string.comptes_bloques_vide),
                     text = stringResource(R.string.comptes_bloques_vide_texte),
                 )
