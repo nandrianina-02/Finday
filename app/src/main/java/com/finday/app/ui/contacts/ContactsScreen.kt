@@ -128,6 +128,7 @@ import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FullScreenLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SectionHeader
@@ -770,8 +771,8 @@ private fun ContactRow(
             Avatar(name = contact.name, key = contact.avatarKey(), photoUri = contact.photoUri, size = 42.dp)
             androidx.compose.animation.AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.7f),
-                exit = fadeOut(tween(120)),
+                enter = fadeIn(tween(Mouvement.BREF)) + scaleIn(tween(Mouvement.BREF), initialScale = 0.7f),
+                exit = fadeOut(tween(Mouvement.BREF)),
             ) {
                 Box(
                     Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
