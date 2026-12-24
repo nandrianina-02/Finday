@@ -189,11 +189,16 @@ class Messagerie(
     suspend fun synchroniser(delaiMs: Long = 20_000L): Boolean {
         val dejaOuvert = !arretee
         if (!dejaOuvert) demarrer()
-        val fini = withTimeoutOrNull(delaiMs) { connexion.first { it == EtatConnexion.CONNECTE } } != null
-        // Le rattrapage terminé, la file de traitement peut encore appliquer le dernier lot : on lui laisse le temps.
-        if (fini) delay(DELAI_APPLICATION)
-        if (!dejaOuvert && !maintenue) arreter()
-        return fini
+        // Refermée même si l'appelant abandonne avant la fin (le réveil Firebase coupe à 15 s) : sans
+        // ce finally, la socket restait ouverte en arrière-plan et se reconnectait indéfiniment.
+        try {
+            val fini = withTimeoutOrNull(delaiMs) { connexion.first { it == EtatConnexion.CONNECTE } } != null
+            // Le rattrapage terminé, la file de traitement peut encore appliquer le dernier lot : on lui laisse le temps.
+            if (fini) delay(DELAI_APPLICATION)
+            return fini
+        } finally {
+            if (!dejaOuvert && !maintenue) arreter()
+        }
     }
 
     private fun connecter() {
@@ -216,7 +221,8 @@ class Messagerie(
                     webSocket.close(1000, null)
                     return
                 }
-                tentative = 0
+                // Le compteur d'attente n'est remis à zéro qu'au rattrapage terminé (lot final) : un serveur
+                // qui accepte puis referme aussitôt ferait sinon reboucler la connexion toutes les secondes.
                 renvoyes = false
                 brut(webSocket, buildJsonObject { put("t", "bonjour"); put("depuis", seq?.let { JsonPrimitive(it) } ?: JsonPrimitive(null as Long?)) })
                 ping?.cancel()
@@ -281,6 +287,7 @@ class Messagerie(
                 // Un élément qui n'est pas un objet est écarté ici : il ferait échouer tout le lot.
                 appliquer((m["entrees"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList())
                 if (m.vrai("fin")) {
+                    synchronized(verrouSocket) { tentative = 0 }
                     _connexion.value = EtatConnexion.CONNECTE
                     if (!renvoyes) {
                         renvoyes = true
