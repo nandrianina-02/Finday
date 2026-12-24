@@ -152,7 +152,7 @@ internal fun MessagesSection() {
             item {
                 SettingRow(
                     title = stringResource(R.string.set_sim_for_sms),
-                    subtitle = container.sims.bySubscription(s.smsSubscriptionId)?.let { "SIM ${it.slotIndex + 1} · ${it.label}" }
+                    subtitle = container.sims.bySubscription(s.smsSubscriptionId)?.let { libelleSim(it) }
                         ?: stringResource(R.string.set_sim_ask),
                     icon = Icons.Outlined.SimCard,
                     onClick = { nav.settings(SettingsSections.SIMS) },
@@ -368,7 +368,7 @@ internal fun CallsSection() {
             item {
                 SettingRow(
                     title = stringResource(R.string.set_sim_for_calls),
-                    subtitle = container.sims.byAccountId(s.callAccountId)?.let { "SIM ${it.slotIndex + 1} · ${it.label}" }
+                    subtitle = container.sims.byAccountId(s.callAccountId)?.let { libelleSim(it) }
                         ?: stringResource(R.string.set_sim_ask),
                     icon = Icons.Outlined.SimCard,
                     onClick = { nav.settings(SettingsSections.SIMS) },
@@ -430,6 +430,11 @@ internal fun CallsSection() {
                 onChange = { v -> scope.launch { container.prefs.setUnknownSmsToSpam(v) } },
             )
         }
+        // Le refus des appels passe par l'écran d'appel de Finday : il faut le rôle Téléphone.
+        // La note suit les réglages qu'elle concerne, pas la fin de la page.
+        if (!roles.dialer) {
+            item { NoteText(stringResource(R.string.role_dialer_text)) }
+        }
         item { ListDivider() }
         item { SectionHeader(stringResource(R.string.enreg_set_section)) }
         item {
@@ -458,10 +463,6 @@ internal fun CallsSection() {
             )
         }
         item { NoteText(stringResource(R.string.enreg_set_auto_note)) }
-        // Le refus des appels passe par l'écran d'appel de Finday : il faut le rôle Téléphone.
-        if (!roles.dialer) {
-            item { NoteText(stringResource(R.string.role_dialer_text)) }
-        }
     }
 }
 
@@ -473,6 +474,11 @@ private fun nomDossierEnregistrements(uri: String): String? {
         id.substringAfter(':', id).ifBlank { id }
     }.getOrNull()
 }
+
+/** « SIM 1 · Orange » : le mot SIM et son emplacement passent par les textes traduits (CDC 15). */
+@Composable
+private fun libelleSim(sim: com.finday.app.data.sim.Sim): String =
+    stringResource(R.string.sim_slot, sim.slotIndex + 1) + " · " + sim.label
 
 /** Cartes SIM et SIM préférées (CDC 9). */
 @Composable
@@ -515,7 +521,7 @@ internal fun SimsSection() {
         sims.forEach { sim ->
             item(key = "sim-${sim.subscriptionId}") {
                 SettingRow(
-                    title = "SIM ${sim.slotIndex + 1} · ${sim.label}",
+                    title = libelleSim(sim),
                     subtitle = sim.carrier.takeIf { it.isNotBlank() && it != sim.label },
                     trailing = {
                         Icon(
@@ -542,7 +548,7 @@ internal fun SimsSection() {
         sims.forEach { sim ->
             item(key = "sms-${sim.subscriptionId}") {
                 RadioRow(
-                    label = "SIM ${sim.slotIndex + 1} · ${sim.label}",
+                    label = libelleSim(sim),
                     selected = s.smsSubscriptionId == sim.subscriptionId,
                     onClick = { scope.launch { container.prefs.setSmsSubscriptionId(sim.subscriptionId) } },
                 )
@@ -561,7 +567,7 @@ internal fun SimsSection() {
             item(key = "appel-${sim.subscriptionId}") {
                 // Sans compte téléphonique associé, Android ne permet pas de forcer cette SIM (CDC 9).
                 RadioRow(
-                    label = "SIM ${sim.slotIndex + 1} · ${sim.label}",
+                    label = libelleSim(sim),
                     selected = sim.accountId != null && s.callAccountId == sim.accountId,
                     enabled = sim.account != null,
                     subtitle = if (sim.account == null) stringResource(R.string.set_sim_not_selectable) else null,

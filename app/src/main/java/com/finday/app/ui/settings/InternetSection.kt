@@ -340,11 +340,11 @@ internal fun InternetSection() {
                         )
                     }
                 } else {
-                    TextButton(onClick = { diagnostic = null }) { Text(stringResource(android.R.string.ok)) }
+                    TextButton(onClick = { diagnostic = null }) { Text(stringResource(R.string.common_ok)) }
                 }
             },
             dismissButton = if (reglage != null) {
-                { TextButton(onClick = { diagnostic = null }) { Text(stringResource(android.R.string.cancel)) } }
+                { TextButton(onClick = { diagnostic = null }) { Text(stringResource(R.string.common_cancel)) } }
             } else {
                 null
             },
@@ -620,7 +620,7 @@ internal fun InternetSection() {
             }
             is EtatCompte.NomRequis -> if (activationEnCours) {
                 item {
-                    Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         FindayLoader(size = 22.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(stringResource(R.string.internet_activating), style = MaterialTheme.typography.bodyMedium)
@@ -710,9 +710,9 @@ internal fun InternetSection() {
                     }
                 } else if (chiffrement == EtatChiffrement.PREPARATION) {
                     item {
-                        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             FindayLoader(size = 22.dp)
-                            Spacer(Modifier.padding(start = 12.dp))
+                            Spacer(Modifier.width(12.dp))
                             Text(stringResource(R.string.internet_preparing), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -815,7 +815,8 @@ internal fun InternetSection() {
                         icon = Icons.Outlined.Sync,
                         checked = syncActive,
                         // Activer demande un consentement explicite ; désactiver efface les copies (CDC 17).
-                        onChange = { v -> if (v) consentement = true else scope.launch { effacementEchoue = !c.sync.desactiver() } },
+                        // L'effacement est confirmé comme depuis la ligne « Effacer » : c'est la même action.
+                        onChange = { v -> if (v) consentement = true else confirmeEffacement = true },
                     )
                 }
                 if (syncActive) {
@@ -833,7 +834,7 @@ internal fun InternetSection() {
                             EtatSync.EN_COURS -> stringResource(R.string.web_state_en_cours)
                             else -> stringResource(R.string.web_state_a_jour)
                         }
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (etatSync == EtatSync.EN_COURS) {
                                 FindayLoader(size = 18.dp)
                                 Spacer(Modifier.width(12.dp))

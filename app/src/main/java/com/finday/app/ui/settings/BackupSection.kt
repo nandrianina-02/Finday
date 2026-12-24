@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Restore
@@ -157,6 +159,8 @@ internal fun BackupSection() {
                 compteRendu = buildString {
                     append(String.format(msgExport, r.sms, r.calls))
                     if (r.mms > 0) append("\n").append(String.format(msgMmsExport, r.mms))
+                    // Le compte rendu nommait les MMS mais taisait les messages Internet, pourtant sauvegardés.
+                    if (r.internet > 0) append("\n").append(String.format(msgInternetExport, r.internet))
                     if (r.smsSkipped) append("\n").append(msgSmsSautes)
                     if (r.callsSkipped) append("\n").append(msgAppelsSautes)
                 }
@@ -193,6 +197,9 @@ internal fun BackupSection() {
                                 append(String.format(msgRestaure, rep.smsAdded, rep.callsAdded, rep.smsDuplicates + rep.callsDuplicates))
                                 if (rep.mmsAdded > 0 || rep.mmsDuplicates > 0) {
                                     append("\n").append(String.format(msgMmsRestaure, rep.mmsAdded, rep.mmsDuplicates))
+                                }
+                                if (rep.internetAdded > 0 || rep.internetDuplicates > 0) {
+                                    append("\n").append(String.format(msgInternetRestaure, rep.internetAdded, rep.internetDuplicates))
                                 }
                                 if (rep.smsNeedsRole) append("\n").append(msgSmsRole)
                                 if (rep.callsNeedPermission) append("\n").append(msgAppelsPerm)
@@ -294,7 +301,8 @@ internal fun BackupSection() {
                 title = stringResource(R.string.backup_export),
                 subtitle = stringResource(R.string.backup_export_text),
                 icon = Icons.Outlined.SaveAlt,
-                enabled = !occupe && (avecSms || avecMms || avecAppels || avecReglages),
+                // Les discussions Internet seules forment une sauvegarde valable, comme à la restauration.
+                enabled = !occupe && (avecSms || avecMms || avecInternet || avecAppels || avecReglages),
                 onClick = { exporter.launch("finday-${LocalDate.now()}.fdy") },
             )
         }
@@ -450,7 +458,8 @@ private fun RestoreDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_restore), modifier = Modifier.semantics { heading() }) },
         text = {
-            Column {
+            // Défilable : mot de passe, cinq cases et deux modes dépassent l'écran d'un petit téléphone.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (summary.encrypted) {
                     Text(stringResource(R.string.backup_file_encrypted), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(

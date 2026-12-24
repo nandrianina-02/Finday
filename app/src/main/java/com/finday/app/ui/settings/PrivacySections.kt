@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
@@ -140,8 +141,10 @@ internal fun PrivacySection() {
             )
         }
         item {
+            // Icône comme les autres lignes de l'écran : sans elle, le titre sortait de l'alignement.
             SettingRow(
                 title = stringResource(R.string.set_search_history_clear),
+                icon = Icons.Outlined.DeleteSweep,
                 onClick = {
                     scope.launch {
                         container.db.searchHistory().clear()
@@ -170,6 +173,8 @@ internal fun PrivacySection() {
                 title = stringResource(R.string.set_finday_data_delete),
                 subtitle = stringResource(R.string.set_finday_data_delete_hint),
                 icon = Icons.Outlined.DeleteForever,
+                // Irréversible, comme la suppression du compte Internet : même couleur d'alerte.
+                danger = true,
                 onClick = { confirmeEffacement = true },
             )
         }
