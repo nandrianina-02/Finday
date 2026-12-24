@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Attente laissée aux travaux du compte pour s'achever à la fermeture, avant de renoncer à fermer la base. */
+/** Attente laissée aux travaux du compte pour s'achever à la fermeture, avant de fermer la file des trames. */
 private const val DELAI_ARRET = 5_000L
 
 /**
