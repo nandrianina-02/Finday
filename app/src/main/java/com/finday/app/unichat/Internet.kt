@@ -2,6 +2,8 @@ package com.finday.app.unichat
 
 import android.app.Activity
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.UserManager
 import com.finday.app.R
 import com.finday.app.core.log.Journal
@@ -1650,6 +1652,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
      */
     fun demarrer() {
         premierPlan = true
+        suivreReseau()
         reprendre()
         if (!connecte()) return
         val ouvert = espace.value
@@ -1668,10 +1671,51 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     fun arreter() {
         premierPlan = false
+        oublierReseau()
         // Un appel en cours garde la connexion : l'écran d'appel recouvre l'écran principal,
         // qui passe en arrière-plan sans que l'appel doive s'interrompre.
         if (maintiensAppel.get() > 0) return
         espace.value?.messagerie?.arreter()
+    }
+
+    /**
+     * Branché par le conteneur : une commande du web attend peut-être ce téléphone (FINDAY.md
+     * section 15). Doit seulement lancer la lecture ailleurs : appelé depuis la file des trames.
+     */
+    @Volatile
+    var surCommandesWeb: (() -> Unit)? = null
+
+    /**
+     * Vérifie tout de suite la connexion temps réel (Messagerie.sonder) : réveil Firebase reçu alors
+     * que Finday est ouverte, réseau changé. Une connexion à demi fermée n'attend plus le maintien suivant.
+     */
+    fun sonder() {
+        espace.value?.messagerie?.sonder()
+    }
+
+    /** Réseau par défaut suivi tant que Finday est visible ; touché seulement depuis le fil principal (onResume, onStop). */
+    private var rappelReseau: ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * Wi-Fi perdu, données mobiles reprises, box redémarrée : la socket ouverte sur l'ancien réseau
+     * ne reçoit plus rien et rien ne le signale. Chaque réseau disponible fait sonder la connexion ;
+     * une reconnexion en attente part aussitôt au lieu d'attendre son délai croissant.
+     */
+    private fun suivreReseau() {
+        if (rappelReseau != null) return
+        val cm = contexte.getSystemService(ConnectivityManager::class.java) ?: return
+        val rappel = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                runCatching { sonder() }
+            }
+        }
+        if (runCatching { cm.registerDefaultNetworkCallback(rappel) }.isSuccess) rappelReseau = rappel
+    }
+
+    private fun oublierReseau() {
+        val r = rappelReseau ?: return
+        rappelReseau = null
+        runCatching { contexte.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(r) }
     }
 
     /** Appels en cours (sortant ou entrant) qui exigent la connexion temps réel. */
@@ -2018,6 +2062,9 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             }
             // Un blocage posé ailleurs (web, autre téléphone) s'applique tout de suite ici.
             e.messagerie.surBlocage = { personne, bloque -> blocages.appliquer(personne, bloque) }
+            // Commandes du web : sur l'avis du serveur, et au rattrapage d'une connexion de Finday ouverte.
+            // Une connexion brève de réveil Firebase n'en lit pas : son réveil de commande s'en charge.
+            e.messagerie.surCommandesWeb = { avis -> if (avis || premierPlan) this@Internet.surCommandesWeb?.invoke() }
             // Réveil : clés locales tenues pour prêtes, vérification auprès du serveur après la synchronisation.
             if (rapide && e.preparerLocal()) {
                 _chiffrement.value = e.chiffrement.value

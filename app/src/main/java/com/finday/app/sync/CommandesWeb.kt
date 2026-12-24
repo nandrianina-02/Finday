@@ -96,6 +96,16 @@ class CommandesWeb(
     }
 
     /**
+     * Avis du serveur par la connexion temps réel, ou connexion rouverte Finday ouverte (FINDAY.md
+     * section 15) : lecture aussitôt, sans le délai d'une minute de [surReprise]. Le verrou de
+     * [executer] range derrière une lecture déjà en cours (réveil Firebase arrivé en même temps),
+     * et une commande déjà vue n'est jamais rejouée.
+     */
+    fun surAvis() {
+        scope.launch { runCatching { executer() } }
+    }
+
+    /**
      * Lit les commandes en attente et les exécute dans l'ordre. Rend le nombre
      * de commandes réussies. Rien n'est lu si la synchronisation web n'est
      * pas active : l'utilisateur n'a pas consenti à ce que le web commande

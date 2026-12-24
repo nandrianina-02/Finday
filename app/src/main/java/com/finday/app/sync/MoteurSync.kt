@@ -155,6 +155,15 @@ class MoteurSync(
 
     private val _phase = MutableStateFlow(Phase.RIEN)
 
+    /**
+     * Vrai si la dernière passe a échoué (réseau coupé en route, serveur indisponible) : elle est à
+     * reprendre. Remis à faux au début de chaque passe : une passe sautée (synchronisation éteinte,
+     * quota) ne fait pas reprendre un ancien échec.
+     */
+    @Volatile
+    var derniereEnErreur = false
+        private set
+
     /** État à montrer à l'utilisateur, déduit en direct des réglages, de la configuration et de la dernière passe. */
     val etat: Flow<EtatSync> = combine(
         service.syncActive,
@@ -220,6 +229,9 @@ class MoteurSync(
                             .collect {
                                 val r = passer()
                                 if (r.reste > 0 && r.envoyes > 0) demander(DELAI_SUITE)
+                                // Passe échouée (réseau perdu en route) : sans reprise, le web ne voyait ce changement
+                                // qu'au suivant, parfois des heures plus tard. Le travail rapide attend le réseau, puis réessaie.
+                                if (derniereEnErreur) declencher(context)
                                 // Une courte pause regroupe les rafales (synchronisation des contacts par Google,
                                 // série de SMS) en une seule passe suivante, sans retarder le web de plus de quelques secondes.
                                 delay(PAUSE_ENTRE_PASSES)
@@ -349,16 +361,19 @@ class MoteurSync(
      * date ni le nombre de messages du fil ne bougent.
      */
     suspend fun passer(complete: Boolean = false): ResultatPasse = verrou.withLock {
+        derniereEnErreur = false
         try {
             passerInterne(complete)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ArretPasse) {
             _phase.value = e.phase
+            derniereEnErreur = e.phase == Phase.ERREUR
             ResultatPasse.VIDE
         } catch (e: Exception) {
             Journal.event("sync_web", e.javaClass.simpleName)
             _phase.value = Phase.ERREUR
+            derniereEnErreur = true
             ResultatPasse.VIDE
         }
     }
@@ -794,7 +809,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         var r = ResultatPasse.VIDE
         if (inputData.getBoolean(CONTENU, false)) {
             // Finday ouverte, les observateurs ont déjà vu le même changement : une seconde passe ne servirait à rien.
-            if (!sync.observateursActifs) r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+            if (!sync.observateursActifs) {
+                r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
+                // Échec en route : le travail rapide, qui sait réessayer, reprend ce changement.
+                if (sync.derniereEnErreur) MoteurSync.declencher(applicationContext)
+            }
             // Réarmé à la suite de celui-ci (APPEND_OR_REPLACE) : KEEP verrait ce travail encore en cours et ne ferait rien.
             MoteurSync.armerDeclencheurs(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
         } else if (inputData.getBoolean(RAPIDE, false)) {
@@ -806,6 +825,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 r = runCatching { sync.passer() }.getOrDefault(ResultatPasse.VIDE)
                 if (MoteurSync.demandeLe <= vue) break
             }
+            // Échec en route (réseau perdu, serveur indisponible) : WorkManager reprend avec un délai croissant
+            // (30 s, 1 min, 2 min…), borné. Avant, le changement n'atteignait le web qu'au suivant, ou six heures plus tard.
+            if (sync.derniereEnErreur && runAttemptCount < REPRISES_MAX) return Result.retry()
         } else {
             // Passe périodique (et suite d'un envoi initial) : relecture complète, filet des changements sans signature.
             r = runCatching { sync.passer(complete = true) }.getOrDefault(ResultatPasse.VIDE)
@@ -837,6 +859,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         const val RAPIDE = "rapide"
         const val CONTENU = "contenu"
         private const val PASSES_RAPIDES_MAX = 3
+        private const val REPRISES_MAX = 4
         private const val REGROUPEMENT_RAPIDE = 2_000L
         private const val CANAL = com.finday.app.Channels.WEB_SYNC
         private const val NOTIF_ID = com.finday.app.NotificationIds.WEB_SYNC

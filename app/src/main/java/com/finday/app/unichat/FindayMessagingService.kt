@@ -64,8 +64,12 @@ class FindayMessagingService : FirebaseMessagingService() {
      */
     private fun messageRecu(donnees: Map<String, String>) {
         val internet = applicationContext.app.internet
-        // Au premier plan, le temps réel reçoit déjà le message : une notification ferait doublon.
-        if (internet.auPremierPlan) return
+        // Au premier plan, le temps réel reçoit déjà le message : une notification ferait doublon. Le
+        // réveil prouve pourtant qu'il y a du neuf : la connexion est sondée, au cas où elle serait morte.
+        if (internet.auPremierPlan) {
+            internet.sonder()
+            return
+        }
         Journal.event("internet_reveil", "")
         val conversation = donnees["conversation"].orEmpty()
         val de = donnees["de"].orEmpty()
@@ -91,7 +95,10 @@ class FindayMessagingService : FirebaseMessagingService() {
     private fun actionRecue() {
         val internet = applicationContext.app.internet
         // Au premier plan, la réaction s'affiche déjà sur le message.
-        if (internet.auPremierPlan) return
+        if (internet.auPremierPlan) {
+            internet.sonder()
+            return
+        }
         Journal.event("internet_reveil", "action")
         val recus = runBlocking { withTimeoutOrNull(DELAI_SYNCHRO) { internet.synchroniser(rapide = true) } }
         if (!recus.isNullOrEmpty()) notifier(recus)
@@ -166,8 +173,11 @@ class FindayMessagingService : FirebaseMessagingService() {
      */
     private fun appelRecu() {
         val c = applicationContext.app
-        // Au premier plan, le temps réel livre déjà l'offre.
-        if (c.internet.auPremierPlan) return
+        // Au premier plan, le temps réel livre déjà l'offre ; une connexion morte la perdrait : elle est sondée.
+        if (c.internet.auPremierPlan) {
+            c.internet.sonder()
+            return
+        }
         Journal.event("internet_reveil", "appel")
         // Le gestionnaire d'appels est créé avec le conteneur : il est déjà branché quand l'offre arrive.
         // Clés locales sans vérification préalable : la sonnerie n'attend pas les allers-retours au serveur.

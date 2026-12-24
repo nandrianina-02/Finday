@@ -79,6 +79,8 @@ class AppContainer(val context: Context) {
         // l'effacement partant après coup avec le jeton de la session close.
         internet.aLaDeconnexion = { sync.arreter() }
         internet.apresDeconnexion = { autorisation -> sync.effacerApresDeconnexion(autorisation) }
+        // Commande du web signalée par la connexion temps réel : exécutée sans attendre le réveil Firebase.
+        internet.surCommandesWeb = { commandes.surAvis() }
         // Messagerie Internet suspendue par l'administration d'UniChat : les envois passent par SMS.
         scope.launch { findayWeb.config.collect { internet.autoriserMessagerie(it.messagerieInternet) } }
         // Session fermée pendant l'exécution : l'index et les réglages de la synchronisation appartenaient à ce compte.

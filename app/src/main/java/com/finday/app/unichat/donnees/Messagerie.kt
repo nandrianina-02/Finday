@@ -56,6 +56,12 @@ private val CONTENUS_EN_CLAIR = setOf("message", "reaction", "suppression", "mod
 /** Code de fermeture : la session de l'appareil n'est plus valable (FERMETURE_SESSION). */
 private const val FERMETURE_SESSION = 4001
 private const val INTERVALLE_PING = 25_000L
+private const val PING = """{"t":"ping"}"""
+/** Après un changement de réseau ou un réveil, un maintien sans réponse dans ce délai signe une connexion morte. */
+private const val DELAI_SONDE = 5_000L
+
+/** Horloge monotone en millisecondes : un réglage de l'heure du téléphone ne fausse pas les délais de la connexion. */
+private fun horlogeMonotone(): Long = System.nanoTime() / 1_000_000L
 /** Réglage local (table reglages de la base, hors sauvegarde) des accusés de lecture qui n'ont pas pu partir. */
 private const val CLE_LUS_EN_ATTENTE = "lusEnAttente"
 /** Trames d'accusé gardées au plus ; chacune couvre jusqu'à 500 messages d'un auteur. */
@@ -113,6 +119,11 @@ class Messagerie(
     private var ping: Job? = null
     private var accuse: Job? = null
     private var reconnexion: Job? = null
+    private var sonde: Job? = null
+
+    /** Dernière trame reçue sur la socket courante (horloge monotone) ; la réponse au maintien en est une. */
+    @Volatile
+    private var dernierSigne = 0L
     /** Un envoi en route (message ou action) : ses rechiffrements, et comment le refaire pour d'autres comptes. */
     private class Envoi(var tentatives: Int, val relancer: suspend (List<String>?) -> Unit)
     private val envois = ConcurrentHashMap<String, Envoi>()
@@ -183,6 +194,8 @@ class Messagerie(
             reconnexion = null
             ping?.cancel()
             ping = null
+            sonde?.cancel()
+            sonde = null
             socket = ws
             ws = null
             _connexion.value = EtatConnexion.HORS_LIGNE
@@ -236,13 +249,25 @@ class Messagerie(
                 // Le compteur d'attente n'est remis à zéro qu'au rattrapage terminé (lot final) : un serveur
                 // qui accepte puis referme aussitôt ferait sinon reboucler la connexion toutes les secondes.
                 renvoyes = false
+                dernierSigne = horlogeMonotone()
                 brut(webSocket, buildJsonObject { put("t", "bonjour"); put("depuis", seq?.let { JsonPrimitive(it) } ?: JsonPrimitive(null as Long?)) })
                 ping?.cancel()
                 // Maintien de connexion : le serveur répond sans se réveiller.
                 ping = portee.launch {
+                    var envoyeLe = 0L
                     while (isActive) {
                         delay(INTERVALLE_PING)
-                        webSocket.send("""{"t":"ping"}""")
+                        // Aucune trame depuis le maintien précédent, pas même sa réponse : la connexion est à
+                        // demi fermée (réseau changé, box redémarrée, sortie de veille). OkHttp ne surveille
+                        // aucun délai de lecture sur une WebSocket et ne s'en apercevait qu'au bout de plusieurs
+                        // minutes, messages et appels perdus de vue. cancel() la fait échouer, la reconnexion suit.
+                        if (envoyeLe > 0L && dernierSigne < envoyeLe) {
+                            Journal.event("internet_temps_reel", "connexion_muette")
+                            webSocket.cancel()
+                            break
+                        }
+                        envoyeLe = horlogeMonotone()
+                        webSocket.send(PING)
                     }
                 }
             }
@@ -251,6 +276,7 @@ class Messagerie(
         override fun onMessage(webSocket: WebSocket, text: String) {
             // Une socket qui n'est plus la courante ne doit rien appliquer.
             if (ws !== webSocket) return
+            dernierSigne = horlogeMonotone()
             runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { file.trySend(it) }
         }
 
@@ -270,6 +296,8 @@ class Messagerie(
             ws = null
             ping?.cancel()
             ping = null
+            sonde?.cancel()
+            sonde = null
             if (arretee) return
             _connexion.value = EtatConnexion.HORS_LIGNE
             // Un code 4001 n'efface rien : la reconnexion ci-dessous vérifie la session, et seule une
@@ -280,13 +308,47 @@ class Messagerie(
             reconnexion?.cancel()
             reconnexion = portee.launch {
                 delay(delai)
-                // Un échec d'ouverture ne dit pas pourquoi : on vérifie d'abord la session.
-                if (!sessionValide()) {
-                    surSessionFermee()
-                    return@launch
+                relancer()
+            }
+        }
+    }
+
+    private suspend fun relancer() {
+        // Un échec d'ouverture ne dit pas pourquoi : on vérifie d'abord la session.
+        if (!sessionValide()) {
+            surSessionFermee()
+            return
+        }
+        // connecter() revérifie sous le verrou : un arrêt pendant l'attente l'emporte.
+        connecter()
+    }
+
+    /**
+     * Réseau changé ou retrouvé, réveil Firebase alors que Finday est ouverte : la connexion est
+     * vérifiée tout de suite. Sans socket (reconnexion qui attend son délai croissant, jusqu'à 30 s),
+     * elle repart aussitôt. Avec une socket à jour, un maintien doit recevoir sa réponse en quelques
+     * secondes ; sinon elle est coupée et rouverte, et le rattrapage du journal livre ce qui manquait.
+     */
+    fun sonder() {
+        synchronized(verrouSocket) {
+            if (arretee) return
+            val socket = ws
+            if (socket == null) {
+                tentative = 0
+                reconnexion?.cancel()
+                reconnexion = portee.launch { relancer() }
+                return
+            }
+            // Ouverture ou rattrapage en cours : le délai d'ouverture d'OkHttp et le lot final en décident.
+            if (_connexion.value != EtatConnexion.CONNECTE || sonde?.isActive == true) return
+            val envoyeLe = horlogeMonotone()
+            if (!socket.send(PING)) return
+            sonde = portee.launch {
+                delay(DELAI_SONDE)
+                if (ws === socket && dernierSigne < envoyeLe) {
+                    Journal.event("internet_temps_reel", "sonde_sans_reponse")
+                    socket.cancel()
                 }
-                // connecter() revérifie sous le verrou : un arrêt pendant l'attente l'emporte.
-                connecter()
             }
         }
     }
@@ -303,6 +365,8 @@ class Messagerie(
                     _connexion.value = EtatConnexion.CONNECTE
                     if (!renvoyes) {
                         renvoyes = true
+                        // Une commande du web a pu arriver pendant la coupure, son réveil Firebase avec elle.
+                        surCommandesWeb?.invoke(false)
                         portee.launch { base.enAttente(moi).forEach { expedier(it) } }
                         for ((conversation, preference) in preferencesEnAttente) {
                             if (envoyerPreference(conversation, preference)) preferencesEnAttente.remove(conversation, preference)
@@ -326,6 +390,8 @@ class Messagerie(
                 }
             }
             "presence" -> _presences.update { it + (m.texte("de") to Presence(m.vrai("enLigne"), m.entier("vuLe"))) }
+            // Une commande du web attend ce téléphone (FINDAY.md section 15) : un serveur plus ancien ne l'envoie pas.
+            "finday_attente" -> surCommandesWeb?.invoke(true)
         }
     }
 
@@ -775,6 +841,13 @@ class Messagerie(
      */
     @Volatile
     var surBlocage: ((String, Boolean) -> Unit)? = null
+
+    /**
+     * Branché par le compte : une commande du web attend peut-être. Vrai sur l'avis du serveur,
+     * faux au rattrapage d'une connexion (ouverte ou rouverte). Ne doit que poster le travail ailleurs.
+     */
+    @Volatile
+    var surCommandesWeb: ((Boolean) -> Unit)? = null
 
     /** Envoie un message de signalisation d'appel, chiffré pour chaque appareil du correspondant. Faux s'il n'a pas pu partir. */
     suspend fun envoyerAppel(conversation: String, contenu: JsonObject, urgence: String? = null): Boolean =
