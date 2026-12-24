@@ -253,7 +253,10 @@ class FindayInCallService : InCallService() {
      * une application, c'est l'approximation retenue.
      */
     private fun startRinging(info: CallInfo) {
-        if (sonnerie?.isPlaying == true || boucle != null) return
+        // Déjà en cours, sonnerie ou vibration seule : update() est rappelé à chaque changement de
+        // détail de l'appel. Tester seulement « en lecture » relançait la vibration à chaque fois en
+        // mode vibreur, et pouvait créer une seconde sonnerie qu'aucun arrêt ne retrouvait.
+        if (sonnerie != null || vibreur != null || boucle != null) return
         if (info.id == sonnerieCoupeePour) return
         val audio = getSystemService(AudioManager::class.java) ?: return
         val nm = getSystemService(NotificationManager::class.java)
