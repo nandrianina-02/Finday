@@ -39,7 +39,7 @@ enum class Accent(val key: String, val light: Color, val dark: Color) {
     // sur le fond, sur chaque surfaceContainer et sur les conteneurs teintés
     // (secondaryContainer, primaryContainer). À #1C69DE, #0A7C6F et #C4432B,
     // le bouton du bandeau d'information tombait à 4,3:1 sur son conteneur.
-    BLEU("bleu", Color(0xFF1261D6), Color(0xFF5B9BFF)),
+    BLEU("bleu", Color(0xFF1261D6), Color(0xFF6AA4FF)),
     SARCELLE("sarcelle", Color(0xFF007367), Color(0xFF4CCDBD)),
     VIOLET("violet", Color(0xFF5E4AD6), Color(0xFFA596FF)),
     CORAIL("corail", Color(0xFFB93921), Color(0xFFFF8A70)),
