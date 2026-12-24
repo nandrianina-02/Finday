@@ -49,10 +49,19 @@ class ServiceAppel : Service() {
     private var eveil: PowerManager.WakeLock? = null
     /** Notification publiée sans premier plan (refusé par Android) : à retirer à la fin du service. */
     private var publieeHorsPremierPlan = false
+    /**
+     * Dernier démarrage reçu. L'arrêt à la fin d'un appel passe par stopSelf(dernierDemarrage) :
+     * si un nouvel appel a demandé le service entre-temps, son numéro de démarrage est plus
+     * récent et Android garde le service, qui lui doit encore startForeground. Un stopSelf()
+     * sans numéro l'aurait détruit avant, et Android aurait fait planter Finday
+     * (ForegroundServiceDidNotStartInTimeException).
+     */
+    private var dernierDemarrage = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        dernierDemarrage = startId
         if (intent?.action == ACTION_RACCROCHER) {
             app.appels.raccrocher()
             return START_NOT_STICKY
@@ -68,7 +77,12 @@ class ServiceAppel : Service() {
         if (suivi == null) {
             suivi = portee.launch {
                 app.appels.appel.collect { a ->
-                    if (a == null) stopSelf() else afficher(a)
+                    if (a == null) {
+                        // Un démarrage encore en route (nouvel appel) arrêtera ou gardera le service lui-même.
+                        if (!demarrageEnCours()) stopSelf(dernierDemarrage)
+                    } else {
+                        afficher(a)
+                    }
                 }
             }
         }
@@ -238,6 +252,9 @@ class ServiceAppel : Service() {
             }
             contexte.stopService(Intent(contexte, ServiceAppel::class.java))
         }
+
+        /** Vrai tant qu'un démarrage demandé n'a pas encore appelé startForeground. */
+        private fun demarrageEnCours(): Boolean = synchronized(verrou) { demarragesEnAttente > 0 }
 
         /** Un démarrage a abouti (startForeground appelé) ; vrai s'il faut maintenant s'arrêter. */
         private fun demarrageAbouti(): Boolean = synchronized(verrou) {
