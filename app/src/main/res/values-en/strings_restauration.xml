@@ -70,7 +70,7 @@
     <string name="restau_echec_drive">Google Drive rejected the last backup. Check the free space in your Google account.</string>
     <string name="restau_echec_code">The recovery code can no longer be read on this phone. Turn the backup off and on again to create a new one.</string>
     <string name="restau_echec_autre_telephone">Another phone now backs up your chats. Backup has stopped on this one.</string>
-    <string name="restau_erreur_api_desactivee">The Google Drive API is not enabled in Finday\'s Google project. Enable it in the Google Cloud console (UniChat project), then try again a few minutes later.</string>
+    <string name="restau_erreur_api_desactivee">The Google Drive API is not enabled in Finday\'s Google project. Enable it in the Google Cloud console, then try again a few minutes later.</string>
 
     <!-- 6-digit code and server recovery vault -->
     <string name="restau_choisir_titre">Backup code</string>
