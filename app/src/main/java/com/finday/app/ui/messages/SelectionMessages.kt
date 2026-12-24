@@ -1,5 +1,6 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.Mouvement
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -76,7 +77,7 @@ internal fun BarreSelectionMessages(
         },
         title = {
             // Le compte change en fondu ; TalkBack l'annonce à chaque ajout ou retrait.
-            AnimatedContent(nombre, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "nombre") { n ->
+            AnimatedContent(nombre, transitionSpec = { fadeIn(tween(Mouvement.BREF)) togetherWith fadeOut(tween(Mouvement.BREF)) }, label = "nombre") { n ->
                 Text(
                     stringResource(R.string.common_selected, n),
                     modifier = Modifier.semantics {

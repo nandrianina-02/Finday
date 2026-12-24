@@ -1,5 +1,6 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.theme.ChatAccent
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.activity.compose.BackHandler
@@ -489,7 +490,7 @@ fun ConversationScreen(
               recherche != null -> BARRE_RECHERCHE
               else -> BARRE_NORMALE
           }
-          AnimatedContent(modeBarre, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "barre") { mode ->
+          AnimatedContent(modeBarre, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(Mouvement.BREF)) }, label = "barre") { mode ->
           if (mode == BARRE_SELECTION) {
             val texteChoisi = texteSelection(messagesChoisis)
             val seul = messagesChoisis.singleOrNull()

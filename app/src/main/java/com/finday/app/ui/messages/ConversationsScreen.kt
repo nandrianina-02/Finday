@@ -1,5 +1,6 @@
 package com.finday.app.ui.messages
 
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.rememberEtatBoutonFlottant
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.finday.app.core.ui.revealOnScroll
@@ -148,7 +149,7 @@ fun ConversationsScreen() {
             AnimatedContent(
                 targetState = ouverte,
                 transitionSpec = {
-                    (fadeIn(tween(220, 60)) + slideInHorizontally(tween(280)) { it / 16 }) togetherWith fadeOut(tween(120))
+                    (fadeIn(tween(220, 60)) + slideInHorizontally(tween(280)) { it / 16 }) togetherWith fadeOut(tween(Mouvement.BREF))
                 },
                 label = "conversation",
             ) { t ->
@@ -253,7 +254,7 @@ private fun ConversationListPane(opened: Long?, onOpen: (Conversation) -> Unit) 
         topBar = {
             AnimatedContent(
                 targetState = selection.isEmpty(),
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(Mouvement.BREF)) },
                 label = "barre",
             ) { normale ->
                 if (normale) {
@@ -618,7 +619,7 @@ fun ArchivedScreen() {
         topBar = {
             AnimatedContent(
                 targetState = selection.isEmpty(),
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(Mouvement.BREF)) },
                 label = "barre",
             ) { normale ->
                 if (normale) {
