@@ -55,7 +55,11 @@ class SimRepository(private val context: Context) {
                     runCatching { tm?.getSubscriptionId(h) == info.subscriptionId }.getOrDefault(false)
                 } else {
                     // Avant Android 11, l'identifiant du compte est souvent l'ICCID ou le numéro d'abonnement.
-                    h.id == info.iccId || h.id == info.subscriptionId.toString() || (info.iccId != null && h.id.startsWith(info.iccId))
+                    // Android 10 rend un ICCID vide aux applications ordinaires : « commence par "" » était
+                    // vrai pour tout compte, et chaque SIM recevait le compte de la première (appel passé
+                    // par la mauvaise carte). Un ICCID vide ne sert donc plus à rapprocher.
+                    val iccid = info.iccId.orEmpty()
+                    h.id == info.subscriptionId.toString() || (iccid.isNotEmpty() && h.id.startsWith(iccid))
                 }
             }
             Sim(
