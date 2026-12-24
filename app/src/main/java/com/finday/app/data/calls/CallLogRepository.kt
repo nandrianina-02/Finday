@@ -86,11 +86,15 @@ class CallLogRepository(
 
     fun observeGroups(limit: Int = 500): Flow<List<CallGroup>?> = observe(limit).map { it?.let(::group) }
 
-    /** Nombre d'appels manqués non consultés, pour la pastille de l'onglet. */
+    /**
+     * Nombre d'appels manqués non consultés, pour la pastille de l'onglet. Même règle que
+     * [CallEntry.isNew] : un manqué déjà lu ailleurs (autre application, montre) n'est plus
+     * mis en évidence dans la liste, il ne doit pas non plus compter dans la pastille.
+     */
     fun observeNewMissed(): Flow<Int> = combine(resolver.changes(CallLog.Calls.CONTENT_URI), Foreground.tick) { _, _ -> }.map {
         if (!canRead()) 0 else resolver.safeQuery(
             CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID),
-            "${CallLog.Calls.TYPE} = ? AND ${CallLog.Calls.NEW} = 1",
+            "${CallLog.Calls.TYPE} = ? AND ${CallLog.Calls.NEW} = 1 AND (${CallLog.Calls.IS_READ} IS NULL OR ${CallLog.Calls.IS_READ} != 1)",
             arrayOf(CallLog.Calls.MISSED_TYPE.toString()), null,
         )?.use { it.count } ?: 0
     }.flowOn(Dispatchers.IO)
