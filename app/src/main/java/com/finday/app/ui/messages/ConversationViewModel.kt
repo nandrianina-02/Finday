@@ -367,9 +367,10 @@ internal class ConversationViewModel(
             pret = true
             if (!internetSeul) _addresses.value.singleOrNull()?.let { _blocked.value = c.blocks.isBlocked(it) }
         }
-        // Brouillon enregistré après 600 ms sans frappe.
+        // Brouillon enregistré après 600 ms sans frappe. Pendant une modification, la saisie porte le
+        // texte du message modifié : l'enregistrer remplacerait le vrai brouillon dans la liste.
         viewModelScope.launch {
-            text.drop(1).debounce(600).collect { if (pret) c.sms.saveDraft(draftKey(), it) }
+            text.drop(1).debounce(600).collect { if (pret && _edition.value == null) c.sms.saveDraft(draftKey(), it) }
         }
     }
 
@@ -490,7 +491,12 @@ internal class ConversationViewModel(
             else c.smsSender.send(dest, corps, subscriptionId)
             when (resultat) {
                 SendResult.Queued -> c.sons.jouer(Son.ENVOI)
-                SendResult.NoPermission -> _events.emit(ConversationEvent.NO_PERMISSION)
+                SendResult.NoPermission -> {
+                    // Rien n'a été écrit dans la base : sans rendre le texte et les pièces, ils seraient perdus.
+                    if (_attachments.value.isEmpty()) _attachments.value = pieces
+                    if (text.value.isEmpty()) text.value = corps
+                    _events.emit(ConversationEvent.NO_PERMISSION)
+                }
                 SendResult.Failed(MmsRepository.ECHEC_TAILLE) -> {
                     // On rend les pièces pour que l'utilisateur en retire une.
                     _attachments.value = pieces

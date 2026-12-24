@@ -190,7 +190,8 @@ internal fun Composer(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (segments > 1) {
+            // Avec une pièce jointe, le message part en un seul MMS : un nombre de SMS serait faux.
+            if (segments > 1 && attachments.isEmpty()) {
                 Spacer(Modifier.width(6.dp))
                 Text(
                     stringResource(R.string.msg_segments, segments),

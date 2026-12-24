@@ -65,7 +65,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +79,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +97,7 @@ import com.finday.app.data.sms.SendResult
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.unichat.AdresseInterne
 import com.finday.app.ui.navigation.Routes
+import com.finday.app.ui.navigation.SettingsSections
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -115,9 +120,15 @@ fun ComposeScreen(to: String?, body: String?) {
     val snackbar = remember { SnackbarHostState() }
     val initiaux = remember(to) { to.orEmpty().split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } }
     var plusieurs by rememberSaveable { mutableStateOf(initiaux.size > 1) }
-    val destinataires = remember { mutableStateListOf<String>().apply { if (initiaux.size > 1) addAll(initiaux) } }
+    // Destinataires et texte survivent à une rotation : les perdre obligerait à tout ressaisir.
+    val destinataires = rememberSaveable(
+        saver = listSaver<SnapshotStateList<String>, String>(save = { it.toList() }, restore = { it.toMutableStateList() }),
+    ) { mutableStateListOf<String>().apply { if (initiaux.size > 1) addAll(initiaux) } }
     var recherche by rememberSaveable { mutableStateOf("") }
-    var champ by remember { mutableStateOf(TextFieldValue(body.orEmpty())) }
+    var champ by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(body.orEmpty())) }
+    var reponsesRapides by remember { mutableStateOf(false) }
+    // Un second toucher pendant l'envoi groupé enverrait le même texte deux fois à chacun.
+    var envoiEnCours by remember { mutableStateOf(false) }
     var clavierNumerique by rememberSaveable { mutableStateOf(false) }
     val contacts by c.contacts.contacts.collectAsStateWithLifecycle()
     val conversations by c.sms.conversations.collectAsStateWithLifecycle()
@@ -317,12 +328,15 @@ fun ComposeScreen(to: String?, body: String?) {
                             val texte = champ.text.trim()
                             val dest = destinataires.toList()
                             val aJoindre = pieces
-                            if (texte.isNotEmpty() || aJoindre.isNotEmpty()) {
+                            if ((texte.isNotEmpty() || aJoindre.isNotEmpty()) && !envoiEnCours) {
                                 haptics.confirm()
+                                envoiEnCours = true
                                 scope.launch {
                                     // Avec des pièces, un seul MMS de groupe ; sinon un SMS à chacun.
                                     val resultat = if (aJoindre.isNotEmpty()) c.mms.send(dest, texte, aJoindre, settings.smsSubscriptionId)
                                     else c.smsSender.send(dest, texte, settings.smsSubscriptionId)
+                                    // Rendu avant l'avis : l'avis reste affiché plusieurs secondes.
+                                    envoiEnCours = false
                                     when (resultat) {
                                         SendResult.Queued -> {
                                             champ = TextFieldValue("")
@@ -344,7 +358,8 @@ fun ComposeScreen(to: String?, body: String?) {
                         segments = remember(champ.text) { if (champ.text.length > 60) c.smsSender.segmentCount(champ.text) else 1 },
                         simLabel = null,
                         onSimClick = null,
-                        onQuickReplies = {},
+                        // Même bouton que dans une discussion : il doit ouvrir les mêmes réponses rapides.
+                        onQuickReplies = { haptics.tap(); reponsesRapides = true },
                     )
                 }
               }
@@ -503,6 +518,23 @@ fun ComposeScreen(to: String?, body: String?) {
                 }
             }
         }
+    }
+
+    if (reponsesRapides) {
+        QuickRepliesSheet(
+            onPick = { t ->
+                haptics.tap()
+                reponsesRapides = false
+                val actuel = champ.text
+                val nouveau = if (actuel.isBlank()) t else "$actuel $t"
+                champ = TextFieldValue(nouveau, TextRange(nouveau.length))
+            },
+            onManage = {
+                reponsesRapides = false
+                nav.settings(SettingsSections.QUICK_REPLIES)
+            },
+            onDismiss = { reponsesRapides = false },
+        )
     }
 
     if (dialogueGroupe) {

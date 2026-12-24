@@ -78,6 +78,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -325,6 +326,8 @@ fun ConversationScreen(
             info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 5
         }.distinctUntilChanged().collect { enHaut -> if (enHaut) vm.loadMore() }
     }
+    // La limite citée doit être celle de la SIM qui a servi à l'envoi, pas celle du réglage par défaut.
+    val simDuDernierEnvoi by rememberUpdatedState(simEnvoi)
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
             val res = when (e) {
@@ -340,7 +343,7 @@ fun ConversationScreen(
             }
             val texte = if (e == ConversationEvent.TOO_BIG) {
                 // La limite vient de l'opérateur : on l'indique pour que l'utilisateur sache quoi retirer.
-                context.getString(res, android.text.format.Formatter.formatShortFileSize(context, c.mms.maxSize(settings.smsSubscriptionId).toLong()))
+                context.getString(res, android.text.format.Formatter.formatShortFileSize(context, c.mms.maxSize(simDuDernierEnvoi).toLong()))
             } else {
                 context.getString(res)
             }
@@ -392,12 +395,15 @@ fun ConversationScreen(
         if (choisis.any { it !in presents }) choisis = choisis.filter { it in presents }.toSet()
     }
 
-    // Message important ouvert depuis la liste des messages importants : on le montre.
-    val cible = remember { PendingScroll.key.also { PendingScroll.key = null } }
+    // Message important ouvert depuis la liste des messages importants : on le montre une seule fois.
+    // Sans l'effacer une fois atteint, chaque nouveau message ramenait la liste sur lui.
+    var cible by remember { mutableStateOf(PendingScroll.key.also { PendingScroll.key = null }) }
     LaunchedEffect(elements, cible) {
-        if (cible != null) {
-            val i = elements.indexOfFirst { it.key == cible }
-            if (i >= 0) listState.animateScrollToItem(i)
+        val cle = cible ?: return@LaunchedEffect
+        val i = elements.indexOfFirst { it.key == cle }
+        if (i >= 0) {
+            cible = null
+            listState.animateScrollToItem(i)
         }
     }
 
@@ -977,7 +983,7 @@ fun ConversationScreen(
                                     simLabel = if (el.message.viaInternet) {
                                         stringResource(R.string.internet_channel_internet)
                                     } else if (sims.size > 1 && el.message.subscriptionId >= 0) {
-                                        c.sims.bySubscription(el.message.subscriptionId)?.let { "SIM ${it.slotIndex + 1}" }
+                                        c.sims.bySubscription(el.message.subscriptionId)?.let { stringResource(R.string.sim_slot, it.slotIndex + 1) }
                                     } else {
                                         null
                                     },
