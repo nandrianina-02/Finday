@@ -97,6 +97,11 @@ data class FindayColors(
      * d'appel, choix d'accent. Ces teintes sont choisies pour porter du blanc (CDC 20).
      */
     val onColorFill: Color,
+    /**
+     * Encre sombre pour une pastille de teinte claire, là où le blanc tomberait sous 4,5:1 :
+     * les accents du thème sombre affichés dans le choix d'accent (CDC 20).
+     */
+    val onLightFill: Color,
     /** Fond d'un QR code : blanc dans les deux thèmes, les lecteurs lisent mal un code sur fond sombre. */
     val qrBackground: Color,
 )
@@ -229,6 +234,7 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             photoBackdrop = Color.Black,
             veil = Color.Black,
             onColorFill = Color.White,
+            onLightFill = Color(0xFF071226),
             qrBackground = Color.White,
         )
     } else {
@@ -256,6 +262,7 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             photoBackdrop = Color.Black,
             veil = Color.Black,
             onColorFill = Color.White,
+            onLightFill = Color(0xFF071226),
             qrBackground = Color.White,
         )
     }

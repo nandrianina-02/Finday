@@ -54,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -311,9 +313,27 @@ internal fun AccentDisk(accent: Accent, selected: Boolean, label: String, onClic
             Modifier.size(38.dp).clip(CircleShape).background(couleur),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Icons.Rounded.Check, null, tint = encreSur(couleur), modifier = Modifier.size(20.dp))
         }
     }
+}
+
+/**
+ * Encre la plus lisible sur [fond] : le blanc habituel, ou l'encre sombre sur une teinte claire.
+ * Les accents du thème sombre sont clairs : une coche blanche y tombait à 1,8:1 (CDC 20).
+ */
+@Composable
+private fun encreSur(fond: Color): Color {
+    val claire = FindayTheme.colors.onColorFill
+    val sombre = FindayTheme.colors.onLightFill
+    return if (contraste(fond, sombre) > contraste(fond, claire)) sombre else claire
+}
+
+/** Rapport de contraste WCAG entre deux couleurs, de 1 à 21. */
+private fun contraste(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return if (la > lb) la / lb else lb / la
 }
 
 /** Notifications (CDC 13) : ce que Finday décide, puis les canaux gérés par Android. */
