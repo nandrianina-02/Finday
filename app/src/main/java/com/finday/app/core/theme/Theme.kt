@@ -3,7 +3,6 @@ package com.finday.app.core.theme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.ColorScheme
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.finday.app.core.ui.Mouvement
 
 /**
  * Palettes d'accent proposées dans les paramètres (CDC 15). Le bleu est la
@@ -111,13 +111,13 @@ object FindayTheme {
 }
 
 // Teintes d'avatar par initiale (CDC 14.1) : sourdes, pour ne pas concurrencer l'accent.
-private val avatarsClairs = listOf(
-    Color(0xFF3E7BD6), Color(0xFF2E8B74), Color(0xFF8A5CC2), Color(0xFFC2603E),
-    Color(0xFF52708F), Color(0xFFB0457A), Color(0xFF6C8A2E), Color(0xFFB98A1E),
-)
-private val avatarsSombres = listOf(
-    Color(0xFF6FA2EE), Color(0xFF5DBFA4), Color(0xFFB08BE0), Color(0xFFE48C6B),
-    Color(0xFF8AA4C2), Color(0xFFD97BA8), Color(0xFF9DBD5E), Color(0xFFE0B654),
+// L'initiale est écrite en blanc ([FindayColors.onColorFill]) : chaque teinte porte le
+// blanc à 4,5:1 au moins (CDC 20). Les anciennes teintes claires du thème sombre
+// tombaient à 1,9:1 (initiale illisible sur l'ambre) ; ces teintes moyennes restent
+// distinctes du fond nuit (3,4:1 au moins), d'où une seule liste pour les deux thèmes.
+private val avatars = listOf(
+    Color(0xFF3C76CD), Color(0xFF2C846E), Color(0xFF8A5CC2), Color(0xFFB85B3B),
+    Color(0xFF52708F), Color(0xFFB0457A), Color(0xFF64802B), Color(0xFF967018),
 )
 
 private fun lightScheme(accent: Accent): ColorScheme {
@@ -145,7 +145,10 @@ private fun lightScheme(accent: Accent): ColorScheme {
         surfaceContainerHigh = Color(0xFFE8EDF6),
         surfaceContainerHighest = Color(0xFFE1E8F2),
         surfaceBright = Color.White,
-        outline = Color(0xFFC2CBD8),
+        // Contour des champs, des boutons à contour et pastille d'un interrupteur éteint :
+        // 3:1 au moins sur la feuille et sur la piste de l'interrupteur (CDC 20). À #C2CBD8,
+        // un interrupteur éteint semblait vide et un champ de saisie sans bord.
+        outline = Color(0xFF76818F),
         outlineVariant = Color(0xFFDDE3EC),
         error = Color(0xFFC62E2E),
         onError = Color.White,
@@ -183,7 +186,8 @@ private fun darkScheme(accent: Accent): ColorScheme {
         surfaceContainerHigh = Color(0xFF1C2738),
         surfaceContainerHighest = Color(0xFF223044),
         surfaceBright = Color(0xFF263347),
-        outline = Color(0xFF3A4A60),
+        // Même règle qu'en clair : 3:1 sur le fond, la piste et le noir profond (CDC 20).
+        outline = Color(0xFF718096),
         outlineVariant = Color(0xFF263345),
         error = Color(0xFFFF8A80),
         onError = Color(0xFF3A0A0A),
@@ -210,12 +214,14 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             serviceCardBorder = Color(0xFFDDE3EC),
             divider = Color(0xFFE3E8F0),
             missed = Color(0xFFC62E2E),
-            success = Color(0xFF1F8A4C),
-            warning = Color(0xFFB86E00),
+            // Écrits en texte (« Remis », « Envoi » dans la liste des conversations) :
+            // 4,5:1 sur la feuille blanche comme sur le fond (CDC 20).
+            success = Color(0xFF1A7A43),
+            warning = Color(0xFF9A5B00),
             callBackground = Color(0xFF101826),
             callAccept = Color(0xFF1F9D57),
             callDecline = Color(0xFFD93A32),
-            avatarPalette = avatarsClairs,
+            avatarPalette = avatars,
             isDark = false,
             frame = Color(0xFFE8EEF7),
             sheet = Color.White,
@@ -242,7 +248,7 @@ private fun findayColors(scheme: ColorScheme, accent: Accent, dark: Boolean): Fi
             // Icône blanche lisible sur le bouton Répondre (3:1 au moins, CDC 20).
             callAccept = Color(0xFF1C9150),
             callDecline = Color(0xFFE5483F),
-            avatarPalette = avatarsSombres,
+            avatarPalette = avatars,
             isDark = true,
             frame = Color(0xFF172131),
             sheet = Color(0xFF0F1722),
@@ -271,7 +277,7 @@ fun ChatColors(bubble: Accent?, received: Accent? = null, animate: Boolean = tru
         else -> lerp(Color.White, received.light, 0.07f)
     }
     // Fondu entre deux couleurs ; immédiat à l'ouverture de la discussion.
-    val fondu: AnimationSpec<Color> = if (animate) tween(220) else snap()
+    val fondu: AnimationSpec<Color> = if (animate) Mouvement.standard() else snap()
     val envoyee by animateColorAsState(cible, fondu, label = "bulle")
     val recue by animateColorAsState(cibleRecue, fondu, label = "bulle-recue")
     val couleurs = courantes.copy(bubbleSent = envoyee, bubbleReceived = recue)
@@ -284,7 +290,7 @@ fun ChatAccent(accent: Accent?, content: @Composable () -> Unit) {
     val general = MaterialTheme.colorScheme
     val sombre = FindayTheme.colors.isDark
     val a = accent?.let { if (sombre) it.dark else it.light }
-    val primaire by animateColorAsState(a ?: general.primary, tween(220), label = "accent")
+    val primaire by animateColorAsState(a ?: general.primary, Mouvement.standard(), label = "accent")
     MaterialTheme(
         colorScheme = general.copy(primary = primaire),
         typography = MaterialTheme.typography,
