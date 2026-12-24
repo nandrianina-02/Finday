@@ -111,6 +111,7 @@ import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.InfoBanner
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.PermissionRequest
@@ -133,6 +134,7 @@ import com.finday.app.data.calls.CallLogRepository
 import com.finday.app.data.calls.CallType
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.SettingsSections
+import com.finday.app.ui.contacts.avatarKey
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -329,7 +331,7 @@ fun CallsScreen() {
         selection = emptySet()
         scope.launch {
             val n = container.calls.delete(ids)
-            snackbar.showSnackbar(if (n > 0) context.getString(R.string.call_delete_done, n) else supprimeTexte)
+            snackbar.showSnackbar(if (n > 0) context.resources.getQuantityString(R.plurals.call_delete_done, n, n) else supprimeTexte)
         }
     }
 
@@ -354,7 +356,7 @@ fun CallsScreen() {
         Column(Modifier.fillMaxSize().padding(padding).statusBarsPadding()) {
             AnimatedContent(
                 targetState = selection.isNotEmpty(),
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(Mouvement.BREF)) },
                 label = "barre",
             ) { selectionne ->
                 if (selectionne) {
@@ -481,7 +483,7 @@ fun CallsScreen() {
                                                 .padding(vertical = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
-                                            Avatar(f.name, f.lookupKey, f.photoUri, size = 56.dp)
+                                            Avatar(f.name, f.avatarKey(), f.photoUri, size = 56.dp)
                                             Spacer(Modifier.height(6.dp))
                                             Text(
                                                 f.name.substringBefore(' '),
@@ -784,7 +786,7 @@ private fun InternetRow(
         AnimatedVisibility(
             visible = ouvert,
             enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+            exit = fadeOut(tween(Mouvement.BREF)) + shrinkVertically(tween(180)),
         ) {
             VoletAppel(actions)
         }
@@ -914,7 +916,7 @@ private fun CallRow(
                     Modifier
                 },
             ) {
-                Avatar(e.name, e.number, e.photoUri, size = 44.dp)
+                Avatar(e.name, cleAvatar(e.number, e.name), e.photoUri, size = 44.dp)
                 if (selected) {
                     Box(
                         Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
@@ -972,7 +974,7 @@ private fun CallRow(
         AnimatedVisibility(
             visible = ouvert && actions != null && !selected,
             enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+            exit = fadeOut(tween(Mouvement.BREF)) + shrinkVertically(tween(180)),
         ) {
             actions?.let { VoletAppel(it) }
         }

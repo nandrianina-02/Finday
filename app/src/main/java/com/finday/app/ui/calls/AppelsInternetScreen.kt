@@ -136,7 +136,7 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
         haptics.reject()
         scope.launch {
             val n = container.db.appelsInternet().supprimerPour(utilisateurId)
-            snackbar.showSnackbar(context.getString(R.string.call_delete_done, n))
+            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.call_delete_done, n, n))
         }
     }
 
@@ -184,7 +184,7 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
                         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Avatar(titre, numero ?: utilisateurId, contact?.photoUri, size = 88.dp)
+                        Avatar(titre, cleAvatar(numero, utilisateurId), contact?.photoUri, size = 88.dp)
                         Spacer(Modifier.height(14.dp))
                         Text(
                             titre,

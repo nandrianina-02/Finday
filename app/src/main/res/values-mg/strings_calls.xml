@@ -18,7 +18,10 @@
     <string name="call_blocked_numbers">Laharana voasakana</string>
     <string name="call_settings">Fandrindrana antso</string>
     <string name="call_delete_entries">Fafao amin\'ny tantara</string>
-    <string name="call_delete_done">Antso %1$d voafafa</string>
+    <plurals name="call_delete_done">
+        <item quantity="one">Antso %1$d voafafa</item>
+        <item quantity="other">Antso %1$d voafafa</item>
+    </plurals>
     <string name="call_delete_failed">Tsy afaka mamafa: tsy manana alalana hanova ny tantaran\'ny antso i Finday.</string>
     <string name="call_type_incoming">Miditra</string>
     <string name="call_type_outgoing">Mivoaka</string>

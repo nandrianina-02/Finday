@@ -28,8 +28,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.theme.FindayTheme
+import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.calls.CallType
 import com.finday.app.data.contacts.Contact
+
+/**
+ * Clé de teinte d'avatar d'un numéro, calculée comme dans Contacts (`avatarKey`) :
+ * une même personne garde la même couleur dans le journal, sa fiche et ses
+ * conversations, quel que soit le format du numéro (« +261 34… » ou « 034… »).
+ */
+fun cleAvatar(numero: String?, repli: String? = null): String? =
+    PhoneNumbers.key(numero).takeIf { it.isNotEmpty() } ?: repli ?: numero
 
 /** Pictogramme et libellé d'un type d'appel (CDC 5). */
 data class CallTypeVisual(val icon: ImageVector, val label: Int, val alert: Boolean)

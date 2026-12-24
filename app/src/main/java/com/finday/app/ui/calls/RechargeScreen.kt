@@ -97,6 +97,7 @@ import com.finday.app.core.prefs.Settings
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.rememberHaptics
@@ -526,7 +527,7 @@ fun RechargeScreen() {
         AnimatedContent(
             targetState = etat,
             contentKey = { it::class },
-            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(Mouvement.BREF)) },
             label = "etape_recharge",
             modifier = Modifier.fillMaxWidth(),
         ) { e ->

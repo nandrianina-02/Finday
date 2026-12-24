@@ -121,7 +121,7 @@ fun CallDetailsScreen(number: String) {
         scope.launch {
             val n = container.calls.delete(ids)
             version++
-            snackbar.showSnackbar(if (n > 0) context.getString(R.string.call_delete_done, n) else texteEchec)
+            snackbar.showSnackbar(if (n > 0) context.resources.getQuantityString(R.plurals.call_delete_done, n, n) else texteEchec)
         }
     }
 
@@ -183,7 +183,7 @@ fun CallDetailsScreen(number: String) {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     // La photo du contact s'ouvre en grand d'un toucher.
                     Avatar(
-                        contact?.name, number, contact?.photoUri, size = 88.dp,
+                        contact?.name, cleAvatar(number, contact?.name), contact?.photoUri, size = 88.dp,
                         kind = if (PhoneNumbers.isAlphanumeric(number)) AvatarKind.SERVICE else AvatarKind.PERSON,
                         modifier = if (contact?.photoUri != null) {
                             Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.call_view_photo)) { photo = true }

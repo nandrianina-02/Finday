@@ -19,7 +19,11 @@
     <string name="call_blocked_numbers">Numéros bloqués</string>
     <string name="call_settings">Réglages des appels</string>
     <string name="call_delete_entries">Supprimer du journal</string>
-    <string name="call_delete_done">%1$d appel(s) supprimé(s)</string>
+    <plurals name="call_delete_done">
+        <item quantity="one">%1$d appel supprimé</item>
+        <item quantity="many">%1$d appels supprimés</item>
+        <item quantity="other">%1$d appels supprimés</item>
+    </plurals>
     <string name="call_delete_failed">Suppression impossible : Finday n\'a pas l\'accès en écriture au journal d\'appels.</string>
     <string name="call_type_incoming">Entrant</string>
     <string name="call_type_outgoing">Sortant</string>

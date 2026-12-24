@@ -1,6 +1,5 @@
 package com.finday.app.ui.calls
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,8 +73,9 @@ private sealed interface LigneHistorique {
 
 /**
  * Historique des recharges faites depuis Finday, par journée : opérateur, ce
- * qui a été rechargé, heure et réponse de l'opérateur. Le code de la carte n'y
- * figure jamais (CDC 17). Toucher une ligne déplie la réponse entière.
+ * qui a été rechargé, heure et issue de la recharge. Ni le code de la carte ni
+ * le texte de la réponse de l'opérateur n'y figurent (CDC 17) : les lignes ne
+ * se déplient donc pas, il n'y aurait rien de plus à montrer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +85,6 @@ fun HistoriqueRechargesScreen() {
     val nav = LocalNavigator.current
     val haptics = rememberHaptics()
     val recharges by remember { c.db.recharges().observeTout() }.collectAsStateWithLifecycle(null)
-    var ouverte by remember { mutableStateOf<Long?>(null) }
     var confirmeEffacement by remember { mutableStateOf(false) }
     val aujourdhui = stringResource(R.string.common_today)
     val hier = stringResource(R.string.common_yesterday)
@@ -139,11 +138,6 @@ fun HistoriqueRechargesScreen() {
                             is LigneHistorique.Jour -> SectionHeader(ligne.libelle, Modifier.animateItem())
                             is LigneHistorique.Recharge -> LigneRecharge(
                                 r = ligne.r,
-                                ouverte = ouverte == ligne.r.id,
-                                onToggle = {
-                                    haptics.tap()
-                                    ouverte = if (ouverte == ligne.r.id) null else ligne.r.id
-                                },
                                 modifier = Modifier.animateItem().revealOnScroll(),
                             )
                         }
@@ -169,7 +163,7 @@ fun HistoriqueRechargesScreen() {
 }
 
 @Composable
-private fun LigneRecharge(r: RechargeJournal, ouverte: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun LigneRecharge(r: RechargeJournal, modifier: Modifier = Modifier) {
     val type = runCatching { TypeRecharge.valueOf(r.type) }.getOrDefault(TypeRecharge.CREDIT)
     val operateur = runCatching { Operator.valueOf(r.operateur).label }.getOrDefault(r.operateur)
     val icone = when (type) {
@@ -186,7 +180,7 @@ private fun LigneRecharge(r: RechargeJournal, ouverte: Boolean, onToggle: () -> 
     }
     Column(modifier) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.Top,
         ) {
             Icon(icone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(22.dp))
@@ -218,7 +212,7 @@ private fun LigneRecharge(r: RechargeJournal, ouverte: Boolean, onToggle: () -> 
                     issue,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (ouverte) Int.MAX_VALUE else 2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -104,6 +104,7 @@ import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.SimPickerDialog
 import com.finday.app.core.ui.rememberCallLauncher
@@ -123,8 +124,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -133,6 +132,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.sim.Sim
 import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.contacts.avatarKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -176,6 +176,32 @@ private sealed interface UssdState {
     data object Running : UssdState
     data class Response(val text: String) : UssdState
     data class Failure(val message: Int, val code: Int? = null) : UssdState
+}
+
+/**
+ * Réponse USSD arrivée après la sortie du clavier : l'état de l'écran n'existe
+ * plus et la réponse était perdue. Elle est gardée en mémoire seulement, jamais
+ * écrite ni journalisée (CDC 17), et rendue à la prochaine ouverture du clavier
+ * si elle est encore récente.
+ */
+private object ReponseUssdTardive {
+    class Attente(val code: String, val sim: Sim?, val texte: String, val recueLe: Long)
+
+    /** Au-delà, un solde ou un forfait affiché n'a plus de contexte : mieux vaut ne rien montrer. */
+    private const val VALIDITE_MS = 5 * 60 * 1000L
+
+    @Volatile private var attente: Attente? = null
+
+    fun garder(code: String, sim: Sim?, texte: String) {
+        attente = Attente(code, sim, texte, System.currentTimeMillis())
+    }
+
+    /** Rend la réponse une seule fois, puis l'oublie. */
+    fun prendre(): Attente? {
+        val a = attente ?: return null
+        attente = null
+        return a.takeIf { System.currentTimeMillis() - it.recueLe < VALIDITE_MS }
+    }
 }
 
 internal data class Suggestion(val contact: Contact, val number: String)
@@ -326,6 +352,18 @@ fun DialerScreen(number: String?) {
     }
     DisposableEffect(Unit) { onDispose { tonalites?.release() } }
 
+    // Clavier encore affiché ? Une réponse USSD arrivée après sa fermeture est
+    // gardée pour la prochaine ouverture au lieu de se perdre.
+    val ecranActif = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { ecranActif.set(false) } }
+    LaunchedEffect(Unit) {
+        ReponseUssdTardive.prendre()?.let { r ->
+            ussdCode = r.code
+            ussdSim = r.sim
+            ussd = UssdState.Response(r.texte)
+        }
+    }
+
     LaunchedEffect(ussd) {
         if (ussd == UssdState.Running) {
             delay(30_000)
@@ -369,6 +407,10 @@ fun DialerScreen(number: String?) {
             }
             ussd = UssdState.Running
             sendUssd(context, code, sim) { etat ->
+                if (etat is UssdState.Response && !ecranActif.get()) {
+                    ReponseUssdTardive.garder(code, sim, etat.text)
+                    return@sendUssd
+                }
                 // Pas de réponse lisible : c'est presque toujours un menu, que le
                 // système sait afficher. On l'ouvre au lieu d'afficher une erreur.
                 if (etat is UssdState.Failure && etat.message == R.string.call_ussd_failed) {
@@ -513,7 +555,7 @@ fun DialerScreen(number: String?) {
                             SuggestionRow(
                                 title = e.name ?: PhoneNumbers.pretty(e.number),
                                 subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + quand else quand,
-                                leading = { Avatar(e.name, e.number, e.photoUri, size = 40.dp) },
+                                leading = { Avatar(e.name, cleAvatar(e.number, e.name), e.photoUri, size = 40.dp) },
                                 modifier = Modifier.animateItem().revealOnScroll(),
                                 onClick = { haptic.tap(); remplacer(PhoneNumbers.sanitizeDialString(e.number)) },
                                 trailing = {
@@ -531,7 +573,7 @@ fun DialerScreen(number: String?) {
                         SuggestionRow(
                             title = s.contact.name,
                             subtitle = PhoneNumbers.pretty(s.number),
-                            leading = { Avatar(s.contact.name, s.contact.lookupKey, s.contact.photoUri, size = 40.dp) },
+                            leading = { Avatar(s.contact.name, s.contact.avatarKey(), s.contact.photoUri, size = 40.dp) },
                             modifier = Modifier.animateItem(),
                             // Avec la SIM choisie sur cet écran, comme les appels récents et le bouton Appeler.
                             onClick = { haptic.tap(); appelerAvecSim(s.number) },
@@ -589,7 +631,7 @@ fun DialerScreen(number: String?) {
                     visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
                     // Durées explicites, comme le volet du journal : les ressorts par défaut dépassaient 400 ms.
                     enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+                    exit = fadeOut(tween(Mouvement.BREF)) + shrinkVertically(tween(180)),
                 ) {
                     Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                         if (exact == null) {
@@ -671,7 +713,7 @@ fun DialerScreen(number: String?) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.common_call), Modifier.size(30.dp)) }
                 }
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(tween(150)), exit = fadeOut(tween(120))) {
+                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(tween(150)), exit = fadeOut(tween(Mouvement.BREF))) {
                         @Suppress("DEPRECATION")
                         Icon(
                             Icons.Rounded.Backspace,
@@ -778,7 +820,7 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
     LaunchedEffect(cible?.left, doigt == null) {
         val c = cible ?: return@LaunchedEffect
         if (doigt != null) return@LaunchedEffect
-        if (xCurseur.value.isNaN()) xCurseur.snapTo(c.left) else xCurseur.animateTo(c.left, spring(stiffness = Spring.StiffnessMedium))
+        if (xCurseur.value.isNaN()) xCurseur.snapTo(c.left) else xCurseur.animateTo(c.left, Mouvement.standard(Mouvement.BREF))
     }
     // Clignotement franc, comme un champ de saisie : visible une demi-seconde, éteint une demi-seconde.
     val clignote = rememberInfiniteTransition(label = "curseur")

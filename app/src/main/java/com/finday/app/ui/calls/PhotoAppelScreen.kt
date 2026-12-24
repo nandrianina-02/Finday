@@ -24,12 +24,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Check
@@ -165,7 +165,7 @@ private fun PageGenerale() {
                 title = stringResource(R.string.photo_appel_tous),
                 subtitle = stringResource(R.string.photo_appel_tous_texte),
                 checked = reglages.pleinEcran,
-                icon = Icons.Outlined.Wallpaper,
+                icon = Icons.Rounded.Wallpaper,
                 onChange = { v -> scope.launch { PhotosAppel.activerPleinEcran(context, v) } },
             )
         }
@@ -200,7 +200,7 @@ private fun PageGenerale() {
                 SettingRow(
                     title = titre,
                     subtitle = source + " · " + libelleFiltre(r.rendu.filtre),
-                    icon = if (cle.startsWith("net:")) Icons.Outlined.Language else Icons.Outlined.AccountCircle,
+                    icon = if (cle.startsWith("net:")) Icons.Rounded.Language else Icons.Rounded.AccountCircle,
                     onClick = { nav.photoAppel(cle, r.nom.ifBlank { null }) },
                     trailing = {
                         IconButton(onClick = {
@@ -210,7 +210,7 @@ private fun PageGenerale() {
                                 snackbar.showSnackbar(retire)
                             }
                         }) {
-                            Icon(Icons.Outlined.Delete, stringResource(R.string.photo_appel_retirer))
+                            Icon(Icons.Rounded.Delete, stringResource(R.string.photo_appel_retirer))
                         }
                     },
                 )
@@ -219,7 +219,7 @@ private fun PageGenerale() {
         item {
             SettingRow(
                 title = stringResource(R.string.photo_appel_ajouter),
-                icon = Icons.Outlined.PersonAdd,
+                icon = Icons.Rounded.PersonAdd,
                 onClick = { runCatching { choisirContact.launch(null) } },
             )
         }
@@ -288,7 +288,7 @@ private fun Editeur(cle: String, nom: String?) {
             SettingRow(
                 title = stringResource(R.string.photo_appel_choisir_photo),
                 subtitle = stringResource(R.string.photo_appel_choisir_photo_texte),
-                icon = Icons.Outlined.PhotoLibrary,
+                icon = Icons.Rounded.PhotoLibrary,
                 onClick = {
                     runCatching { choisirPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 },
@@ -303,7 +303,7 @@ private fun Editeur(cle: String, nom: String?) {
             SettingRow(
                 title = stringResource(R.string.photo_appel_photo_contact),
                 subtitle = if (photoContact == null) stringResource(R.string.photo_appel_photo_contact_absente) else null,
-                icon = Icons.Outlined.AccountCircle,
+                icon = Icons.Rounded.AccountCircle,
                 enabled = photoContact != null,
                 onClick = { reglage = reglage.copy(fichier = null) },
                 trailing = if (reglage.fichier == null && photoContact != null) {

@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.AlarmOn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -92,9 +92,9 @@ internal fun CallReminderSheet(name: String, onPick: (Long) -> Unit, onDismiss: 
     }
 
     val propositions = buildList<Triple<ImageVector, String, Long>> {
-        add(Triple(Icons.Outlined.Schedule, stringResource(R.string.call_remind_in_hour), System.currentTimeMillis() + 60 * 60 * 1000L))
-        if (maintenant.hour < 18) add(Triple(Icons.Outlined.Bedtime, stringResource(R.string.call_remind_tonight), aLHeure(aujourdhui, 19)))
-        add(Triple(Icons.Outlined.WbTwilight, stringResource(R.string.call_remind_tomorrow_morning), aLHeure(aujourdhui.plusDays(1), 8)))
+        add(Triple(Icons.Rounded.Schedule, stringResource(R.string.call_remind_in_hour), System.currentTimeMillis() + 60 * 60 * 1000L))
+        if (maintenant.hour < 18) add(Triple(Icons.Rounded.Bedtime, stringResource(R.string.call_remind_tonight), aLHeure(aujourdhui, 19)))
+        add(Triple(Icons.Rounded.WbTwilight, stringResource(R.string.call_remind_tomorrow_morning), aLHeure(aujourdhui.plusDays(1), 8)))
     }
 
     if (!calendrier && horloge == null) {
@@ -110,7 +110,7 @@ internal fun CallReminderSheet(name: String, onPick: (Long) -> Unit, onDismiss: 
                 propositions.forEach { (icone, libelle, at) ->
                     Choix(icone, libelle, reminderLabel(at)) { choisir(at) }
                 }
-                Choix(Icons.Outlined.CalendarMonth, stringResource(R.string.call_remind_custom), null) {
+                Choix(Icons.Rounded.CalendarMonth, stringResource(R.string.call_remind_custom), null) {
                     haptics.tap()
                     calendrier = true
                 }
@@ -198,7 +198,7 @@ internal fun ReminderRow(r: CallReminder, name: String?, modifier: Modifier, onC
                 Text(reminderLabel(r.at), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = onCancel) {
-                Icon(Icons.Outlined.Close, stringResource(R.string.call_reminder_cancel), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, stringResource(R.string.call_reminder_cancel), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         ListDivider(inset = true)
