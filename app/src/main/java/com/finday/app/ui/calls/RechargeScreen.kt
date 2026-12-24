@@ -262,6 +262,9 @@ fun RechargeScreen() {
         }
         if (!appel.granted) {
             appel.request()
+            // L'analyse s'est arrêtée sur la carte lue : sans reprise, l'écran revenait à la
+            // consigne mais ne lisait plus rien. Le choix Airtel, lui, reste affiché pour être refait.
+            if (etat !is Etat.Choix) reprendre()
             return
         }
         val sim = simPour(op)
