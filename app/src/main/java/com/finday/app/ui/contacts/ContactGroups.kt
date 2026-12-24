@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -385,7 +385,7 @@ private fun GroupDetail(
                         onClick = { nav.compose(to = numeros.joinToString(",")) },
                         enabled = numeros.isNotEmpty(),
                     ) {
-                        Icon(Icons.Outlined.Sms, contentDescription = stringResource(R.string.contact_group_write))
+                        Icon(Icons.Rounded.Sms, contentDescription = stringResource(R.string.contact_group_write))
                     }
                     if (!group.readOnly) {
                         Box {

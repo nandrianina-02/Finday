@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -313,7 +313,7 @@ internal fun AccentDisk(accent: Accent, selected: Boolean, label: String, onClic
             Modifier.size(38.dp).clip(CircleShape).background(couleur),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = encreSur(couleur), modifier = Modifier.size(20.dp))
+            if (selected) Icon(Icons.Outlined.Check, null, tint = encreSur(couleur), modifier = Modifier.size(20.dp))
         }
     }
 }
