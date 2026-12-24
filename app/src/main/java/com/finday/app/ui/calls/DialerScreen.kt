@@ -104,6 +104,7 @@ import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.ui.Actions
 import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.SectionHeader
 import com.finday.app.core.ui.SimPickerDialog
 import com.finday.app.core.ui.rememberCallLauncher
@@ -123,8 +124,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -589,7 +588,7 @@ fun DialerScreen(number: String?) {
                     visible = saisie.isNotEmpty() && PhoneNumbers.isDialable(saisie) && !PhoneNumbers.isUssd(saisie),
                     // Durées explicites, comme le volet du journal : les ressorts par défaut dépassaient 400 ms.
                     enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+                    exit = fadeOut(tween(Mouvement.BREF)) + shrinkVertically(tween(180)),
                 ) {
                     Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                         if (exact == null) {
@@ -671,7 +670,7 @@ fun DialerScreen(number: String?) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Call, stringResource(R.string.common_call), Modifier.size(30.dp)) }
                 }
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(tween(150)), exit = fadeOut(tween(120))) {
+                    androidx.compose.animation.AnimatedVisibility(saisie.isNotEmpty(), enter = fadeIn(tween(150)), exit = fadeOut(tween(Mouvement.BREF))) {
                         @Suppress("DEPRECATION")
                         Icon(
                             Icons.Rounded.Backspace,
@@ -778,7 +777,7 @@ private fun SaisieAvecCurseur(saisie: String, curseur: Int?, style: TextStyle, o
     LaunchedEffect(cible?.left, doigt == null) {
         val c = cible ?: return@LaunchedEffect
         if (doigt != null) return@LaunchedEffect
-        if (xCurseur.value.isNaN()) xCurseur.snapTo(c.left) else xCurseur.animateTo(c.left, spring(stiffness = Spring.StiffnessMedium))
+        if (xCurseur.value.isNaN()) xCurseur.snapTo(c.left) else xCurseur.animateTo(c.left, Mouvement.standard(Mouvement.BREF))
     }
     // Clignotement franc, comme un champ de saisie : visible une demi-seconde, éteint une demi-seconde.
     val clignote = rememberInfiniteTransition(label = "curseur")

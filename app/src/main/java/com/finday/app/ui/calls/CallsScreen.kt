@@ -111,6 +111,7 @@ import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FindayLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.InfoBanner
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.PermissionRequest
@@ -354,7 +355,7 @@ fun CallsScreen() {
         Column(Modifier.fillMaxSize().padding(padding).statusBarsPadding()) {
             AnimatedContent(
                 targetState = selection.isNotEmpty(),
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(Mouvement.BREF)) },
                 label = "barre",
             ) { selectionne ->
                 if (selectionne) {
@@ -784,7 +785,7 @@ private fun InternetRow(
         AnimatedVisibility(
             visible = ouvert,
             enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+            exit = fadeOut(tween(Mouvement.BREF)) + shrinkVertically(tween(180)),
         ) {
             VoletAppel(actions)
         }
@@ -972,7 +973,7 @@ private fun CallRow(
         AnimatedVisibility(
             visible = ouvert && actions != null && !selected,
             enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(180)),
+            exit = fadeOut(tween(Mouvement.BREF)) + shrinkVertically(tween(180)),
         ) {
             actions?.let { VoletAppel(it) }
         }
