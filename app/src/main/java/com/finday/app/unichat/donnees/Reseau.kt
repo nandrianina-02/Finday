@@ -310,9 +310,58 @@ interface UniChatApi {
     suspend fun retirerJetonFcmAvec(@Header("Authorization") autorisation: String, @Body jeton: JetonFcm)
 }
 
+/**
+ * Écart entre l'horloge du serveur et celle du téléphone, estimé sur l'en-tête HTTP `Date` des
+ * réponses du serveur (la poignée de main du temps réel passe par le même client). Les dates
+ * posées par le serveur (`le` d'une entrée) se comparent ainsi à l'heure du téléphone même
+ * fausse : une horloge en avance de plus de 45 s classait sinon chaque offre d'appel en manquée,
+ * et l'appelant voyait « injoignable » (FINDAY.md, section 12). Rien n'est envoyé ni ajouté au
+ * protocole : seul l'en-tête déjà reçu est lu.
+ */
+class HorlogeServeur : Interceptor {
+    /** Heure du serveur moins heure du téléphone, en millisecondes ; null tant qu'aucune réponse datée n'est venue. */
+    @Volatile
+    var ecart: Long? = null
+        private set
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val reponse = chain.proceed(chain.request())
+        noter(reponse)
+        return reponse
+    }
+
+    private fun noter(reponse: Response) {
+        val date = reponse.headers.getDate("Date") ?: return
+        val envoi = reponse.sentRequestAtMillis
+        val reception = reponse.receivedResponseAtMillis
+        // Un aller-retour très long rend l'estimation trop imprécise : la précédente est gardée.
+        if (envoi <= 0L || reception < envoi || reception - envoi > ALLER_RETOUR_MAX) return
+        // L'en-tête est tronqué à la seconde : le milieu de cette seconde, face au milieu de l'aller-retour.
+        ecart = date.time + 500L - (envoi + reception) / 2
+    }
+
+    /**
+     * Date du serveur [le] ramenée à l'horloge du téléphone. Absente ou nulle, elle vaut
+     * [maintenant] : un message sans date n'est jamais tenu pour périmé. Jamais dans le futur
+     * non plus, sinon une offre sonnerait plus longtemps que le délai d'absence.
+     */
+    fun versLocal(le: Long, maintenant: Long = System.currentTimeMillis()): Long {
+        if (le <= 0L) return maintenant
+        return minOf(le - (ecart ?: 0L), maintenant)
+    }
+
+    private companion object {
+        const val ALLER_RETOUR_MAX = 10_000L
+    }
+}
+
 class Reseau(serveur: String, stockage: StockageJeton) {
+    /** Déclarée avant le client, qui la reçoit comme intercepteur. */
+    val horloge = HorlogeServeur()
+
     val client: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(IntercepteurJeton(stockage))
+        .addInterceptor(horloge)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

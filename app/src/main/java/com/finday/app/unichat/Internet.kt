@@ -2010,8 +2010,10 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             ?: return@withLock null
         val e = EspaceCompte(contexte, reseau, SERVEUR, session, id, scope)
         // Les contenus qui ne sont pas des appels valides sont écartés ici, avant le moteur d'appel.
+        // La date du serveur lui parvient ramenée à l'horloge du téléphone : le moteur la compare à
+        // celle-ci, et un téléphone en avance aurait sinon classé toute offre en appel manqué.
         e.messagerie.surAppel = { de, le, contenu ->
-            com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, le, it) }
+            com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, reseau.horloge.versLocal(le), it) }
         }
         // Un blocage posé ailleurs (web, autre téléphone) s'applique tout de suite ici.
         e.messagerie.surBlocage = { personne, bloque -> blocages.appliquer(personne, bloque) }
