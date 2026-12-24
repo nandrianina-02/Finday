@@ -58,6 +58,13 @@ class ServiceAppel : Service() {
             return START_NOT_STICKY
         }
         afficher(app.appels.appel.value)
+        // startForeground vient d'être appelé : un arrêt demandé pendant le démarrage peut
+        // maintenant avoir lieu sans que le système reproche un premier plan jamais pris.
+        // stopSelf(startId) et non stopSelf() : un nouvel appel démarré entre-temps garde son service.
+        if (demarrageAbouti()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (suivi == null) {
             suivi = portee.launch {
                 app.appels.appel.collect { a ->
@@ -197,12 +204,50 @@ class ServiceAppel : Service() {
         private const val ACTION_RACCROCHER = "com.finday.app.appels.RACCROCHER"
         private const val DELAI_SECOURS_ECRAN_MS = 1_500L
 
+        private val verrou = Any()
+
+        /**
+         * Démarrages envoyés par startForegroundService dont onStartCommand n'est pas encore
+         * passé : startForeground leur est encore dû. Un stopService à ce moment (appel terminé
+         * aussitôt commencé) détruit le service avant qu'il ne l'appelle, et Android fait alors
+         * planter Finday (ForegroundServiceDidNotStartInTimeException).
+         */
+        private var demarragesEnAttente = 0
+
+        /** Arrêt demandé pendant un démarrage : le service s'arrête lui-même après startForeground. */
+        private var arretDemande = false
+
         fun demarrer(contexte: Context) {
-            runCatching { ContextCompat.startForegroundService(contexte, Intent(contexte, ServiceAppel::class.java)) }
+            synchronized(verrou) {
+                val envoye = runCatching {
+                    ContextCompat.startForegroundService(contexte, Intent(contexte, ServiceAppel::class.java))
+                }.isSuccess
+                if (envoye) {
+                    demarragesEnAttente++
+                    arretDemande = false
+                }
+            }
         }
 
         fun arreter(contexte: Context) {
+            synchronized(verrou) {
+                if (demarragesEnAttente > 0) {
+                    arretDemande = true
+                    return
+                }
+            }
             contexte.stopService(Intent(contexte, ServiceAppel::class.java))
+        }
+
+        /** Un démarrage a abouti (startForeground appelé) ; vrai s'il faut maintenant s'arrêter. */
+        private fun demarrageAbouti(): Boolean = synchronized(verrou) {
+            if (demarragesEnAttente > 0) demarragesEnAttente--
+            if (demarragesEnAttente == 0 && arretDemande) {
+                arretDemande = false
+                true
+            } else {
+                false
+            }
         }
     }
 }
