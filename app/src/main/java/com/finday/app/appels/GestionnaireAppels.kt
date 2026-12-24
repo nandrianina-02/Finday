@@ -250,9 +250,11 @@ class GestionnaireAppels(
                 reinitialiserSignalisation()
                 // Garde-fou si l'offre ne part jamais ; réarmé, avec le délai « injoignable », quand elle part.
                 armerDelai(id, DELAI_ABSENCE_MS)
-                demarrerMoteur(utilisateurId)
+                if (!demarrerMoteur(utilisateurId, id)) return@launch
                 val sdp = moteur!!.creerOffre()
-                if (_appel.value?.id != id) return@launch
+                // Annulé pendant la création de l'offre : l'appel terminé garde son identifiant quelques
+                // secondes à l'écran, l'offre partait quand même et faisait sonner le correspondant.
+                if (!toujoursActif(id)) return@launch
                 envoyer(utilisateurId, MessageAppel(id, PhaseAppel.OFFRE, maintenant(), sdp = sdp))
                 signalisationOuverte(utilisateurId, id)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -280,11 +282,11 @@ class GestionnaireAppels(
             armerDelai(a.id, DELAI_CONNEXION_MS)
             try {
                 reinitialiserSignalisation()
-                demarrerMoteur(a.utilisateurId)
+                if (!demarrerMoteur(a.utilisateurId, a.id)) return@launch
                 candidatsEntrants.forEach { moteur?.ajouterCandidat(it) }
                 candidatsEntrants.clear()
                 val sdp = moteur!!.repondre(offre)
-                if (_appel.value?.id != a.id) return@launch
+                if (!toujoursActif(a.id)) return@launch
                 envoyer(a.utilisateurId, MessageAppel(a.id, PhaseAppel.REPONSE, maintenant(), sdp = sdp))
                 signalisationOuverte(a.utilisateurId, a.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -544,8 +546,18 @@ class GestionnaireAppels(
 
     // --- Moteur ---------------------------------------------------------------------------
 
-    private suspend fun demarrerMoteur(utilisateurId: String) {
+    /** Vrai tant que l'appel [id] est celui en cours et qu'il n'est pas terminé. */
+    private fun toujoursActif(id: String): Boolean = _appel.value?.let { it.id == id && !it.etat.termine } == true
+
+    /**
+     * Crée le moteur de l'appel [id]. Faux si l'appel s'est terminé pendant la demande des
+     * serveurs ICE (raccroché, annulé par le correspondant) : sans cette vérification, le mode
+     * audio de communication, le service et une PeerConnection micro ouvert restaient actifs
+     * après la fin, et le moteur suivant écrasait celui-ci sans le fermer.
+     */
+    private suspend fun demarrerMoteur(utilisateurId: String, id: String): Boolean {
         val serveurs = serveursUtilisables(internet.serveursIceAppel())
+        if (!toujoursActif(id)) return false
         audio.commencer { actualiserSorties() }
         ServiceAppel.demarrer(contexte)
         moteur = MoteurAudio(contexte, serveurs, object : EcouteurMoteur {
@@ -573,6 +585,7 @@ class GestionnaireAppels(
             }
         })
         actualiserSorties()
+        return true
     }
 
     private fun reinitialiserSignalisation() {
