@@ -356,4 +356,6 @@
     <string name="set_about_credits_text">Emoji mihetsika : Noto Emoji Animation, Google, fahazoan-dalana CC BY 4.0. Sary ambadika an-tserasera : Lorem Picsum, sary Unsplash.</string>
     <string name="set_update_test">Handray ireo dikan-teny andrana</string>
     <string name="set_update_test_text">Ny dikan-teny vaovao rehetra, alohan\'ny hankatoavana azy ho an\'ny rehetra. Maty : ireo nankatoavina ihany.</string>
+    <string name="set_stats_calls_unavailable">Tsy voaisa ny antso : tsy afaka miditra amin\'ny tantaran\'ny antso i Finday.</string>
+    <string name="set_stats_sms_unavailable">Tsy voaisa ny SMS : tsy afaka miditra amin\'ny SMS i Finday.</string>
 </resources>

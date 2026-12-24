@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -68,6 +69,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -81,7 +84,6 @@ import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FindayLoader
-import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.contacts.ContactGroup
@@ -98,6 +100,38 @@ private sealed interface GroupScreen {
 }
 
 /**
+ * Écran du panneau gardé quand l'onglet Contacts quitte l'affichage : la fiche
+ * d'un membre ouverte depuis un groupe ramène à ce groupe, pas à la liste. Le
+ * choix de membres en cours, lui, n'est pas repris.
+ */
+private val SauvegardeEcran = Saver<GroupScreen, List<Any?>>(
+    save = { e ->
+        when (e) {
+            is GroupScreen.Detail -> with(e.group) { listOf(id, title, accountName, accountType, memberCount, readOnly) }
+            else -> emptyList()
+        }
+    },
+    restore = { l ->
+        if (l.size != 6) {
+            GroupScreen.List
+        } else {
+            runCatching {
+                GroupScreen.Detail(
+                    ContactGroup(
+                        id = (l[0] as Number).toLong(),
+                        title = l[1] as String,
+                        accountName = l[2] as String?,
+                        accountType = l[3] as String?,
+                        memberCount = (l[4] as Number).toInt(),
+                        readOnly = l[5] as Boolean,
+                    ),
+                )
+            }.getOrNull() ?: GroupScreen.List
+        }
+    },
+)
+
+/**
  * Groupes de contacts (CDC 10, V1.5), en panneau plein écran posé sur
  * l'onglet Contacts : liste des groupes, membres d'un groupe, ajout de
  * membres. Le retour ramène d'un niveau, puis ferme le panneau.
@@ -110,7 +144,7 @@ internal fun GroupsPanel(onClose: () -> Unit) {
     val container = context.app
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var ecran by remember { mutableStateOf<GroupScreen>(GroupScreen.List) }
+    var ecran by rememberSaveable(stateSaver = SauvegardeEcran) { mutableStateOf<GroupScreen>(GroupScreen.List) }
     var version by remember { mutableIntStateOf(0) }
     var nonPris by remember { mutableStateOf(false) }
 
@@ -290,7 +324,8 @@ private fun GroupList(
                                     )
                                 }
                             }
-                            ListDivider(inset = true)
+                            // Filet aligné sur le nom du groupe (20 + 24 + 20 dp), pas sur un avatar absent.
+                            HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 0.6.dp, color = FindayTheme.colors.divider)
                         }
                     }
                 }

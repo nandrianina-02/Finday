@@ -1,5 +1,6 @@
 package com.finday.app.ui.search
 
+import com.finday.app.ui.contacts.avatarKey
 import com.finday.app.core.ui.SheetBox
 import com.finday.app.core.ui.revealOnScroll
 import com.finday.app.core.ui.rememberHaptics
@@ -357,7 +358,8 @@ private fun LazyListScope.results(
             item(key = "c-${c.id}") {
                 ResultRow(
                     modifier = Modifier.animateItem().revealOnScroll(),
-                    avatar = { Avatar(c.name, c.lookupKey, c.photoUri, size = 40.dp) },
+                    // Même teinte que dans l'onglet Contacts : la clé est le numéro principal, pas la clé du fournisseur.
+                    avatar = { Avatar(c.name, c.avatarKey(), c.photoUri, size = 40.dp) },
                     title = AnnotatedString(c.name),
                     subtitle = c.primaryNumber?.let { PhoneNumbers.pretty(it) },
                     onClick = { onContact(c) },

@@ -11,7 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.AppSettingsAlt
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.History
@@ -101,6 +102,8 @@ internal fun StorageSection() {
             SettingRow(
                 title = stringResource(R.string.set_cache_clear),
                 subtitle = stringResource(R.string.set_cache_clear_text),
+                // Sans icône, le titre sortait de l'alignement des lignes au-dessus.
+                icon = Icons.Outlined.DeleteSweep,
                 onClick = {
                     scope.launch {
                         withContext(Dispatchers.IO) {
@@ -287,7 +290,8 @@ internal fun AboutSection() {
         item {
             SettingRow(
                 title = stringResource(R.string.set_android_app_settings),
-                icon = Icons.Outlined.Description,
+                // Même icône que la ligne identique de Autorisations et applications par défaut.
+                icon = Icons.Outlined.AppSettingsAlt,
                 onClick = { com.finday.app.core.ui.openAppSettings(context) },
             )
         }

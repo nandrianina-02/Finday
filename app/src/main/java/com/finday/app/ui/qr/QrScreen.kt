@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -324,6 +325,8 @@ private fun MonQr() {
         fiche = c.contacts.profile()
         charge = true
     }
+    // Un contact choisi dans la liste : le retour ramène à la liste, comme « Choisir un autre contact ».
+    BackHandler(enabled = choisi != null) { choisi = null }
 
     when {
         !lecture.granted -> PermissionRequest(

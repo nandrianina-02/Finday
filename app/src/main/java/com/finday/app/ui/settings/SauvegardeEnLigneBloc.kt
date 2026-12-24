@@ -573,7 +573,7 @@ fun SauvegardeEnLigneBloc() {
                     }) { Text(stringResource(R.string.restau_desactiver_supprimer), color = MaterialTheme.colorScheme.error) }
                 }
             },
-            dismissButton = { TextButton(onClick = { fenetre = null }) { Text(stringResource(android.R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { fenetre = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -639,7 +639,7 @@ private fun FenetreCode(
                 Text(stringResource(R.string.restau_code_avertissement), style = MaterialTheme.typography.bodyMedium)
             }
         },
-        confirmButton = { TextButton(onClick = onFermer) { Text(stringResource(android.R.string.ok)) } },
+        confirmButton = { TextButton(onClick = onFermer) { Text(stringResource(R.string.common_ok)) } },
     )
 }
 
@@ -754,7 +754,7 @@ private fun FenetreChoixCode(
                 Text(stringResource(if (premier == null) R.string.restau_suivant else R.string.restau_valider))
             }
         },
-        dismissButton = { TextButton(onClick = onFermer, enabled = !enCours) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onFermer, enabled = !enCours) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 

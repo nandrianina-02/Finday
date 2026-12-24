@@ -185,9 +185,13 @@ class Navigator(val controller: NavHostController) {
     fun callDetails(number: String) = controller.navigate("call_details/${enc(number)}")
     fun blocked() = controller.navigate(Routes.BLOCKED) { launchSingleTop = true }
     fun comptesBloques() = controller.navigate(Routes.COMPTES_BLOQUES) { launchSingleTop = true }
-    fun contact(id: Long) = controller.navigate("contact/$id")
-    fun editContact(id: Long? = null, number: String? = null) = controller.navigate("contact_edit?id=${id ?: -1L}&number=${enc(number)}")
-    fun duplicates() = controller.navigate(Routes.DUPLICATES)
+    // Un double appui sur une ligne empilait deux fois la même fiche : il fallait
+    // revenir deux fois en arrière. Aucune de ces pages n'en ouvre une autre du
+    // même type, le remplacement au sommet ne fait donc rien perdre.
+    fun contact(id: Long) = controller.navigate("contact/$id") { launchSingleTop = true }
+    fun editContact(id: Long? = null, number: String? = null) =
+        controller.navigate("contact_edit?id=${id ?: -1L}&number=${enc(number)}") { launchSingleTop = true }
+    fun duplicates() = controller.navigate(Routes.DUPLICATES) { launchSingleTop = true }
     fun scheduled() = controller.navigate(Routes.SCHEDULED) { launchSingleTop = true }
     fun money() = controller.navigate(Routes.MONEY) { launchSingleTop = true }
     fun recharge() = controller.navigate(Routes.RECHARGE) { launchSingleTop = true }
@@ -349,7 +353,9 @@ fun FindayNavHost(
     val manques = manquesGsm + manquesInternet
     val lien by deepLinks.collectAsStateWithLifecycle()
 
-    LaunchedEffect(lien, entry != null) {
+    // L'accueil terminé fait partie des clés : un lien arrivé pendant l'accueil
+    // (notification, partage) attendait sinon un nouveau lien pour être suivi.
+    LaunchedEffect(lien, entry != null, route == Routes.ONBOARDING) {
         val l = lien ?: return@LaunchedEffect
         if (entry == null || route == Routes.ONBOARDING) return@LaunchedEffect
         when (l) {
