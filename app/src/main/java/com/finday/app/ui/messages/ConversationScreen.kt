@@ -837,6 +837,22 @@ fun ConversationScreen(
                 descriptionFermer = stringResource(if (modification != null) R.string.internet_modification_annuler else R.string.internet_citation_fermer),
                 onFermer = { if (modification != null) vm.annulerModification() else vm.annulerReponse() },
             )
+            // Messages programmés de la conversation, au-dessus de la saisie. Ils sont gardés par Finday
+            // et partent par son alarme, rôle SMS ou non : ils restent visibles et modifiables sans lui.
+            val bullesProgrammees: @Composable () -> Unit = {
+                programmes.forEach { s ->
+                    ScheduledBubble(
+                        s = s,
+                        onSendNow = { scope.launch { c.scheduled.sendNow(s.id) } },
+                        onEdit = {
+                            // Le texte revient dans la saisie ; l'utilisateur le renvoie ou le reprogramme.
+                            vm.text.value = s.text
+                            scope.launch { c.scheduled.cancel(s.id) }
+                        },
+                        onCancel = { scope.launch { c.scheduled.cancel(s.id) } },
+                    )
+                }
+            }
             when {
                 modeEcriture == ModeEcritureInternet.LECTURE_SEULE -> ComposerNotice(stringResource(R.string.internet_archive_lecture_seule))
                 internetSeul && compteBloque && compteCible != null -> BandeauCompteBloque(
@@ -861,11 +877,14 @@ fun ConversationScreen(
                     onQuickReplies = { haptics.tap(); reponses = true },
                 )
                 !peutRepondre && adresses.isNotEmpty() -> ComposerNotice(stringResource(R.string.msg_cannot_reply))
-                !parDefaut -> ComposerNotice(
-                    text = stringResource(R.string.msg_not_default_compose),
-                    action = stringResource(R.string.role_sms_action),
-                    onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
-                )
+                !parDefaut -> Column {
+                    bullesProgrammees()
+                    ComposerNotice(
+                        text = stringResource(R.string.msg_not_default_compose),
+                        action = stringResource(R.string.role_sms_action),
+                        onAction = { Roles.requestSmsIntent(context)?.let { runCatching { roleLauncher.launch(it) } } },
+                    )
+                }
                 else -> Column {
                   // Compte Internet bloqué : les SMS restent possibles (le numéro, lui, n'est pas bloqué).
                   if (compteBloque && compteCible != null) {
@@ -886,19 +905,7 @@ fun ConversationScreen(
                               .padding(horizontal = 20.dp, vertical = 8.dp),
                       )
                   }
-                  // Messages programmés de la conversation, au-dessus de la saisie.
-                  programmes.forEach { s ->
-                    ScheduledBubble(
-                        s = s,
-                        onSendNow = { scope.launch { c.scheduled.sendNow(s.id) } },
-                        onEdit = {
-                            // Le texte revient dans la saisie ; l'utilisateur le renvoie ou le reprogramme.
-                            vm.text.value = s.text
-                            scope.launch { c.scheduled.cancel(s.id) }
-                        },
-                        onCancel = { scope.launch { c.scheduled.cancel(s.id) } },
-                    )
-                  }
+                  bullesProgrammees()
                   Composer(
                     containerColor = FindayTheme.colors.frame,
                     onSchedule = { haptics.longPress(); programmer = true },
