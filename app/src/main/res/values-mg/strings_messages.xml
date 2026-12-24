@@ -191,6 +191,7 @@
     <string name="msg_starred_empty_text">Tsindrio ela ny hafatra iray, avy eo « Mariho ho manan-danja ».</string>
     <string name="msg_mark_unread">Mariho ho tsy voavaky</string>
     <string name="msg_read_needs_role">Tsy maintsy ho fampiharana SMS fototra i Finday vao afaka manova ny fanamarihana famakiana.</string>
+    <string name="msg_mms_download_needs_role">Tsy maintsy ho fampiharana SMS fototra i Finday vao afaka maka ity MMS ity.</string>
     <string name="msg_money_title">Rakitra mobile money</string>
     <string name="msg_style_title">Hanamboatra ny resaka</string>
     <string name="msg_style_color">Lokon\'ny hafatra nalefa</string>

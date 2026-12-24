@@ -53,6 +53,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MarkChatRead
@@ -829,8 +834,10 @@ private fun SelectionBar(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    // Pictogrammes comme dans le menu de la discussion et la sélection de messages.
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.msg_mark_read)) },
+                        leadingIcon = { Icon(Icons.Outlined.MarkChatRead, null) },
                         onClick = {
                             menu = false
                             onMarkRead()
@@ -839,6 +846,7 @@ private fun SelectionBar(
                     if (canBlock) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.common_block)) },
+                            leadingIcon = { Icon(Icons.Outlined.Block, null) },
                             onClick = {
                                 menu = false
                                 onBlock()
@@ -848,6 +856,7 @@ private fun SelectionBar(
                     if (!archived && canSpam) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (allSpam) R.string.msg_not_spam else R.string.msg_report_spam)) },
+                            leadingIcon = { Icon(Icons.Outlined.Report, null) },
                             onClick = {
                                 menu = false
                                 onSpam()
@@ -857,6 +866,7 @@ private fun SelectionBar(
                     if (onMute != null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (allMuted) R.string.msg_unmute else R.string.msg_mute)) },
+                            leadingIcon = { Icon(if (allMuted) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff, null) },
                             onClick = {
                                 menu = false
                                 onMute()
@@ -866,6 +876,7 @@ private fun SelectionBar(
                     if (onPrivate != null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.msg_make_private)) },
+                            leadingIcon = { Icon(Icons.Outlined.Lock, null) },
                             onClick = {
                                 menu = false
                                 onPrivate()
@@ -875,6 +886,7 @@ private fun SelectionBar(
                     if (canCategorize) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.msg_change_category)) },
+                            leadingIcon = { Icon(Icons.Outlined.Category, null) },
                             onClick = {
                                 menu = false
                                 onCategory()
@@ -883,6 +895,7 @@ private fun SelectionBar(
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.common_select_all)) },
+                        leadingIcon = { Icon(Icons.Outlined.SelectAll, null) },
                         onClick = {
                             menu = false
                             onSelectAll()
@@ -928,7 +941,13 @@ internal class SelectionActions(
         scope.launch {
             // La part Internet d'abord : elle ne dépend pas du rôle SMS.
             lireInternet(c, ids)
-            ids.filter { it > 0 }.forEach {
+            val fils = ids.filter { it > 0 }
+            // Même règle que le balayage « Lu » : sans le rôle SMS, on le dit au lieu de ne rien faire.
+            if (fils.isNotEmpty() && !c.sms.isDefault()) {
+                snackbar.showSnackbar(res.getString(R.string.msg_read_needs_role))
+                return@launch
+            }
+            fils.forEach {
                 c.sms.markRead(it)
                 c.messageNotifier.cancel(it)
             }

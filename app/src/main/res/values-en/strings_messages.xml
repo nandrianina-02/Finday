@@ -191,6 +191,7 @@
     <string name="msg_starred_empty_text">Long-press a message, then choose “Star”.</string>
     <string name="msg_mark_unread">Mark as unread</string>
     <string name="msg_read_needs_role">Finday must be the default SMS app to change read status.</string>
+    <string name="msg_mms_download_needs_role">Finday must be the default SMS app to download this MMS.</string>
     <string name="msg_money_title">Mobile money log</string>
     <string name="msg_style_title">Customize conversation</string>
     <string name="msg_style_color">Sent bubble color</string>

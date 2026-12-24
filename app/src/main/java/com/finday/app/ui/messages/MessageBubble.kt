@@ -276,7 +276,7 @@ internal fun MessageItem(
                         Text(it, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
                         Spacer(Modifier.size(4.dp))
                     }
-                    if (m.mmsPending) MmsPendingRow(m, scheme.onSurface) else MmsParts(m.parts)
+                    if (m.mmsPending) MmsPendingRow(m, scheme.onSurface) else MmsParts(m.parts, scheme.onSurface)
                     if (m.body.isNotBlank()) {
                         LinkText(m.body, scheme.onSurface, scheme.primary, MaterialTheme.typography.bodyLarge, onLink, highlight, surlignage)
                     }
@@ -371,7 +371,7 @@ internal fun MessageItem(
                     m.subject?.let {
                         Text(it, style = MaterialTheme.typography.titleSmall, color = texte)
                     }
-                    if (m.mmsPending) MmsPendingRow(m, texte) else MmsParts(m.parts)
+                    if (m.mmsPending) MmsPendingRow(m, texte) else MmsParts(m.parts, texte)
                     if (supprime) {
                         Text(
                             stringResource(R.string.internet_message_supprime),
@@ -578,9 +578,13 @@ internal fun MessageItem(
     }
 }
 
-/** Pièces jointes d'un MMS : images en vignette, autres médias sur une ligne (CDC 8). */
+/**
+ * Pièces jointes d'un MMS : images en vignette, autres médias sur une ligne (CDC 8).
+ * [color] : encre de la bulle. Sans elle, le libellé prenait la couleur du thème et
+ * devenait illisible sur une bulle de couleur personnalisée.
+ */
 @Composable
-private fun MmsParts(parts: List<MmsPart>) {
+private fun MmsParts(parts: List<MmsPart>, color: Color) {
     if (parts.isEmpty()) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -620,11 +624,12 @@ private fun MmsParts(parts: List<MmsPart>) {
                     else -> Icons.Outlined.AttachFile to R.string.msg_part_file
                 }
                 Row(Modifier.clickable { ouvrir(p) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Icon(icone, null, tint = color.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         stringResource(libelle),
                         style = MaterialTheme.typography.bodyMedium,
+                        color = color,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

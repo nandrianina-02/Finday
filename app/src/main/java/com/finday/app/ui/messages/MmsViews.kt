@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
+import com.finday.app.core.system.Roles
 import com.finday.app.app
 import com.finday.app.core.ui.FindayLoader
 import com.finday.app.data.sms.Message
@@ -81,6 +82,13 @@ internal fun MmsPendingRow(m: Message, color: Color) {
         when {
             expire -> Text(
                 stringResource(R.string.msg_mms_expired),
+                style = MaterialTheme.typography.bodySmall,
+                color = color.copy(alpha = 0.75f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            // Sans le rôle SMS, le téléchargement est refusé : on le dit au lieu d'un bouton sans effet.
+            !telechargement && !Roles.isDefaultSms(context) -> Text(
+                stringResource(R.string.msg_mms_download_needs_role),
                 style = MaterialTheme.typography.bodySmall,
                 color = color.copy(alpha = 0.75f),
                 modifier = Modifier.padding(top = 4.dp),
