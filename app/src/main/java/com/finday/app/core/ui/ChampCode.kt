@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Ne garde que les chiffres, dans la limite de [longueur] : un collage « 482 913 » remplit les six cases. */
@@ -94,7 +96,14 @@ fun ChampCode(
         keyboardActions = KeyboardActions(onDone = { if (valeur.length == longueur) onComplet(valeur) }),
         modifier = modifier.semantics { contentDescription = description },
         decorationBox = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          // Six cases de 44 dp et leurs écarts demandent 304 dp : sur un petit écran (ou une
+          // taille d'affichage agrandie), la dernière case sortait du cadre. Les cases se
+          // resserrent jusqu'à 32 dp pour tenir dans la largeur offerte.
+          BoxWithConstraints {
+            val ecart = 8.dp
+            val disponible = if (constraints.hasBoundedWidth) maxWidth else Dp.Infinity
+            val largeurCase = ((disponible - ecart * (longueur - 1)) / longueur).coerceIn(32.dp, 44.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(ecart), verticalAlignment = Alignment.CenterVertically) {
                 repeat(longueur) { i ->
                     val chiffre = valeur.getOrNull(i)?.let { if (masquer) "\u2022" else it.toString() }.orEmpty()
                     val courante = focalise && enabled && i == valeur.length.coerceAtMost(longueur - 1) && valeur.length < longueur
@@ -102,12 +111,13 @@ fun ChampCode(
                         erreur -> couleurs.error
                         courante -> couleurs.primary
                         chiffre.isNotEmpty() -> couleurs.onSurfaceVariant
-                        else -> couleurs.outlineVariant
+                        // Contour (3:1) et non contour discret : une case vide doit rester visible (CDC 20).
+                        else -> couleurs.outline
                     }
                     val forme = RoundedCornerShape(10.dp)
                     Box(
                         Modifier
-                            .width(44.dp)
+                            .width(largeurCase)
                             .height(54.dp)
                             .border(if (courante || erreur) 2.dp else 1.dp, bord, forme)
                             .drawBehind {
@@ -132,6 +142,7 @@ fun ChampCode(
                     }
                 }
             }
+          }
         },
     )
 }
