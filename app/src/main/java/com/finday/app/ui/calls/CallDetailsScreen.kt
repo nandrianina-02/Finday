@@ -121,7 +121,7 @@ fun CallDetailsScreen(number: String) {
         scope.launch {
             val n = container.calls.delete(ids)
             version++
-            snackbar.showSnackbar(if (n > 0) context.getString(R.string.call_delete_done, n) else texteEchec)
+            snackbar.showSnackbar(if (n > 0) context.resources.getQuantityString(R.plurals.call_delete_done, n, n) else texteEchec)
         }
     }
 

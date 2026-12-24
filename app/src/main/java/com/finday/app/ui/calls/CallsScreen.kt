@@ -331,7 +331,7 @@ fun CallsScreen() {
         selection = emptySet()
         scope.launch {
             val n = container.calls.delete(ids)
-            snackbar.showSnackbar(if (n > 0) context.getString(R.string.call_delete_done, n) else supprimeTexte)
+            snackbar.showSnackbar(if (n > 0) context.resources.getQuantityString(R.plurals.call_delete_done, n, n) else supprimeTexte)
         }
     }
 

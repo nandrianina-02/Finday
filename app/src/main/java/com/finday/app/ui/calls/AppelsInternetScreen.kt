@@ -136,7 +136,7 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
         haptics.reject()
         scope.launch {
             val n = container.db.appelsInternet().supprimerPour(utilisateurId)
-            snackbar.showSnackbar(context.getString(R.string.call_delete_done, n))
+            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.call_delete_done, n, n))
         }
     }
 

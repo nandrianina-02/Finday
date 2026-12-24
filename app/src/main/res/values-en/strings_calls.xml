@@ -18,7 +18,10 @@
     <string name="call_blocked_numbers">Blocked numbers</string>
     <string name="call_settings">Call settings</string>
     <string name="call_delete_entries">Delete from call history</string>
-    <string name="call_delete_done">%1$d call(s) deleted</string>
+    <plurals name="call_delete_done">
+        <item quantity="one">%1$d call deleted</item>
+        <item quantity="other">%1$d calls deleted</item>
+    </plurals>
     <string name="call_delete_failed">Can\'t delete: Finday has no write access to the call history.</string>
     <string name="call_type_incoming">Incoming</string>
     <string name="call_type_outgoing">Outgoing</string>
