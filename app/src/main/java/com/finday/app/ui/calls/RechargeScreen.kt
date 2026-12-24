@@ -78,7 +78,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -420,7 +419,7 @@ fun RechargeScreen() {
     ) { marges ->
     SheetBox(Modifier.padding(marges).padding(bottom = 6.dp).fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black)) {
+    Box(Modifier.fillMaxWidth().weight(1f).background(FindayTheme.colors.photoBackdrop)) {
         when {
             !camera.granted -> Box(Modifier.fillMaxSize().background(FindayTheme.colors.sheet)) {
                 PermissionRequest(
@@ -723,15 +722,16 @@ private fun Viseur(lecture: Boolean) {
     val t = rememberInfiniteTransition(label = "viseur")
     val p = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "balayage")
     val accent = MaterialTheme.colorScheme.primary
+    val surImage = FindayTheme.colors.onPhoto
+    val voile = FindayTheme.colors.veil.copy(alpha = 0.55f)
     // Code trouvé : le cadre passe à la couleur d'accent en fondu court, en même temps
     // que la vibration de confirmation, au lieu de changer d'un coup.
-    val couleurCadre by animateColorAsState(if (lecture) Color.White else accent, tween(200), label = "cadre")
+    val couleurCadre by animateColorAsState(if (lecture) surImage else accent, tween(200), label = "cadre")
     Canvas(Modifier.fillMaxSize()) {
         val l = size.width * CADRE_GAUCHE
         val h = size.height * CADRE_HAUT
         val w = size.width * CADRE_LARGEUR
         val ht = size.height * CADRE_HAUTEUR
-        val voile = Color.Black.copy(alpha = 0.55f)
         drawRect(voile, Offset.Zero, Size(size.width, h))
         drawRect(voile, Offset(0f, h + ht), Size(size.width, size.height - h - ht))
         drawRect(voile, Offset(0f, h), Size(l, ht))
