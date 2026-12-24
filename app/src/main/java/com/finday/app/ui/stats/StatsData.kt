@@ -41,6 +41,13 @@ data class Stats(
     val bars: List<StatsBar>,
     val topCalled: List<StatsPerson>,
     val topWritten: List<StatsPerson>,
+    /**
+     * Sources lisibles. Sans accès au journal d'appels ou aux SMS, les compteurs
+     * correspondants valent zéro sans que ce soit vrai : l'écran le dit au lieu
+     * d'afficher un faux zéro (CDC 22).
+     */
+    val appelsLus: Boolean = true,
+    val smsLus: Boolean = true,
 )
 
 /**
@@ -80,7 +87,8 @@ object StatsData {
         var manques = 0
         var nbAppels = 0
         val parNumero = HashMap<String, Pair<String, Int>>()
-        if (c.calls.canRead()) {
+        val appelsLus = c.calls.canRead()
+        if (appelsLus) {
             c.calls.query(limit = 5000).orEmpty().filter { it.date >= depuis }.forEach { e ->
                 nbAppels++
                 when (e.type) {
@@ -102,7 +110,8 @@ object StatsData {
         var envoyes = 0
         var recus = 0
         val parDestinataire = HashMap<String, Pair<String, Int>>()
-        if (Perms.granted(context, Perms.SMS_READ)) {
+        val smsLus = Perms.granted(context, Perms.SMS_READ)
+        if (smsLus) {
             context.contentResolver.safeQuery(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.TYPE),
@@ -149,6 +158,8 @@ object StatsData {
             bars = barres,
             topCalled = top(parNumero, index),
             topWritten = top(parDestinataire, index),
+            appelsLus = appelsLus,
+            smsLus = smsLus,
         )
     }
 

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -126,12 +127,19 @@ fun StatsScreen() {
                 } else {
                     item(key = "chiffres") {
                         Column(Modifier.revealOnScroll()) {
-                            Chiffre(stringResource(R.string.stats_incoming_time), Dates.duration(s.incomingSeconds))
-                            Chiffre(stringResource(R.string.stats_outgoing_time), Dates.duration(s.outgoingSeconds))
-                            Chiffre(stringResource(R.string.stats_calls), s.callsCount.toString())
-                            Chiffre(stringResource(R.string.stats_missed), s.missed.toString(), alerte = s.missed > 0)
-                            Chiffre(stringResource(R.string.stats_sms_sent), s.smsSent.toString())
-                            Chiffre(stringResource(R.string.stats_sms_received), s.smsReceived.toString())
+                            // Une source illisible n'affiche pas de compteurs à zéro : la note dit pourquoi (CDC 22).
+                            if (s.appelsLus) {
+                                Chiffre(stringResource(R.string.stats_incoming_time), Dates.duration(s.incomingSeconds))
+                                Chiffre(stringResource(R.string.stats_outgoing_time), Dates.duration(s.outgoingSeconds))
+                                Chiffre(stringResource(R.string.stats_calls), s.callsCount.toString())
+                                Chiffre(stringResource(R.string.stats_missed), s.missed.toString(), alerte = s.missed > 0)
+                            }
+                            if (s.smsLus) {
+                                Chiffre(stringResource(R.string.stats_sms_sent), s.smsSent.toString())
+                                Chiffre(stringResource(R.string.stats_sms_received), s.smsReceived.toString())
+                            }
+                            if (!s.appelsLus) SourceIndisponible(stringResource(R.string.set_stats_calls_unavailable))
+                            if (!s.smsLus) SourceIndisponible(stringResource(R.string.set_stats_sms_unavailable))
                         }
                     }
                     item(key = "graphique") {
@@ -155,6 +163,16 @@ fun StatsScreen() {
                 }
             }
         }
+    }
+}
+
+/** Source que Finday ne peut pas lire : dite en clair, comme la note du carnet mobile money. */
+@Composable
+private fun SourceIndisponible(texte: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(texte, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

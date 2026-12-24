@@ -376,4 +376,6 @@
     <string name="set_about_credits_text">Émojis animés : Noto Emoji Animation, Google, licence CC BY 4.0. Fonds en ligne : Lorem Picsum, photos Unsplash.</string>
     <string name="set_update_test">Recevoir les versions de test</string>
     <string name="set_update_test_text">Chaque nouvelle version, avant qu\'elle soit validée pour tous. Désactivé : seulement les versions validées.</string>
+    <string name="set_stats_calls_unavailable">Appels non comptés : Finday n\'a pas accès au journal d\'appels.</string>
+    <string name="set_stats_sms_unavailable">SMS non comptés : Finday n\'a pas accès aux SMS.</string>
 </resources>
