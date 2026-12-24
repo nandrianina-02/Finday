@@ -2,8 +2,8 @@ package com.finday.app.ui.messages
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import com.finday.app.core.theme.FindayTheme
 import androidx.compose.animation.core.tween
@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.finday.app.R
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.rememberHaptics
 import com.finday.app.unichat.CitationInternet
 import com.finday.app.unichat.GroupeReaction
@@ -205,9 +206,37 @@ internal fun CitationBloc(
     }
 }
 
+/**
+ * Réactions déjà montrées, par message. La pastille ne s'anime qu'à l'arrivée d'une
+ * réaction sur un message déjà affiché : sans cette mémoire, elle rejouait son entrée
+ * chaque fois que la bulle revenait à l'écran au défilement. Lue pendant la composition,
+ * écrite après elle ([SideEffect]), donc toujours depuis le fil principal.
+ */
+private object ReactionsVues {
+    /** Au-delà, on repart de zéro : au pire, aucune pastille ne s'anime pendant un passage. */
+    private const val MAX = 500
+    private val vues = HashMap<String, Set<String>>()
+
+    /** Vrai si le message était déjà à l'écran sans cette réaction. Message jamais vu : rien à animer. */
+    fun nouvelle(idMessage: String, code: String): Boolean = vues[idMessage]?.let { code !in it } ?: false
+
+    fun noter(idMessage: String, codes: Set<String>) {
+        if (vues.size >= MAX && idMessage !in vues) vues.clear()
+        vues[idMessage] = codes
+    }
+}
+
 /** Réactions sous la bulle : un compteur par caractère, la mienne mise en valeur ; la toucher la retire. */
 @Composable
-internal fun RangeeReactions(groupes: List<GroupeReaction>, onToucher: (GroupeReaction) -> Unit, modifier: Modifier = Modifier) {
+internal fun RangeeReactions(
+    idMessage: String,
+    groupes: List<GroupeReaction>,
+    onToucher: (GroupeReaction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Noté même sans réaction : la première qui arrive sur une bulle visible doit pouvoir s'animer.
+    val codes = groupes.mapTo(HashSet()) { it.code }
+    SideEffect { ReactionsVues.noter(idMessage, codes) }
     if (groupes.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     val feuille = FindayTheme.colors.sheet
@@ -216,8 +245,8 @@ internal fun RangeeReactions(groupes: List<GroupeReaction>, onToucher: (GroupeRe
             val forme = RoundedCornerShape(12.dp)
             // Petite entrée à l'arrivée d'une réaction ; une fois posée, elle ne bouge plus.
             // Courbe sans dépassement : l'ancien ressort faisait rebondir la pastille (règles d'animation).
-            val echelle = remember(g.code) { Animatable(0.8f) }
-            LaunchedEffect(g.code) { echelle.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+            val echelle = remember(g.code) { Animatable(if (ReactionsVues.nouvelle(idMessage, g.code)) 0.8f else 1f) }
+            LaunchedEffect(g.code) { if (echelle.value < 1f) echelle.animateTo(1f, Mouvement.standard()) }
             Row(
                 Modifier
                     .graphicsLayer {

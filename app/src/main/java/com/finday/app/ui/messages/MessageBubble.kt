@@ -535,10 +535,12 @@ internal fun MessageItem(
             }
         }
 
-        if (internet != null && gestes != null && internet.reactions.isNotEmpty()) {
+        if (internet != null && gestes != null) {
             // À cheval sur le bas de la bulle, côté de l'expéditeur : la réaction se lit comme
-            // attachée au message, pas comme une ligne de plus.
+            // attachée au message, pas comme une ligne de plus. Composée même vide (elle n'affiche
+            // alors rien) pour savoir quelles réactions la bulle montrait déjà.
             RangeeReactions(
+                idMessage = internet.id,
                 groupes = internet.reactions,
                 onToucher = { g ->
                     haptics.tap()
