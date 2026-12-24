@@ -2,7 +2,7 @@
 <resources>
     <!-- Bleu propre à Finday (CDC 14.2) : distinct du bleu de Facebook. Teinte de l'icône,
          de l'écran de démarrage et des notifications. Dans l'interface, Theme.kt emploie
-         #1C69DE (Accent.BLEU), à peine plus sombre : c'est la même couleur, ajustée pour
+         #1261D6 (Accent.BLEU), un peu plus sombre : c'est la même couleur, ajustée pour
          qu'un texte bleu atteigne 4,5:1 sur le fond clair (CDC 20). -->
     <color name="finday_bleu">#1E6FE8</color>
     <color name="finday_fond">#F5F8FD</color>
