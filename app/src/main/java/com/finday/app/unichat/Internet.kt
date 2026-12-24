@@ -2056,16 +2056,20 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     /** Session fermée (déconnexion, ou 401 du serveur) : tout ce qui touche au compte s'arrête. */
     private fun apresFermeture() {
-        espace.value?.let { ouvert ->
+        val ouvert = espace.value
+        // L'espace nul est publié d'abord : les écrans (flatMapLatest) quittent la base du compte
+        // avant qu'elle se ferme, au lieu de la rouvrir pour une dernière lecture.
+        espace.value = null
+        ouvert?.let { ancien ->
             // Réception coupée tout de suite, comme avant ; le reste de l'arrêt (travaux du compte
             // annulés et attendus, file fermée) suit à part : une fermeture décidée par le temps réel
             // lui-même (session refusée à la reconnexion) attendrait sinon sa propre fin.
-            // La base reste ouverte : écrans et actions en cours la lisent encore, sur la référence
-            // qu'ils tiennent, et la fermer sous eux planterait (transaction sur une base fermée).
-            ouvert.messagerie.arreter()
-            scope.launch { ouvert.fermer(fermerBase = false) }
+            // La base se ferme aussi : sans cela chaque déconnexion laissait une connexion SQLite
+            // ouverte jusqu'à l'arrêt du processus. Base.close attend la fin des opérations en
+            // cours (écrans, actions lancées sur la portée de l'application) : rien ne plante.
+            ancien.messagerie.arreter()
+            scope.launch { ancien.fermer(fermerBase = true) }
         }
-        espace.value = null
         _chiffrement.value = EtatChiffrement.PREPARATION
         demande = null
         _numeroSecondaire.value = null

@@ -11,8 +11,18 @@ data class SessionNatif(val jeton: String)
 data class RefusServeur(
     val erreur: String,
     val message: String,
-    /** Coffre de restauration, refus code_incorrect : essais encore permis avant que la clé soit effacée. */
+    /** Coffre de restauration (code_incorrect) ou code SMS (code_sms_incorrect) : essais encore permis. */
     val essaisRestants: Int? = null,
+    /**
+     * Code précis du refus, que l'appli traduit (le message n'existe qu'en français). Absent
+     * d'un serveur plus ancien : le message est alors montré tel quel.
+     */
+    val code: String? = null,
+    /** Valeurs citées par le message : délai d'attente, borne d'un texte ou d'une liste, nom d'une personne. */
+    val secondes: Int? = null,
+    val maximum: Int? = null,
+    val minimum: Int? = null,
+    val nom: String? = null,
 )
 
 @Serializable

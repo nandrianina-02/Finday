@@ -374,8 +374,18 @@ class Reseau(serveur: String, stockage: StockageJeton) {
         .create(UniChatApi::class.java)
 }
 
-/** Une erreur du serveur, avec son code stable et son message en français. */
-class ErreurServeur(val statut: Int, val code: String, message: String, val essaisRestants: Int? = null) : Exception(message)
+/**
+ * Une erreur du serveur, avec son code stable et son message en français. [code] est le code
+ * général (champ `erreur`, sur lequel l'appli décide) ; [detail] garde le refus entier, dont
+ * le code précis qui sert à traduire le message.
+ */
+class ErreurServeur(
+    val statut: Int,
+    val code: String,
+    message: String,
+    val essaisRestants: Int? = null,
+    val detail: RefusServeur? = null,
+) : Exception(message)
 
 /** Code d'un refus sans corps lisible (page d'erreur d'un intermédiaire, serveur qui redémarre). */
 private const val CODE_SANS_CORPS = "inconnu"
@@ -387,7 +397,7 @@ fun messageErreur(contexte: Context, e: Throwable): String = when (e) {
     is ErreurServeur -> if (e.code == CODE_SANS_CORPS) {
         contexte.getString(R.string.internet_erreur_reessayer)
     } else {
-        e.message ?: contexte.getString(R.string.internet_erreur_generique)
+        messageServeur(contexte, e)
     }
     // Ces deux erreurs portent déjà un message en langue de l'interface.
     is ErreurLiaison, is ErreurGoogle -> e.message ?: contexte.getString(R.string.internet_erreur_generique)
@@ -401,9 +411,127 @@ suspend fun <T> appel(bloc: suspend () -> T): Result<T> = try {
 } catch (e: HttpException) {
     val corps = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
     val refus = corps?.let { runCatching { JsonUniChat.decodeFromString(RefusServeur.serializer(), it) }.getOrNull() }
-    Result.failure(ErreurServeur(e.code(), refus?.erreur ?: CODE_SANS_CORPS, refus?.message ?: "Le serveur a répondu ${e.code()}.", refus?.essaisRestants))
+    Result.failure(ErreurServeur(e.code(), refus?.erreur ?: CODE_SANS_CORPS, refus?.message ?: "Le serveur a répondu ${e.code()}.", refus?.essaisRestants, refus))
 } catch (e: kotlinx.coroutines.CancellationException) {
     throw e
 } catch (e: Exception) {
     Result.failure(e)
 }
+
+/**
+ * Le message d'un refus du serveur dans la langue de l'interface. Le serveur ne rédige qu'en
+ * français : son code précis (champ `code`) désigne la chaîne traduite. Code absent (serveur
+ * plus ancien) ou inconnu de cette version : le message du serveur, tel quel.
+ */
+fun messageServeur(contexte: Context, e: ErreurServeur): String =
+    traductionRefus(contexte, e.detail) ?: e.message ?: contexte.getString(R.string.internet_erreur_generique)
+
+private fun traductionRefus(contexte: Context, refus: RefusServeur?): String? {
+    if (refus == null) return null
+    val code = refus.code ?: return null
+    val r = contexte.resources
+    return when (code) {
+        // Refus qui citent une valeur : sans elle, le message du serveur reste plus juste.
+        "trop_de_demandes" -> refus.secondes?.let { r.getQuantityString(R.plurals.internet_err_trop_de_demandes, it, it) }
+        "code_sms_incorrect" -> refus.essaisRestants?.let {
+            if (it > 0) r.getQuantityString(R.plurals.internet_err_code_sms_incorrect, it, it) else contexte.getString(R.string.internet_err_code_sms_epuise)
+        }
+        "texte_trop_long" -> refus.maximum?.let { contexte.getString(R.string.internet_err_texte_trop_long, it) }
+        "texte_trop_court" -> refus.minimum?.let { contexte.getString(R.string.internet_err_texte_trop_court, it) }
+        "contacts_max" -> refus.maximum?.let { contexte.getString(R.string.internet_err_contacts_max, it) }
+        "membres_max" -> refus.maximum?.let { contexte.getString(R.string.internet_err_membres_max, it) }
+        "membre_bloque" -> refus.nom?.let { contexte.getString(R.string.internet_err_membre_bloque, it) }
+        "membre_reserve" -> refus.nom?.let { contexte.getString(R.string.internet_err_membre_reserve, it) }
+        else -> REFUS_TRADUITS[code]?.let { contexte.getString(it) }
+    }
+}
+
+/**
+ * Codes précis du serveur (apps/server, lib/erreurs.ts et routes) et leur chaîne. Les codes
+ * généraux (requete_invalide, interdit, introuvable, conflit) n'y sont pas : leur message
+ * varie d'un refus à l'autre, il est montré tel quel.
+ */
+private val REFUS_TRADUITS: Map<String, Int> = mapOf(
+    "non_connecte" to R.string.internet_non_connecte,
+    "interne" to R.string.internet_err_interne,
+    "session_compromise" to R.string.internet_err_session_compromise,
+    "trop_de_codes" to R.string.internet_err_trop_de_codes,
+    "configuration" to R.string.internet_err_configuration,
+    "etat_invalide" to R.string.internet_err_etat_invalide,
+    "email_non_verifie" to R.string.internet_err_email_non_verifie,
+    "google" to R.string.internet_err_google,
+    "compte_suspendu" to R.string.internet_err_compte_suspendu,
+    "reconnexion_requise" to R.string.internet_err_reconnexion_requise,
+    "sms_non_configure" to R.string.internet_err_sms_non_configure,
+    "sms_indisponible" to R.string.internet_err_sms_indisponible,
+    "numero_invalide" to R.string.internet_numero_invalide,
+    "numero_sans_sms" to R.string.internet_err_numero_sans_sms,
+    "code_sms_format" to R.string.internet_err_code_sms_format,
+    "numero_deja_le_votre" to R.string.internet_err_numero_deja_le_votre,
+    "numero_deja_au_compte" to R.string.internet_err_numero_deja_au_compte,
+    "numero_autre_compte" to R.string.internet_err_numero_autre_compte,
+    "numero_principal_requis" to R.string.internet_err_numero_principal_requis,
+    "numeros_max" to R.string.internet_err_numeros_max,
+    "numero_secondaire_impossible" to R.string.internet_err_numero_secondaire_impossible,
+    "numero_principal_ici" to R.string.internet_err_numero_principal_ici,
+    "numero_connexion_autre_compte" to R.string.internet_err_numero_connexion_autre_compte,
+    "numero_connexion_non_retirable" to R.string.internet_err_numero_connexion_non_retirable,
+    "verification_expiree" to R.string.internet_err_verification_expiree,
+    "demande_expiree" to R.string.internet_err_demande_expiree,
+    "code_sms_expire" to R.string.internet_code_expire,
+    "code_sms_bloque" to R.string.internet_err_code_sms_bloque,
+    "code_sms_deja_utilise" to R.string.internet_err_code_sms_deja_utilise,
+    "nom_requis" to R.string.internet_nom_invalide,
+    "nom_reserve" to R.string.internet_err_nom_reserve,
+    "pseudo_caracteres" to R.string.internet_err_pseudo_caracteres,
+    "pseudo_deux_points" to R.string.internet_err_pseudo_deux_points,
+    "pseudo_point_final" to R.string.internet_err_pseudo_point_final,
+    "pseudo_reserve" to R.string.internet_err_pseudo_reserve,
+    "pseudo_pris" to R.string.internet_err_pseudo_pris,
+    "confirmation_incorrecte" to R.string.internet_err_confirmation_incorrecte,
+    "personne_introuvable" to R.string.internet_err_personne_introuvable,
+    "ajout_soi_meme" to R.string.internet_err_ajout_soi_meme,
+    "appareil_deconnecte" to R.string.internet_err_appareil_deconnecte,
+    "cles_deja_presentes" to R.string.internet_err_cles_deja_presentes,
+    "identite_existante" to R.string.internet_err_identite_existante,
+    "appareil_inconnu" to R.string.internet_err_appareil_inconnu,
+    "appareil_sans_cles" to R.string.internet_err_appareil_sans_cles,
+    "compte_sans_cles" to R.string.internet_err_compte_sans_cles,
+    "appareil_non_relie" to R.string.internet_liaison_donner_pas_pret,
+    "liaison_inconnue" to R.string.internet_err_liaison_inconnue,
+    "liaison_expiree" to R.string.internet_liaison_expire,
+    "liaison_meme_appareil" to R.string.internet_err_liaison_meme_appareil,
+    "liaison_deja_lue" to R.string.internet_err_liaison_deja_lue,
+    "liaison_cles_manquantes" to R.string.internet_err_liaison_cles_manquantes,
+    "liaison_sans_cles" to R.string.internet_err_liaison_sans_cles,
+    "liaison_donneur_seul" to R.string.internet_err_liaison_donneur_seul,
+    "liaison_non_lue" to R.string.internet_err_liaison_non_lue,
+    "liaison_autre_appareil" to R.string.internet_err_liaison_autre_appareil,
+    "liaison_cles_attendues" to R.string.internet_err_liaison_cles_attendues,
+    "liaison_utilisee" to R.string.internet_err_liaison_utilisee,
+    "liaison_inachevee" to R.string.internet_err_liaison_inachevee,
+    "historique_deja_depose" to R.string.internet_err_historique_deja_depose,
+    "historique_incomplet" to R.string.internet_err_historique_incomplet,
+    "connexion_qr_inconnue" to R.string.internet_err_connexion_qr_inconnue,
+    "connexion_qr_expiree" to R.string.internet_err_connexion_qr_expiree,
+    "connexion_qr_deja_approuvee" to R.string.internet_err_connexion_qr_deja_approuvee,
+    "finday_sync_coupee" to R.string.internet_err_finday_sync_coupee,
+    "quota_finday" to R.string.internet_err_quota_finday,
+    "coffre_indisponible" to R.string.restau_coffre_indisponible,
+    "coffre_illisible" to R.string.internet_err_coffre_illisible,
+    "coffre_detruit" to R.string.internet_err_coffre_detruit,
+    "coffre_absent" to R.string.internet_err_coffre_absent,
+    "cle_coffre_invalide" to R.string.internet_err_cle_coffre_invalide,
+    "notifications_indisponibles" to R.string.internet_notifications_indisponibles,
+    "groupe_introuvable" to R.string.internet_err_groupe_introuvable,
+    "admin_requis" to R.string.internet_groupe_admin_requis,
+    "nom_groupe_requis" to R.string.internet_err_nom_groupe_requis,
+    "membres_requis" to R.string.internet_err_membres_requis,
+    "membres_hors_contacts" to R.string.internet_err_membres_hors_contacts,
+    "membres_deja_presents" to R.string.internet_err_membres_deja_presents,
+    "membre_absent" to R.string.internet_err_membre_absent,
+    "blocage_soi_meme" to R.string.internet_err_blocage_soi_meme,
+    "signalement_soi_meme" to R.string.internet_err_signalement_soi_meme,
+    "signalement_messages_autrui" to R.string.internet_err_signalement_messages_autrui,
+    "signalement_propres_messages" to R.string.internet_err_signalement_propres_messages,
+)

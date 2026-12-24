@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Attente laissée aux travaux du compte pour s'achever à la fermeture, avant de renoncer à fermer la base. */
+/** Attente laissée aux travaux du compte pour s'achever à la fermeture, avant de fermer la file des trames. */
 private const val DELAI_ARRET = 5_000L
 
 /**
@@ -97,16 +97,16 @@ class EspaceCompte(
 
     /**
      * Arrêt ordonné : réception coupée, travaux du compte annulés puis attendus, file des trames
-     * fermée, enfin la base si [fermerBase]. La base n'est fermée que si plus rien ne peut y
-     * écrire : un travail qui n'a pas rendu la main dans le délai la laisse ouverte, et l'appelant
-     * ne la fait fermer que pour un espace que personne d'autre ne tient (une lecture en cours sur
-     * une base fermée planterait). À lancer hors de la portée du compte, qui ne peut s'attendre elle-même.
+     * fermée, enfin la base si [fermerBase]. La base se ferme dès qu'aucune opération n'y est en
+     * cours (Base.close) : un écran qui finit sa lecture, une action lancée sur la portée de
+     * l'application ou un travail qui n'a pas rendu la main dans le délai aboutissent, et la
+     * referment derrière eux. À lancer hors de la portée du compte, qui ne peut s'attendre elle-même.
      */
     suspend fun fermer(fermerBase: Boolean) {
         messagerie.arreter()
         travail.cancel()
-        val fini = withTimeoutOrNull(DELAI_ARRET) { travail.join() } != null
+        withTimeoutOrNull(DELAI_ARRET) { travail.join() }
         messagerie.fermerFile()
-        if (fermerBase && fini) base.close()
+        if (fermerBase) base.close()
     }
 }
