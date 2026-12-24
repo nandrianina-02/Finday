@@ -102,6 +102,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -195,7 +196,8 @@ fun ContactsScreen() {
     val joignables by container.internet.contactsInternet.collectAsStateWithLifecycle()
     var surFinday by rememberSaveable { mutableStateOf(false) }
 
-    var query by remember { mutableStateOf("") }
+    // Gardée en revenant d'une fiche : la liste filtrée reste celle qu'on parcourait.
+    var query by rememberSaveable { mutableStateOf("") }
     var resultats by remember { mutableStateOf<List<Contact>?>(null) }
     var selection by remember { mutableStateOf(setOf<Long>()) }
     var menu by remember { mutableStateOf(false) }
@@ -206,7 +208,8 @@ fun ContactsScreen() {
     val listState = rememberLazyListState()
     // Libellé replié en descendant, rouvert en remontant, avec un seuil pour ne pas clignoter.
     val boutonFlottant = rememberEtatBoutonFlottant(listState)
-    var groupesOuverts by remember { mutableStateOf(false) }
+    // Gardé lui aussi : la fiche d'un membre ouverte depuis un groupe ramène au groupe.
+    var groupesOuverts by rememberSaveable { mutableStateOf(false) }
     // Grand écran (tablette, pliable ouvert) : liste et fiche côte à côte (CDC 14.2).
     val large = LocalConfiguration.current.screenWidthDp >= 600
     var choisi by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -853,6 +856,9 @@ private fun LetterIndex(
     var hauteur by remember { mutableIntStateOf(0) }
     var derniere by remember { mutableStateOf<Char?>(null) }
     val haptic = rememberHaptics()
+    // Les gestes ne sont relancés que si les lettres changent : sans cette référence
+    // à jour, une ligne ajoutée au-dessus (anniversaires, favoris) décalait le saut.
+    val surLettre by rememberUpdatedState(onLetter)
 
     fun choisir(y: Float) {
         if (hauteur <= 0 || letters.isEmpty()) return
@@ -861,7 +867,7 @@ private fun LetterIndex(
         if (l != derniere) {
             derniere = l
             haptic.tap()
-            onLetter(l)
+            surLettre(l)
         }
     }
 
