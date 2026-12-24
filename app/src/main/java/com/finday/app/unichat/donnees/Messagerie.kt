@@ -56,6 +56,10 @@ private val CONTENUS_EN_CLAIR = setOf("message", "reaction", "suppression", "mod
 /** Code de fermeture : la session de l'appareil n'est plus valable (FERMETURE_SESSION). */
 private const val FERMETURE_SESSION = 4001
 private const val INTERVALLE_PING = 25_000L
+/** Réglage local (table reglages de la base, hors sauvegarde) des accusés de lecture qui n'ont pas pu partir. */
+private const val CLE_LUS_EN_ATTENTE = "lusEnAttente"
+/** Trames d'accusé gardées au plus ; chacune couvre jusqu'à 500 messages d'un auteur. */
+private const val LUS_EN_ATTENTE_MAX = 200
 /** Marge laissée à la file de traitement pour appliquer le dernier lot avant de refermer la socket. */
 private const val DELAI_APPLICATION = 400L
 private const val DELAI_MODIFICATION = 15 * 60 * 1000L
@@ -161,6 +165,14 @@ class Messagerie(
             arretee = false
             connecter()
         }
+    }
+
+    /**
+     * Fermeture définitive de la file des trames, une fois la portée du compte annulée et
+     * attendue (EspaceCompte.fermer) : une trame tardive d'OkHttp n'y entre plus.
+     */
+    fun fermerFile() {
+        file.close()
     }
 
     fun arreter() {
@@ -295,6 +307,7 @@ class Messagerie(
                         for ((conversation, preference) in preferencesEnAttente) {
                             if (envoyerPreference(conversation, preference)) preferencesEnAttente.remove(conversation, preference)
                         }
+                        envoyerLusEnAttente()
                     }
                 } else {
                     brut(m = buildJsonObject { put("t", "bonjour"); put("depuis", seq ?: 0L) })
@@ -594,15 +607,51 @@ class Messagerie(
             regler(conversation, buildJsonObject { put("nonLu", false) })
         }
         val lus = base.marquerLus(conversation, moi).filter { (id, _) -> base.message(id)?.texte("type") != "evenement" }
-        lus.groupBy({ it.second }, { it.first }).forEach { (auteur, ids) ->
-            ids.chunked(500).forEach { lot ->
-                brut(m = buildJsonObject {
+        val trames = lus.groupBy({ it.second }, { it.first }).flatMap { (auteur, ids) ->
+            ids.chunked(500).map { lot ->
+                buildJsonObject {
                     put("t", "lu")
                     put("conversation", conversation)
                     put("auteur", auteur)
                     put("ids", JsonArray(lot.map { JsonPrimitive(it) }))
-                })
+                }
             }
+        }
+        if (trames.isEmpty()) return
+        // Les messages sont déjà lus en base : un accusé perdu ici ne repartirait jamais. Hors
+        // connexion établie (lecture depuis une notification sans réseau, socket en cours
+        // d'ouverture), il attend la prochaine connexion, à l'identique.
+        val restants = if (_connexion.value == EtatConnexion.CONNECTE) trames.filterNot { brut(m = it) } else trames
+        if (restants.isNotEmpty()) mettreLusEnAttente(restants)
+    }
+
+    /**
+     * Garde la lecture et l'écriture des accusés en attente d'un seul tenant : la notification
+     * (fil d'entrée-sortie) et la file des trames (rattrapage terminé) y touchent toutes deux.
+     */
+    private val verrouLus = Any()
+
+    /** Accusés de lecture en attente, rangés dans les réglages locaux de la base (jamais sauvegardés). */
+    private fun lusEnAttente(): List<JsonObject> =
+        base.reglage(CLE_LUS_EN_ATTENTE)?.let { valeur ->
+            runCatching { Json.parseToJsonElement(valeur).jsonArray.mapNotNull { it as? JsonObject } }.getOrNull()
+        } ?: emptyList()
+
+    private fun mettreLusEnAttente(trames: List<JsonObject>) {
+        synchronized(verrouLus) {
+            // Borné : une très longue absence ne fait pas grossir la base sans limite ; les plus anciens cèdent.
+            val tous = (lusEnAttente() + trames).takeLast(LUS_EN_ATTENTE_MAX)
+            base.ecrireReglage(CLE_LUS_EN_ATTENTE, JsonArray(tous).toString())
+        }
+    }
+
+    /** Renvoie les accusés restés en attente, une fois le journal rattrapé ; ceux qui ne partent pas restent. */
+    private fun envoyerLusEnAttente() {
+        synchronized(verrouLus) {
+            val attente = lusEnAttente()
+            if (attente.isEmpty()) return
+            val restants = attente.filterNot { brut(m = it) }
+            base.ecrireReglage(CLE_LUS_EN_ATTENTE, JsonArray(restants).toString())
         }
     }
 

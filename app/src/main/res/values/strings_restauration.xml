@@ -14,6 +14,7 @@
     <string name="restau_date_inconnue">date inconnue</string>
     <plurals name="restau_messages">
         <item quantity="one">%d message</item>
+        <item quantity="many">%d messages</item>
         <item quantity="other">%d messages</item>
     </plurals>
 
@@ -91,6 +92,7 @@
     <string name="restau_saisir_texte">Saisissez le code à 6 chiffres choisi à l\'activation.</string>
     <plurals name="restau_essais_restants">
         <item quantity="one">Code incorrect. Dernier essai avant que la sauvegarde ne puisse plus être ouverte.</item>
+        <item quantity="many">Code incorrect. Encore %d essais.</item>
         <item quantity="other">Code incorrect. Encore %d essais.</item>
     </plurals>
     <string name="restau_coffre_detruit">%1$d essais dépassés : cette sauvegarde ne peut plus être ouverte.</string>

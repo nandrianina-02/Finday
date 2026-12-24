@@ -66,6 +66,7 @@
     <string name="internet_liaison_etape_rangement">Rangement de %1$d messages…</string>
     <plurals name="internet_reachable_count">
         <item quantity="one">%1$d contact de votre répertoire</item>
+        <item quantity="many">%1$d contacts de votre répertoire</item>
         <item quantity="other">%1$d contacts de votre répertoire</item>
     </plurals>
     <string name="internet_activate">Activer</string>
@@ -216,6 +217,7 @@
     <string name="internet_notif_groupe_ligne">%1$s : %2$s</string>
     <plurals name="internet_groupe_membres_compte">
         <item quantity="one">%1$d membre</item>
+        <item quantity="many">%1$d membres</item>
         <item quantity="other">%1$d membres</item>
     </plurals>
 

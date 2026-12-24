@@ -2009,18 +2009,28 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             ?: session.connecte { reseau.api.moi() }.getOrNull()?.also { ranger(it) }?.id
             ?: return@withLock null
         val e = EspaceCompte(contexte, reseau, SERVEUR, session, id, scope)
-        // Les contenus qui ne sont pas des appels valides sont écartés ici, avant le moteur d'appel.
-        e.messagerie.surAppel = { de, le, contenu ->
-            com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, le, it) }
-        }
-        // Un blocage posé ailleurs (web, autre téléphone) s'applique tout de suite ici.
-        e.messagerie.surBlocage = { personne, bloque -> blocages.appliquer(personne, bloque) }
-        // Réveil : clés locales tenues pour prêtes, vérification auprès du serveur après la synchronisation.
-        if (rapide && e.preparerLocal()) {
-            _chiffrement.value = e.chiffrement.value
-            verificationDue = true
-        } else {
-            preparerEspace(e)
+        try {
+            // Les contenus qui ne sont pas des appels valides sont écartés ici, avant le moteur d'appel.
+            // La date du serveur lui parvient ramenée à l'horloge du téléphone : le moteur la compare à
+            // celle-ci, et un téléphone en avance aurait sinon classé toute offre en appel manqué.
+            e.messagerie.surAppel = { de, le, contenu ->
+                com.finday.app.appels.MessageAppel.depuisJson(contenu)?.let { surMessageAppel?.invoke(de, reseau.horloge.versLocal(le), it) }
+            }
+            // Un blocage posé ailleurs (web, autre téléphone) s'applique tout de suite ici.
+            e.messagerie.surBlocage = { personne, bloque -> blocages.appliquer(personne, bloque) }
+            // Réveil : clés locales tenues pour prêtes, vérification auprès du serveur après la synchronisation.
+            if (rapide && e.preparerLocal()) {
+                _chiffrement.value = e.chiffrement.value
+                verificationDue = true
+            } else {
+                preparerEspace(e)
+            }
+        } catch (t: Throwable) {
+            // Espace jamais publié : personne d'autre ne le tient, il s'arrête en entier, base comprise.
+            // Sans cela sa file de trames et sa base restaient ouvertes jusqu'à l'arrêt du processus.
+            // Lancé à part : l'appelant peut être annulé, et l'arrêt doit aller au bout quand même.
+            scope.launch { e.fermer(fermerBase = true) }
+            throw t
         }
         espace.value = e
         runCatching { migrerEtatLocal(e) }
@@ -2046,7 +2056,15 @@ class Internet(context: Context, private val scope: CoroutineScope) {
 
     /** Session fermée (déconnexion, ou 401 du serveur) : tout ce qui touche au compte s'arrête. */
     private fun apresFermeture() {
-        espace.value?.fermer()
+        espace.value?.let { ouvert ->
+            // Réception coupée tout de suite, comme avant ; le reste de l'arrêt (travaux du compte
+            // annulés et attendus, file fermée) suit à part : une fermeture décidée par le temps réel
+            // lui-même (session refusée à la reconnexion) attendrait sinon sa propre fin.
+            // La base reste ouverte : écrans et actions en cours la lisent encore, sur la référence
+            // qu'ils tiennent, et la fermer sous eux planterait (transaction sur une base fermée).
+            ouvert.messagerie.arreter()
+            scope.launch { ouvert.fermer(fermerBase = false) }
+        }
         espace.value = null
         _chiffrement.value = EtatChiffrement.PREPARATION
         demande = null

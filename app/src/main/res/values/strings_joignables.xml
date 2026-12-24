@@ -15,6 +15,7 @@
     <string name="joignables_invite_titre">Vos contacts sur Finday</string>
     <plurals name="joignables_invite_texte">
         <item quantity="one">%1$d contact de votre répertoire est joignable par Internet</item>
+        <item quantity="many">%1$d contacts de votre répertoire sont joignables par Internet</item>
         <item quantity="other">%1$d contacts de votre répertoire sont joignables par Internet</item>
     </plurals>
     <string name="joignables_invite_action">Voir</string>

@@ -29,9 +29,10 @@
     <string name="signalement_details_autre">Précisez en quelques mots</string>
     <plurals name="signalement_joindre">
         <item quantity="one">Joindre le dernier message reçu de ce compte</item>
+        <item quantity="many">Joindre les %1$d derniers messages reçus de ce compte</item>
         <item quantity="other">Joindre les %1$d derniers messages reçus de ce compte</item>
     </plurals>
-    <string name="signalement_joindre_aide">Ils sont chiffrés de bout en bout : seuls ceux-là seront envoyés en clair à l\'équipe UniChat, pour examen.</string>
+    <string name="signalement_joindre_aide">Ils sont chiffrés de bout en bout : seuls ceux-là seront envoyés en clair à l\'équipe Finday, pour examen.</string>
     <string name="signalement_aucun_message">Aucun message reçu de ce compte à joindre.</string>
     <string name="signalement_bloquer_aussi">Bloquer aussi ce compte</string>
     <string name="signalement_envoyer">Envoyer le signalement</string>
