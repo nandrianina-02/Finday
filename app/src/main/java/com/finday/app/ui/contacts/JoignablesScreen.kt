@@ -160,7 +160,8 @@ fun JoignablesScreen() {
                                     }
                                 }
                             }
-                            ListDivider(inset = true)
+                            // Filet aligné sur le nom : 16 de marge, 42 d'avatar, 14 d'écart (le retrait standard de 76 tombait à côté).
+                            Box(Modifier.padding(start = 72.dp)) { ListDivider() }
                         }
                     }
                 }

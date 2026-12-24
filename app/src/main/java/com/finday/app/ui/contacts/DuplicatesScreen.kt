@@ -142,7 +142,8 @@ fun DuplicatesScreen() {
                         ) {
                             Column {
                                 groupe.forEachIndexed { i, c ->
-                                    if (i > 0) ListDivider(inset = true)
+                                    // Filet aligné sur le nom : 16 de marge, 40 d'avatar, 14 d'écart (le retrait standard de 76 tombait à côté).
+                                    if (i > 0) Box(Modifier.padding(start = 70.dp)) { ListDivider() }
                                     Row(
                                         Modifier
                                             .fillMaxWidth()
