@@ -16,10 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.finday.app.core.theme.FindayTheme
 import com.finday.app.core.util.PhoneNumbers
@@ -46,6 +46,9 @@ fun Avatar(
         palette[Math.floorMod(h, palette.size)]
     }
     val initiale = remember(name) { PhoneNumbers.initial(name) }
+    // Taille de l'initiale tirée du diamètre, pas de l'échelle du texte : avec la taille du
+    // texte d'Android et celle de Finday cumulées, une initiale en sp débordait du disque.
+    val tailleInitiale = with(LocalDensity.current) { (size * 0.42f).toSp() }
     Box(
         modifier = modifier
             .size(size)
@@ -60,7 +63,7 @@ fun Avatar(
                     initiale,
                     color = FindayTheme.colors.onColorFill,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = (size.value * 0.42f).sp,
+                    fontSize = tailleInitiale,
                 )
             kind == AvatarKind.SERVICE -> Icon(Icons.Rounded.Storefront, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(size * 0.5f))
             else -> Icon(Icons.Rounded.Person, null, tint = FindayTheme.colors.onColorFill, modifier = Modifier.size(size * 0.58f))

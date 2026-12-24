@@ -1,7 +1,6 @@
 package com.finday.app.core.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -69,8 +68,9 @@ fun FindayLogo(size: Dp = 96.dp, animate: Boolean = true, color: Color = Materia
     val remplissage = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(animate) {
         if (animate) {
-            trace.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-            remplissage.animateTo(1f, tween(260, easing = LinearEasing))
+            // Deux temps dans la borne des 400 ms chacun : à 520 ms, le tracé faisait attendre l'accueil.
+            trace.animateTo(1f, Mouvement.standard(Mouvement.LONG))
+            remplissage.animateTo(1f, tween(Mouvement.COURT, easing = LinearEasing))
         }
     }
     val contour = remember { bulle() }

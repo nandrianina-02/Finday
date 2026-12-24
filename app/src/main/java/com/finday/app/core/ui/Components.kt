@@ -350,7 +350,12 @@ fun InfoBanner(
     onAction: () -> Unit,
     onDismiss: (() -> Unit)? = null,
 ) {
-    androidx.compose.animation.AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+    // Durées explicites : les valeurs par défaut (ressort) ne suivaient pas le rythme des autres transitions.
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        enter = fadeIn(Mouvement.entree()) + expandVertically(Mouvement.standard()),
+        exit = fadeOut(Mouvement.sortie()) + shrinkVertically(Mouvement.standard(Mouvement.BREF)),
+    ) {
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
             shape = RoundedCornerShape(16.dp),

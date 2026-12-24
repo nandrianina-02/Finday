@@ -9,7 +9,7 @@
         android:fillColor="#FFFFFF"
         android:pathData="M16,0H234A16,16 0,0 1,250 16V40A16,16 0,0 1,234 56H16A16,16 0,0 1,0 40V16A16,16 0,0 1,16 0Z" />
     <path
-        android:fillColor="#1E6FE8"
+        android:fillColor="@color/finday_bleu"
         android:pathData="M20,16h16a4,4 0,0 1,4 4v10a4,4 0,0 1,-4 4h-9l-6,5v-5a4,4 0,0 1,-5 -4v-10a4,4 0,0 1,4 -4z" />
     <path
         android:fillColor="#1C2430"

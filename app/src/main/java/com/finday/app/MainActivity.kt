@@ -6,10 +6,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -103,6 +103,15 @@ class MainActivity : FragmentActivity() {
             // Figé à la première lecture : la fin de l'accueil ne doit pas
             // reconstruire le graphe de navigation.
             val accueil = androidx.compose.runtime.remember { !settings.onboardingDone }
+            // Icônes de la barre d'état et de navigation d'après le thème choisi dans Finday.
+            // enableEdgeToEdge() seul suit le thème du système : thème sombre choisi sur un
+            // téléphone en clair, les icônes sombres disparaissaient sur le fond nuit.
+            val sombre = when (settings.theme) {
+                com.finday.app.core.theme.ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+                com.finday.app.core.theme.ThemeMode.LIGHT -> false
+                com.finday.app.core.theme.ThemeMode.DARK -> true
+            }
+            androidx.compose.runtime.LaunchedEffect(sombre) { appliquerBarres(sombre) }
             FindayTheme(mode = settings.theme, accent = settings.accent, textScale = settings.textScale, pureBlack = settings.pureBlack) {
               androidx.compose.runtime.CompositionLocalProvider(com.finday.app.core.ui.LocalHapticsEnabled provides settings.haptics) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -113,7 +122,11 @@ class MainActivity : FragmentActivity() {
                     )
                     com.finday.app.core.ui.RoleHelpHost()
                     com.finday.app.core.system.ArrierePlanHost(actif = !locked && settings.onboardingDone)
-                    androidx.compose.animation.AnimatedVisibility(locked, enter = fadeIn(tween(150)), exit = fadeOut(tween(220))) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        locked,
+                        enter = fadeIn(com.finday.app.core.ui.Mouvement.entree(com.finday.app.core.ui.Mouvement.BREF)),
+                        exit = fadeOut(com.finday.app.core.ui.Mouvement.sortie(com.finday.app.core.ui.Mouvement.COURT)),
+                    ) {
                         LockScreen(onUnlocked = {
                             sessionOuverte = true
                             verrouille.value = false
@@ -123,6 +136,15 @@ class MainActivity : FragmentActivity() {
               }
             }
         }
+    }
+
+    private fun appliquerBarres(sombre: Boolean) {
+        // Barre d'état transparente ; barre de navigation à trois boutons voilée comme le fait
+        // enableEdgeToEdge() par défaut (mêmes voiles), pour rester lisible sur le contenu.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { sombre },
+            navigationBarStyle = SystemBarStyle.auto(VOILE_NAVIGATION_CLAIR, VOILE_NAVIGATION_SOMBRE) { sombre },
+        )
     }
 
     /**
@@ -250,11 +272,12 @@ class MainActivity : FragmentActivity() {
      * un envoi en MMS une fois le destinataire choisi.
      */
     private fun partagerMedias(intent: Intent) {
-        val uris: List<Uri> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+        val recus: List<Uri> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
             IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
         } else {
             listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
         }
+        val uris = recus.filter { fichierExterne(it) }
         val texte = intent.getStringExtra(Intent.EXTRA_TEXT)
         val type = intent.type
         lifecycleScope.launch {
@@ -265,16 +288,34 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * Seuls les fichiers servis par un fournisseur de contenu sont acceptés. L'activité est
+     * exportée : une application quelconque pourrait « partager » un lien file:// ou un lien
+     * vers un fournisseur interne de Finday, et Finday, qui peut lire ses propres fichiers,
+     * joindrait au message sa base ou ses réglages (CDC 17). Le FileProvider de Finday reste
+     * admis : il n'expose que des dossiers de partage (photo repartagée vers Finday).
+     */
+    private fun fichierExterne(uri: Uri): Boolean {
+        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) return false
+        val autorite = uri.authority ?: return false
+        return !autorite.startsWith(packageName) || autorite == "$packageName.fichiers"
+    }
+
     /** Contact partagé par une autre application : transmis en texte lisible dans le SMS. */
     private fun vcardText(intent: Intent): String? {
         @Suppress("DEPRECATION")
         val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return intent.getStringExtra(Intent.EXTRA_TEXT)
+        if (!fichierExterne(uri)) return null
         val brut = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() ?: return null
         return com.finday.app.core.util.VCard.parse(brut).firstOrNull()?.toShareText()
     }
 
     companion object {
         private const val CLE_VERROUILLEE = "finday_verrouillee"
+
+        // Voiles de la barre de navigation à trois boutons, ceux d'enableEdgeToEdge() par défaut.
+        private val VOILE_NAVIGATION_CLAIR = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        private val VOILE_NAVIGATION_SOMBRE = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
         // Propres au processus : un processus neuf (Finday tuée puis rouverte depuis les récents)
         // repart verrouillé même si l'activité restaurée se croyait ouverte. Lus et écrits sur le
