@@ -573,7 +573,9 @@ private fun ControlGrid(
             ControlTile(
                 iconeAudio,
                 stringResource(if (bluetooth) R.string.call_audio else R.string.call_speaker),
-                route != CallAudioState.ROUTE_EARPIECE,
+                // Sans Bluetooth, la case est l'interrupteur du haut-parleur : avec un casque filaire branché,
+                // elle s'affichait active (et TalkBack disait « activé ») alors que le son sortait par le casque.
+                if (bluetooth) route != CallAudioState.ROUTE_EARPIECE else route == CallAudioState.ROUTE_SPEAKER,
                 toggle = !bluetooth,
             ) {
                 // Avec un appareil Bluetooth, trois sorties ou plus : on demande.
