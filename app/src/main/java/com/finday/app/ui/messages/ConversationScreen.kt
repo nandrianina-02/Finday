@@ -320,9 +320,11 @@ fun ConversationScreen(
     // Son à la réception d'un message dans la discussion ouverte (aucune notification ne s'y affiche).
     LaunchedEffect(dernierMessage, messages != null) { vm.messagesAffiches(messages, visible) }
 
-    // Nouveau message : on descend s'il on était déjà en bas de la discussion.
+    // Nouveau message : on descend si l'on était déjà en bas de la discussion, ou si c'est le
+    // sien qui vient de partir (sinon, envoyé en relisant plus haut, il restait hors de vue).
     LaunchedEffect(dernierMessage) {
-        if (dernierMessage != null && listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
+        val envoye = messages?.firstOrNull()?.isOutgoing == true
+        if (dernierMessage != null && (envoye || listState.firstVisibleItemIndex <= 2)) listState.animateScrollToItem(0)
     }
     // Arrivée en haut : page suivante de messages plus anciens.
     LaunchedEffect(listState) {
