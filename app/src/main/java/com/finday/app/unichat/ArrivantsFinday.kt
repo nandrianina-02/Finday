@@ -99,6 +99,6 @@ class ArrivantsFinday(context: Context) {
         const val CLE_ANNONCE = "annonce"
         const val CLE_CONNUS = "connus"
         const val CLE_INVITATION_FERMEE = "invitation_fermee"
-        const val CANAL = "nouveaux_sur_finday"
+        const val CANAL = com.finday.app.Channels.NEW_ON_FINDAY
     }
 }

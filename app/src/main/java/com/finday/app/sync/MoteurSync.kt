@@ -838,7 +838,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         const val CONTENU = "contenu"
         private const val PASSES_RAPIDES_MAX = 3
         private const val REGROUPEMENT_RAPIDE = 2_000L
-        private const val CANAL = "synchro_web"
+        private const val CANAL = com.finday.app.Channels.WEB_SYNC
         private const val NOTIF_ID = com.finday.app.NotificationIds.WEB_SYNC
     }
 }

@@ -73,7 +73,7 @@ class BirthdayWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         private const val NOM = "anniversaires"
-        private const val CANAL = "anniversaires"
+        private const val CANAL = com.finday.app.Channels.BIRTHDAYS
 
         /**
          * Canal propre aux anniversaires, créé à la première notification :
