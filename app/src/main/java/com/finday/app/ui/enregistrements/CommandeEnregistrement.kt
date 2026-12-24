@@ -103,6 +103,9 @@ fun BoutonEnregistrement(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
+            // Inactif (appel pas encore décroché) : estompé comme les commandes voisines de l'écran
+            // d'appel, sinon le bouton paraissait actif et le toucher ne faisait rien.
+            modifier = Modifier.alpha(if (enabled) 1f else 0.38f),
         ) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (actif) {
