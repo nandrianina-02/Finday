@@ -7,6 +7,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.IOException
 
 /**
  * Noms et photos des personnes et des groupes : ce que l'historique a
@@ -14,7 +15,11 @@ import kotlinx.serialization.json.put
  * groupes), gardé ensuite dans la base.
  */
 class Annuaire(private val api: UniChatApi, private val base: Base) {
-    private val demandees = mutableSetOf<String>()
+    /**
+     * Personnes déjà demandées au serveur. Partagé entre les lectures de plusieurs écrans,
+     * lancées sur des fils différents : un ensemble ordinaire s'y corromprait.
+     */
+    private val demandees: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     fun nomPersonne(id: String): String? = base.personne(id)?.texteOuNul("nom")
     fun pseudoPersonne(id: String): String? = base.personne(id)?.texteOuNul("pseudo")
@@ -36,8 +41,10 @@ class Annuaire(private val api: UniChatApi, private val base: Base) {
     /** Les personnes inconnues de la base sont demandées une fois au serveur. */
     suspend fun completer(personnes: Collection<String>) {
         val aDemander = personnes.filter { base.personne(it) == null && demandees.add(it) }
+        var ecrites = 0
         for (id in aDemander) {
             appel { api.personne(id) }.onSuccess { p ->
+                ecrites++
                 base.ecrirePersonne(buildJsonObject {
                     put("id", p.id)
                     put("nom", p.nom)
@@ -45,9 +52,15 @@ class Annuaire(private val api: UniChatApi, private val base: Base) {
                     put("photo", p.photo?.let { JsonPrimitive(it) } ?: JsonPrimitive(null as String?))
                     put("maj", System.currentTimeMillis())
                 })
+            }.onFailure {
+                // Hors connexion au démarrage : sans ce retrait, le nom n'était plus jamais redemandé
+                // avant le prochain lancement de Finday. Un refus du serveur (compte supprimé) reste retenu.
+                if (it is IOException) demandees.remove(id)
             }
         }
-        if (aDemander.isNotEmpty()) base.signaler()
+        // Signalé seulement si un nom est arrivé : chaque signal relance les lectures qui appellent
+        // cette fonction, et un échec signalé redemanderait aussitôt, en boucle tant que le réseau manque.
+        if (ecrites > 0) base.signaler()
     }
 
     /**

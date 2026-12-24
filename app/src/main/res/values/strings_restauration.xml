@@ -70,7 +70,7 @@
     <string name="restau_echec_drive">Google Drive a refusé la dernière sauvegarde. Vérifiez l\'espace libre de votre compte Google.</string>
     <string name="restau_echec_code">Le code de restauration n\'est plus lisible sur ce téléphone. Désactivez puis réactivez la sauvegarde pour en créer un nouveau.</string>
     <string name="restau_echec_autre_telephone">Un autre téléphone sauvegarde maintenant vos discussions. La sauvegarde est arrêtée sur celui-ci.</string>
-    <string name="restau_erreur_api_desactivee">L\'API Google Drive n\'est pas activée dans le projet Google de Finday. À activer dans la console Google Cloud (projet UniChat), puis réessayer quelques minutes plus tard.</string>
+    <string name="restau_erreur_api_desactivee">L\'API Google Drive n\'est pas activée dans le projet Google de Finday. À activer dans la console Google Cloud, puis réessayer quelques minutes plus tard.</string>
 
     <!-- Code à 6 chiffres et coffre de restauration du serveur -->
     <string name="restau_choisir_titre">Code de la sauvegarde</string>

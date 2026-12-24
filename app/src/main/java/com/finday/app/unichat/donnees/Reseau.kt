@@ -328,9 +328,18 @@ class Reseau(serveur: String, stockage: StockageJeton) {
 /** Une erreur du serveur, avec son code stable et son message en français. */
 class ErreurServeur(val statut: Int, val code: String, message: String, val essaisRestants: Int? = null) : Exception(message)
 
+/** Code d'un refus sans corps lisible (page d'erreur d'un intermédiaire, serveur qui redémarre). */
+private const val CODE_SANS_CORPS = "inconnu"
+
 /** Le message à montrer pour une erreur, réseau ou serveur (chaînes de strings_internet.xml). */
 fun messageErreur(contexte: Context, e: Throwable): String = when (e) {
-    is ErreurServeur -> e.message ?: contexte.getString(R.string.internet_erreur_generique)
+    // Sans réponse du serveur à relayer, le message vient des chaînes : le texte de secours
+    // d'[appel] n'existe qu'en français et ne dit rien d'utile (« Le serveur a répondu 502. »).
+    is ErreurServeur -> if (e.code == CODE_SANS_CORPS) {
+        contexte.getString(R.string.internet_erreur_reessayer)
+    } else {
+        e.message ?: contexte.getString(R.string.internet_erreur_generique)
+    }
     // Ces deux erreurs portent déjà un message en langue de l'interface.
     is ErreurLiaison, is ErreurGoogle -> e.message ?: contexte.getString(R.string.internet_erreur_generique)
     is IOException -> contexte.getString(R.string.internet_erreur_reseau)
@@ -343,7 +352,7 @@ suspend fun <T> appel(bloc: suspend () -> T): Result<T> = try {
 } catch (e: HttpException) {
     val corps = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
     val refus = corps?.let { runCatching { JsonUniChat.decodeFromString(RefusServeur.serializer(), it) }.getOrNull() }
-    Result.failure(ErreurServeur(e.code(), refus?.erreur ?: "inconnu", refus?.message ?: "Le serveur a répondu ${e.code()}.", refus?.essaisRestants))
+    Result.failure(ErreurServeur(e.code(), refus?.erreur ?: CODE_SANS_CORPS, refus?.message ?: "Le serveur a répondu ${e.code()}.", refus?.essaisRestants))
 } catch (e: kotlinx.coroutines.CancellationException) {
     throw e
 } catch (e: Exception) {

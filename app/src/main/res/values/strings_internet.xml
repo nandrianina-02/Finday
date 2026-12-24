@@ -36,7 +36,7 @@
     <string name="internet_logout">Se déconnecter</string>
     <string name="internet_logout_hint">Les conversations repassent en SMS seulement.</string>
     <string name="internet_logout_title">Se déconnecter de la messagerie Internet ?</string>
-    <string name="internet_logout_text">Vos SMS restent intacts. Les messages Internet de cet appareil seront effacés.</string>
+    <string name="internet_logout_text">Vos SMS restent intacts. Les discussions Internet restent sur ce téléphone, en lecture seule.</string>
     <string name="internet_channel_internet">Internet</string>
     <string name="internet_channel_sms">SMS</string>
     <string name="internet_channel_toggle">Changer de canal d\'envoi</string>

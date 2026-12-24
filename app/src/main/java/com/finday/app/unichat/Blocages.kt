@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /** Motifs d'un signalement (MOTIFS_SIGNALEMENT, packages/shared), dans l'ordre où la feuille les propose. */
 enum class MotifSignalement(val code: String) {
@@ -144,7 +145,9 @@ class BlocagesInternet(context: Context, private val internet: Internet) {
     private fun ecrire(compte: String, ids: Set<String>) {
         // Copie : SharedPreferences ne doit pas garder une référence à un ensemble modifiable.
         prefs.edit().putStringSet(cle(compte), HashSet(ids)).apply()
-        version.value++
+        // Atomique : un blocage reçu en temps réel et un autre posé à l'écran au même instant
+        // donnaient la même version, et le second ne relançait pas la lecture.
+        version.update { it + 1 }
     }
 
     companion object {

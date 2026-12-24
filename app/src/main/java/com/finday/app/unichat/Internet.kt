@@ -1182,7 +1182,7 @@ class Internet(context: Context, private val scope: CoroutineScope) {
                     while (e.base.enAttente(e.moi).isNotEmpty()) delay(200)
                 }
             } finally {
-                e.messagerie.arreter()
+                fermerConnexionBreve(e)
             }
         }
         true
@@ -1202,8 +1202,17 @@ class Internet(context: Context, private val scope: CoroutineScope) {
             e.messagerie.marquerLu(conversation)
             delay(DELAI_RANGEMENT)
         } finally {
-            e.messagerie.arreter()
+            fermerConnexionBreve(e)
         }
+    }
+
+    /**
+     * Fin d'une connexion brève ouverte pour une action de notification. Elle reste ouverte si
+     * Finday est revenue au premier plan entre-temps, ou si un appel Internet en a besoin : la
+     * refermer couperait le temps réel de l'écran, ou la signalisation de l'appel en cours.
+     */
+    private fun fermerConnexionBreve(e: EspaceCompte) {
+        if (!premierPlan && maintiensAppel.get() == 0) e.messagerie.arreter()
     }
 
     // --- Données sur le téléphone : recherche, suppression, sourdine, sauvegarde -------------
@@ -1717,7 +1726,13 @@ class Internet(context: Context, private val scope: CoroutineScope) {
         val avant = e.base.nonLus(e.moi).map { it.texte("id") }.toSet()
         // Réactions vues en temps réel, déjà sous les yeux : seules celles de cette synchronisation comptent.
         e.messagerie.prendreReactions()
-        val fini = e.messagerie.synchroniser()
+        val fini = try {
+            e.messagerie.synchroniser()
+        } finally {
+            // Finday revenue au premier plan pendant la synchronisation : la connexion brève vient
+            // d'être refermée sous ses yeux, le temps réel repart (demarrer est sans effet s'il tourne).
+            if (premierPlan && _chiffrement.value == EtatChiffrement.PRET) e.messagerie.demarrer()
+        }
         derniereSynchroComplete = fini
         Journal.event("internet_synchro", if (fini) "faite" else "echec_delai")
         // Clés prises sans vérification pour aller vite : la vérification se fait maintenant, la notification partie.

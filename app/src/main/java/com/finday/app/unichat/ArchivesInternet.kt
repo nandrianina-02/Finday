@@ -9,6 +9,7 @@ import com.finday.app.unichat.donnees.texteOuNul
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -25,6 +26,7 @@ class ArchivesInternet(private val contexte: Context) {
     private val prefs by lazy { contexte.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private val bases = HashMap<String, Base>()
 
+    /** Incrémentée de façon atomique : les archives sont écrites depuis plusieurs fils à la fois. */
     private val _version = MutableStateFlow(0L)
 
     /** Change quand la liste ou le contenu des archives change (compte retenu, discussion effacée). */
@@ -32,7 +34,7 @@ class ArchivesInternet(private val contexte: Context) {
 
     fun retenir(compte: CompteConnu) {
         prefs.edit().putString(CLE, ArchivesLogique.encoder(ArchivesLogique.retenir(connus(), compte))).apply()
-        _version.value += 1
+        _version.update { it + 1 }
     }
 
     private fun connus(): List<CompteConnu> = ArchivesLogique.decoder(prefs.getString(CLE, null))
@@ -62,7 +64,7 @@ class ArchivesInternet(private val contexte: Context) {
 
     /** Relit les archives (une restauration vient d'y ranger des messages). */
     fun rafraichir() {
-        _version.value += 1
+        _version.update { it + 1 }
     }
 
     /** Nom d'une personne tel que le garde la base d'un de ces comptes ; null si aucune ne la connaît. */
@@ -187,7 +189,7 @@ class ArchivesInternet(private val contexte: Context) {
                 base.signaler()
             }
         }
-        _version.value += 1
+        _version.update { it + 1 }
     }
 
     fun supprimerConversation(anciens: List<CompteConnu>, utilisateurId: String?, groupeId: String?) {
@@ -196,7 +198,7 @@ class ArchivesInternet(private val contexte: Context) {
             val conversation = groupeId?.let { "g:$it" } ?: utilisateurId?.let { conversationDirecte(compte.id, it) } ?: continue
             base.supprimerConversationLocale(conversation)
         }
-        _version.value += 1
+        _version.update { it + 1 }
     }
 
     /** Efface la base d'un compte de ce téléphone (« Effacer » des discussions d'anciens comptes, suppression du compte). */
@@ -205,7 +207,7 @@ class ArchivesInternet(private val contexte: Context) {
         runCatching { bases.remove(id)?.close() }
         contexte.deleteDatabase("unichat-$id.db")
         prefs.edit().putString(CLE, ArchivesLogique.encoder(ArchivesLogique.oublier(connus(), id))).apply()
-        _version.value += 1
+        _version.update { it + 1 }
     }
 
     private companion object {
