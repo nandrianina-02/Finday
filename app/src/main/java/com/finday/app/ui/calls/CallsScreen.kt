@@ -157,10 +157,14 @@ private enum class TypeFilter(val label: Int) {
     fun matches(e: AppelInternetJournal): Boolean = matches(typeDe(e))
 }
 
-/** Type d'appel du journal GSM le plus proche de l'issue d'un appel Internet, pour le filtre et le pictogramme. */
+/**
+ * Type d'appel du journal GSM le plus proche de l'issue d'un appel Internet, pour le filtre et le pictogramme.
+ * Un appel sortant que le correspondant a refusé reste un appel sortant, comme dans le journal GSM :
+ * « Rejeté » en rouge y désigne un appel entrant que cette personne a refusé.
+ */
 internal fun typeDe(e: AppelInternetJournal): CallType = when (IssueAppel.depuis(e.issue)) {
     IssueAppel.MANQUE -> CallType.MISSED
-    IssueAppel.REFUSE -> CallType.REJECTED
+    IssueAppel.REFUSE -> if (e.sortant) CallType.OUTGOING else CallType.REJECTED
     else -> if (e.sortant) CallType.OUTGOING else CallType.INCOMING
 }
 
@@ -721,9 +725,9 @@ private fun InternetRow(
     ouvert: Boolean,
     actions: ActionsAppel,
 ) {
-    val issue = IssueAppel.depuis(e.issue)
-    val manque = issue == IssueAppel.MANQUE || issue == IssueAppel.REFUSE
     val type = typeDe(e)
+    // Même règle que pour un appel GSM (CallRow) : manqué ou rejeté par cette personne.
+    val manque = type == CallType.MISSED || type == CallType.REJECTED
     val libelle = stringResource(libelleIssueInternet(e))
     val details = listOfNotNull(
         libelle,

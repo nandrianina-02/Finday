@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finday.app.R
 import com.finday.app.app
-import com.finday.app.appels.IssueAppel
+import com.finday.app.data.calls.CallType
 import com.finday.app.appels.rememberAppelInternet
 import com.finday.app.core.db.AppelInternetJournal
 import com.finday.app.core.prefs.Settings
@@ -309,8 +309,9 @@ private fun Chiffre(valeur: String, legende: String, modifier: Modifier) {
 @Composable
 private fun LigneAppelInternet(e: AppelInternetJournal, modifier: Modifier) {
     val context = LocalContext.current
-    val issue = IssueAppel.depuis(e.issue)
-    val alerte = issue == IssueAppel.MANQUE || issue == IssueAppel.REFUSE
+    val type = typeDe(e)
+    // Même règle que le journal de l'onglet Appels : manqué, ou refusé par cette personne.
+    val alerte = type == CallType.MISSED || type == CallType.REJECTED
     val details = buildList {
         if (e.dureeSecondes > 0) add(Dates.duration(e.dureeSecondes))
         if (e.octetsEnvoyes > 0 || e.octetsRecus > 0) {
@@ -325,7 +326,7 @@ private fun LigneAppelInternet(e: AppelInternetJournal, modifier: Modifier) {
     }.joinToString(" · ")
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CallTypeIcon(typeDe(e), Modifier.size(20.dp))
+            CallTypeIcon(type, Modifier.size(20.dp))
             Spacer(Modifier.width(20.dp))
             Column(Modifier.weight(1f)) {
                 Text(
