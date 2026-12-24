@@ -242,8 +242,10 @@ class MmsRepository(
         runCatching {
             val f = File(dossier(), "accuse-${System.nanoTime()}.pdu")
             f.writeBytes(MmsPdu.notifyResponse(transactionId, MmsStatus.RETRIEVED))
+            // Code propre à chaque accusé : avec un code commun, deux accusés proches partageaient la même
+            // intention, et le fichier du premier n'était jamais effacé du cache.
             val retour = PendingIntent.getBroadcast(
-                context, 0,
+                context, ACCUSE_CODE_BASE + (f.name.hashCode() and 0xFFFF),
                 Intent(context, MmsResultReceiver::class.java)
                     .setAction(MmsResultReceiver.ACTION_ACK)
                     .putExtra(MmsResultReceiver.EXTRA_FILE, f.absolutePath),
@@ -362,6 +364,8 @@ class MmsRepository(
         }
         val base = a.name?.substringBeforeLast('.')
             ?.let { java.text.Normalizer.normalize(it, java.text.Normalizer.Form.NFD) }
+            // Les accents détachés par NFD sont retirés : « Élodie » donne « Elodie », pas « E_lodie ».
+            ?.replace(Regex("\\p{M}+"), "")
             ?.replace(Regex("[^A-Za-z0-9_-]"), "_")
             ?.trim('_')
             ?.take(40)
@@ -522,6 +526,8 @@ class MmsRepository(
     companion object {
         /** Raison d'échec quand les pièces dépassent la taille permise par l'opérateur. */
         const val ECHEC_TAILLE = "taille"
+        /** Codes des intentions d'accusé, à l'écart de ceux du téléchargement (0 à 99 999) et de l'envoi (à partir de 100 000). */
+        private const val ACCUSE_CODE_BASE = 400_000
         private const val ADDR_FROM = 137
         private const val ADDR_TO = 151
         private const val ADDR_CC = 130

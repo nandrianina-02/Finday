@@ -2,8 +2,7 @@ package com.finday.app.ui.messages
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import com.finday.app.core.theme.FindayTheme
@@ -216,8 +215,9 @@ internal fun RangeeReactions(groupes: List<GroupeReaction>, onToucher: (GroupeRe
         groupes.forEach { g ->
             val forme = RoundedCornerShape(12.dp)
             // Petite entrée à l'arrivée d'une réaction ; une fois posée, elle ne bouge plus.
-            val echelle = remember(g.code) { Animatable(0.5f) }
-            LaunchedEffect(g.code) { echelle.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium)) }
+            // Courbe sans dépassement : l'ancien ressort faisait rebondir la pastille (règles d'animation).
+            val echelle = remember(g.code) { Animatable(0.8f) }
+            LaunchedEffect(g.code) { echelle.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
             Row(
                 Modifier
                     .graphicsLayer {

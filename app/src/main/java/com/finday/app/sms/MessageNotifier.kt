@@ -165,10 +165,19 @@ class MessageNotifier(private val context: Context) {
     }
 
     /** Échec d'envoi signalé par Android ou l'opérateur (CDC 7). */
-    @SuppressLint("MissingPermission")
     fun notifySendFailed(uri: Uri) {
         if (!canPost()) return
-        val threadId = runCatching { context.app.sms.threadIdOf(uri) }.getOrDefault(0L)
+        notifySendFailedFil(runCatching { context.app.sms.threadIdOf(uri) }.getOrDefault(0L))
+    }
+
+    /**
+     * Même avis quand seule la conversation est connue : réponse écrite depuis une
+     * notification que l'envoi a refusée (autorisation retirée, réseau absent). Sans
+     * lui, la réponse disparaissait sans que rien ne le dise (CDC 7).
+     */
+    @SuppressLint("MissingPermission")
+    fun notifySendFailedFil(threadId: Long) {
+        if (!canPost()) return
         if (threadId > 0 && threadId == activeThreadId) return
         val n = NotificationCompat.Builder(context, Channels.SENDING)
             .setSmallIcon(R.drawable.ic_notification)

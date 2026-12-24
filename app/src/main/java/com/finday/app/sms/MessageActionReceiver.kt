@@ -7,6 +7,7 @@ import androidx.core.app.RemoteInput
 import com.finday.app.app
 import com.finday.app.core.log.Journal
 import com.finday.app.core.ui.Actions
+import com.finday.app.data.sms.SendResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -29,9 +30,15 @@ class MessageActionReceiver : BroadcastReceiver() {
                 val enCours = goAsync()
                 c.scope.launch(Dispatchers.IO) {
                     try {
-                        c.smsSender.send(listOf(adresse), texte, c.prefs.current().smsSubscriptionId)
-                        if (fil > 0) c.sms.markRead(fil)
+                        val resultat = c.smsSender.send(listOf(adresse), texte, c.prefs.current().smsSubscriptionId)
+                        // La notification de la conversation est retirée dans tous les cas : sa saisie resterait
+                        // sinon en attente. Un refus est signalé à sa place plutôt que de passer inaperçu.
                         c.messageNotifier.cancel(fil)
+                        if (resultat == SendResult.Queued) {
+                            if (fil > 0) c.sms.markRead(fil)
+                        } else {
+                            c.messageNotifier.notifySendFailedFil(fil)
+                        }
                     } catch (e: Exception) {
                         Journal.error("reponse-notification", e)
                     } finally {
