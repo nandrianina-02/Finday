@@ -183,7 +183,7 @@ fun CallDetailsScreen(number: String) {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     // La photo du contact s'ouvre en grand d'un toucher.
                     Avatar(
-                        contact?.name, number, contact?.photoUri, size = 88.dp,
+                        contact?.name, cleAvatar(number, contact?.name), contact?.photoUri, size = 88.dp,
                         kind = if (PhoneNumbers.isAlphanumeric(number)) AvatarKind.SERVICE else AvatarKind.PERSON,
                         modifier = if (contact?.photoUri != null) {
                             Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.call_view_photo)) { photo = true }

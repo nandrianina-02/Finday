@@ -184,7 +184,7 @@ fun AppelsInternetScreen(utilisateurId: String, nom: String) {
                         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Avatar(titre, numero ?: utilisateurId, contact?.photoUri, size = 88.dp)
+                        Avatar(titre, cleAvatar(numero, utilisateurId), contact?.photoUri, size = 88.dp)
                         Spacer(Modifier.height(14.dp))
                         Text(
                             titre,

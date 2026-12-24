@@ -132,6 +132,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.sim.Sim
 import com.finday.app.ui.navigation.LocalNavigator
+import com.finday.app.ui.contacts.avatarKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -512,7 +513,7 @@ fun DialerScreen(number: String?) {
                             SuggestionRow(
                                 title = e.name ?: PhoneNumbers.pretty(e.number),
                                 subtitle = if (e.name != null) PhoneNumbers.pretty(e.number) + " · " + quand else quand,
-                                leading = { Avatar(e.name, e.number, e.photoUri, size = 40.dp) },
+                                leading = { Avatar(e.name, cleAvatar(e.number, e.name), e.photoUri, size = 40.dp) },
                                 modifier = Modifier.animateItem().revealOnScroll(),
                                 onClick = { haptic.tap(); remplacer(PhoneNumbers.sanitizeDialString(e.number)) },
                                 trailing = {
@@ -530,7 +531,7 @@ fun DialerScreen(number: String?) {
                         SuggestionRow(
                             title = s.contact.name,
                             subtitle = PhoneNumbers.pretty(s.number),
-                            leading = { Avatar(s.contact.name, s.contact.lookupKey, s.contact.photoUri, size = 40.dp) },
+                            leading = { Avatar(s.contact.name, s.contact.avatarKey(), s.contact.photoUri, size = 40.dp) },
                             modifier = Modifier.animateItem(),
                             // Avec la SIM choisie sur cet écran, comme les appels récents et le bouton Appeler.
                             onClick = { haptic.tap(); appelerAvecSim(s.number) },

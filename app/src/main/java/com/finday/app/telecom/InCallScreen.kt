@@ -119,6 +119,7 @@ import com.finday.app.core.ui.rememberCallLauncher
 import com.finday.app.core.util.Dates
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.ui.calls.rememberContactFor
+import com.finday.app.ui.calls.cleAvatar
 import kotlinx.coroutines.delay
 
 /**
@@ -193,7 +194,7 @@ private fun CallerHeader(
                 if (ondes) OndesAppel(MaterialTheme.colorScheme.primary, avatarSize * 1.9f, avatarSize / 2)
                 Avatar(
                     name = if (info.isConference) null else contact?.name,
-                    key = info.number,
+                    key = cleAvatar(info.number, contact?.name),
                     photoUri = contact?.photoUri,
                     size = avatarSize,
                     kind = if (info.isConference) AvatarKind.GROUP else AvatarKind.PERSON,
@@ -444,7 +445,7 @@ private fun OngoingCall(primary: CallInfo, calls: List<CallInfo>, waiting: CallI
                 primary.children.forEach { child ->
                     val c = rememberContactFor(child.number.takeIf { !child.isHidden })
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(c?.name, child.number, c?.photoUri, size = 32.dp)
+                        Avatar(c?.name, cleAvatar(child.number, c?.name), c?.photoUri, size = 32.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             if (child.isHidden) stringResource(R.string.common_private_number) else c?.name ?: PhoneNumbers.pretty(child.number),
@@ -726,7 +727,7 @@ private fun EndedSummary(ended: EndedCall, onFinish: () -> Unit) {
         Spacer(Modifier.height(56.dp))
         Text(stringResource(R.string.call_ended), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        Avatar(contact?.name, ended.number, contact?.photoUri, size = 96.dp)
+        Avatar(contact?.name, cleAvatar(ended.number, contact?.name), contact?.photoUri, size = 96.dp)
         Spacer(Modifier.height(18.dp))
         Text(titre, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         if (ended.durationSeconds > 0) {

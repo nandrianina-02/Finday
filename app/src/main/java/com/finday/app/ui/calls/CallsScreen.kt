@@ -134,6 +134,7 @@ import com.finday.app.data.calls.CallLogRepository
 import com.finday.app.data.calls.CallType
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.SettingsSections
+import com.finday.app.ui.contacts.avatarKey
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -482,7 +483,7 @@ fun CallsScreen() {
                                                 .padding(vertical = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
-                                            Avatar(f.name, f.lookupKey, f.photoUri, size = 56.dp)
+                                            Avatar(f.name, f.avatarKey(), f.photoUri, size = 56.dp)
                                             Spacer(Modifier.height(6.dp))
                                             Text(
                                                 f.name.substringBefore(' '),
@@ -915,7 +916,7 @@ private fun CallRow(
                     Modifier
                 },
             ) {
-                Avatar(e.name, e.number, e.photoUri, size = 44.dp)
+                Avatar(e.name, cleAvatar(e.number, e.name), e.photoUri, size = 44.dp)
                 if (selected) {
                     Box(
                         Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
