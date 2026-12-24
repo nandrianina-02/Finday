@@ -347,7 +347,17 @@ fun ScheduledScreen() {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { haptics.tap(); nav.conversation(s.threadId) }
+                                    .clickable {
+                                        haptics.tap()
+                                        // Programmé sans fil SMS (rôle absent à ce moment-là) : « conversation/0 »
+                                        // s'ouvrait vide. On repart du destinataire, dont le fil est retrouvé s'il existe.
+                                        when {
+                                            s.threadId > 0 -> nav.conversation(s.threadId)
+                                            s.addresses.size == 1 -> nav.conversationWith(s.addresses.first())
+                                            s.addresses.isNotEmpty() -> nav.compose(to = s.addresses.joinToString(","))
+                                            else -> Unit
+                                        }
+                                    }
                                     .padding(horizontal = 20.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
