@@ -1,6 +1,8 @@
 package com.finday.app.unichat.donnees
 
 import android.content.Context
+import com.finday.app.core.log.Journal
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +52,14 @@ class EspaceCompte(
             cles.preparer()
         } catch (e: ErreurServeur) {
             session.apresRefus(e)
+            EtatChiffrement.INDISPONIBLE
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Trousseau momentanément illisible (Keystore pas prêt) ou écriture refusée : sans cette
+            // prise, l'état restait « préparation » pour toute la session, sans nouvel essai.
+            // INDISPONIBLE est retenté au prochain retour au premier plan. Seul le type est noté.
+            Journal.event("internet_cles", "preparation_echec_" + e.javaClass.simpleName)
             EtatChiffrement.INDISPONIBLE
         }
         _chiffrement.value = etat
