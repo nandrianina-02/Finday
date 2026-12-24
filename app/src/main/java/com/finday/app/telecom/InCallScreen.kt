@@ -15,18 +15,12 @@ import android.os.Build
 import android.telecom.CallAudioState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -40,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -104,6 +97,7 @@ import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.enregistrement.Enregistreur
 import com.finday.app.core.appel.FondPhotoAppel
+import com.finday.app.core.appel.HaloRespirant
 import com.finday.app.core.appel.OndesAppel
 import com.finday.app.core.appel.PhotosAppel
 import com.finday.app.core.appel.rememberPhotoAppel
@@ -240,17 +234,6 @@ private fun RoundAction(
     }
 }
 
-/** Halo qui « respire » lentement autour du bouton Répondre, avec les ondes de l'avatar et le saut du bouton. */
-@Composable
-private fun BreathingHalo(color: Color, size: Dp) {
-    val t = rememberInfiniteTransition(label = "halo")
-    val p = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "p")
-    Canvas(Modifier.requiredSize(size)) {
-        val base = this.size.minDimension / 2f / 1.5f
-        drawCircle(color.copy(alpha = 0.32f * (1f - p.value)), radius = base * (1f + 0.5f * p.value))
-    }
-}
-
 @Composable
 private fun IncomingCall(info: CallInfo) {
     val sim = simLabel(info)
@@ -288,7 +271,7 @@ private fun IncomingCall(info: CallInfo) {
             }
             Box(contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    BreathingHalo(FindayTheme.colors.callAccept, 120.dp)
+                    HaloRespirant(FindayTheme.colors.callAccept, 120.dp)
                 }
                 Box(Modifier.sautAppel()) {
                     RoundAction(Icons.Rounded.Call, stringResource(R.string.call_accept), FindayTheme.colors.callAccept, FindayTheme.colors.onColorFill, labelColor = libelles) {
