@@ -81,6 +81,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -116,6 +118,60 @@ private class Field(val id: Int, value: String, type: Int, label: String?) {
     var label by mutableStateOf(label)
 }
 
+/**
+ * Champs gardés à travers une rotation ou un changement de thème : quatre valeurs par
+ * champ (identifiant, texte, type, libellé), sans quoi la saisie en cours était perdue.
+ */
+private val champsSaver = listSaver<SnapshotStateList<Field>, Any?>(
+    save = { liste -> liste.flatMap { listOf<Any?>(it.id, it.value, it.type, it.label) } },
+    restore = { plat ->
+        mutableStateListOf<Field>().apply {
+            plat.chunked(4).forEach { (id, valeur, type, label) ->
+                add(Field(id as Int, valeur as String, type as Int, label as String?))
+            }
+        }
+    },
+)
+
+/** Valeurs (texte, type, libellé) d'une liste de numéros, e-mails ou adresses, mises à plat. */
+private fun aPlat(valeurs: List<Triple<String, Int, String?>>): ArrayList<Any?> =
+    valeurs.flatMapTo(ArrayList<Any?>()) { (v, type, label) -> listOf<Any?>(v, type, label) }
+
+private fun dePlat(plat: Any?): List<Triple<String, Int, String?>> =
+    (plat as List<*>).chunked(3).map { (v, type, label) -> Triple(v as String, type as Int, label as String?) }
+
+/**
+ * Brouillon de référence, gardé lui aussi : il sert à savoir si la fiche a été modifiée, et
+ * sa présence indique que les champs ont déjà été remplis (pas de rechargement depuis la base).
+ */
+private val brouillonSaver = listSaver<ContactDraft?, Any?>(
+    save = { d ->
+        if (d == null) {
+            emptyList()
+        } else {
+            listOf(
+                d.givenName, d.familyName, d.organization, d.jobTitle, d.note, d.birthday,
+                aPlat(d.phones.map { Triple(it.number, it.type, it.label) }),
+                aPlat(d.emails.map { Triple(it.value, it.type, it.label) }),
+                aPlat(d.addresses.map { Triple(it.value, it.type, it.label) }),
+            )
+        }
+    },
+    restore = { l ->
+        ContactDraft(
+            givenName = l[0] as String,
+            familyName = l[1] as String,
+            organization = l[2] as String,
+            jobTitle = l[3] as String,
+            note = l[4] as String,
+            birthday = l[5] as String,
+            phones = dePlat(l[6]).map { (v, type, label) -> ContactPhone(v, type, label) },
+            emails = dePlat(l[7]).map { (v, type, label) -> Labeled(v, type, label) },
+            addresses = dePlat(l[8]).map { (v, type, label) -> Labeled(v, type, label) },
+        )
+    },
+)
+
 /** Types de numéro proposés ; un type existant hors de cette liste est conservé tel quel. */
 private val typesNumero = listOf(
     CommonDataKinds.Phone.TYPE_MOBILE to R.string.contact_type_mobile,
@@ -134,27 +190,30 @@ fun ContactEditScreen(id: Long?, number: String?) {
     val snackbar = remember { SnackbarHostState() }
     val perm = rememberPermissionState(Perms.CONTACTS)
 
-    var prochainId by remember { mutableIntStateOf(0) }
+    // La saisie survit à une rotation ou à un changement de thème (rememberSaveable) ; la fiche
+    // lue en base (identifiants, photo actuelle) est relue, elle, mais sans écraser la saisie.
+    var prochainId by rememberSaveable { mutableIntStateOf(0) }
     fun champ(value: String = "", type: Int = 0, label: String? = null) = Field(prochainId++, value, type, label)
 
     var detail by remember { mutableStateOf<ContactDetail?>(null) }
     var charge by remember { mutableStateOf(id == null) }
-    var prenom by remember { mutableStateOf("") }
-    var nom by remember { mutableStateOf("") }
-    var organisation by remember { mutableStateOf("") }
-    var poste by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var prenom by rememberSaveable { mutableStateOf("") }
+    var nom by rememberSaveable { mutableStateOf("") }
+    var organisation by rememberSaveable { mutableStateOf("") }
+    var poste by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
     // Anniversaire au format d'Android (« AAAA-MM-JJ » ou « --MM-JJ »), vide si aucun.
-    var anniversaire by remember { mutableStateOf("") }
-    var choixAnniversaire by remember { mutableStateOf(false) }
-    val numeros = remember { mutableStateListOf<Field>() }
-    val emails = remember { mutableStateListOf<Field>() }
-    val adresses = remember { mutableStateListOf<Field>() }
-    var initial by remember { mutableStateOf<ContactDraft?>(null) }
+    var anniversaire by rememberSaveable { mutableStateOf("") }
+    var choixAnniversaire by rememberSaveable { mutableStateOf(false) }
+    val numeros = rememberSaveable(saver = champsSaver) { mutableStateListOf<Field>() }
+    val emails = rememberSaveable(saver = champsSaver) { mutableStateListOf<Field>() }
+    val adresses = rememberSaveable(saver = champsSaver) { mutableStateListOf<Field>() }
+    var initial by rememberSaveable(stateSaver = brouillonSaver) { mutableStateOf<ContactDraft?>(null) }
     var enregistrement by remember { mutableStateOf(false) }
-    // Photo choisie dans Finday (CDC 10) : écrite après l'enregistrement du contact.
+    // Photo choisie dans Finday (CDC 10) : écrite après l'enregistrement du contact. Pas gardée à
+    // la rotation : quelques centaines de Ko dépasseraient la limite de l'état sauvegardé d'Android.
     var photoChoisie by remember { mutableStateOf<ByteArray?>(null) }
-    var photoRetiree by remember { mutableStateOf(false) }
+    var photoRetiree by rememberSaveable { mutableStateOf(false) }
     var traitementPhoto by remember { mutableStateOf(false) }
     val choixPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -171,7 +230,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
             }
         }
     }
-    var confirmerAbandon by remember { mutableStateOf(false) }
+    var confirmerAbandon by rememberSaveable { mutableStateOf(false) }
 
     fun brouillon() = ContactDraft(
         givenName = prenom,
@@ -188,7 +247,14 @@ fun ContactEditScreen(id: Long?, number: String?) {
     // Préremplissage : la fiche existante, ou le numéro transmis par le
     // journal d'appels ou une conversation (CDC 6 : ajout d'un inconnu).
     LaunchedEffect(id, perm.granted) {
-        if (initial != null || !perm.granted) return@LaunchedEffect
+        if (!perm.granted) return@LaunchedEffect
+        if (initial != null) {
+            // Saisie restaurée après une rotation : seule la fiche est relue (sans elle,
+            // l'enregistrement créerait un nouveau contact au lieu de modifier celui-ci).
+            if (id != null && detail == null) detail = container.contacts.detail(id)
+            charge = true
+            return@LaunchedEffect
+        }
         if (id != null) {
             val d = container.contacts.detail(id)
             detail = d
