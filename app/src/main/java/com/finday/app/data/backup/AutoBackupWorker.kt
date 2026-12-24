@@ -42,16 +42,21 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
             return Result.success()
         }
         val nom = "${PREFIXE}${LocalDate.now()}.fdy"
+        var cree: Uri? = null
         return runCatching {
             // Une sauvegarde du même jour est remplacée plutôt que doublée.
             enfants(ctx, arbre).filter { it.second == nom }.forEach { DocumentsContract.deleteDocument(ctx.contentResolver, it.first) }
             val fichier = DocumentsContract.createDocument(ctx.contentResolver, dossier, "application/octet-stream", nom)
                 ?: error("création refusée")
+            cree = fichier
             BackupManager(ctx).export(fichier, BackupOptions(sms = true, calls = true, settings = true, mms = true, internet = true), null) { }
             nettoyer(ctx, arbre)
             Result.success()
         }.getOrElse {
             Journal.error("sauvegarde-auto", it)
+            // Un fichier à moitié écrit compterait parmi les trois gardés et pousserait
+            // dehors, au prochain passage réussi, une sauvegarde complète plus ancienne.
+            cree?.let { f -> runCatching { DocumentsContract.deleteDocument(ctx.contentResolver, f) } }
             echec(ctx)
             Result.success()
         }
