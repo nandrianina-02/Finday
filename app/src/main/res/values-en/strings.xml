@@ -75,6 +75,8 @@
     <!-- Home screen widget (CDC 19) -->
     <string name="widget_description">Unread messages, missed calls and Finday shortcuts</string>
     <string name="widget_no_unread">No unread messages</string>
+    <string name="widget_sms_permission">SMS permission needed</string>
+    <string name="widget_calls_permission">Call log: permission needed</string>
     <plurals name="widget_unread">
         <item quantity="one">%1$d unread message</item>
         <item quantity="other">%1$d unread messages</item>

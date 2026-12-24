@@ -72,9 +72,12 @@ class FindayWidget : AppWidgetProvider() {
             runCatching { manager.updateAppWidget(ids, vues) }
         }
 
-        /** SMS et MMS reçus non lus ; 0 sans l'autorisation de lire les SMS. */
-        private fun unreadMessages(context: Context): Int {
-            if (!Perms.granted(context, Manifest.permission.READ_SMS)) return 0
+        /**
+         * SMS et MMS reçus non lus ; null sans l'autorisation de lire les SMS : le widget le dit
+         * plutôt que d'afficher « Aucun message non lu », qui serait faux (CDC 22).
+         */
+        private fun unreadMessages(context: Context): Int? {
+            if (!Perms.granted(context, Manifest.permission.READ_SMS)) return null
             val r = context.contentResolver
             val sms = runCatching {
                 r.query(
@@ -91,9 +94,9 @@ class FindayWidget : AppWidgetProvider() {
             return sms + mms
         }
 
-        /** Appels manqués pas encore consultés ; 0 sans l'accès au journal d'appels. */
-        private fun newMissedCalls(context: Context): Int {
-            if (!Perms.granted(context, Manifest.permission.READ_CALL_LOG)) return 0
+        /** Appels manqués pas encore consultés ; null sans l'accès au journal d'appels. */
+        private fun newMissedCalls(context: Context): Int? {
+            if (!Perms.granted(context, Manifest.permission.READ_CALL_LOG)) return null
             return runCatching {
                 context.contentResolver.query(
                     CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID),
@@ -112,16 +115,25 @@ class FindayWidget : AppWidgetProvider() {
         private fun ouvrir(context: Context, action: String? = null): Intent =
             Intent(context, MainActivity::class.java).apply { if (action != null) this.action = action }
 
-        private fun views(context: Context, unread: Int, missed: Int): RemoteViews {
+        private fun views(context: Context, unread: Int?, missed: Int?): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_finday)
             val res = context.resources
             v.setTextViewText(
                 R.id.widget_messages,
-                if (unread > 0) res.getQuantityString(R.plurals.widget_unread, unread, unread)
-                else context.getString(R.string.widget_no_unread),
+                when {
+                    unread == null -> context.getString(R.string.widget_sms_permission)
+                    unread > 0 -> res.getQuantityString(R.plurals.widget_unread, unread, unread)
+                    else -> context.getString(R.string.widget_no_unread)
+                },
             )
-            if (missed > 0) {
-                v.setTextViewText(R.id.widget_appels, res.getQuantityString(R.plurals.widget_missed, missed, missed))
+            // Sans accès au journal, la ligne des appels le signale au lieu de disparaître comme s'il n'y avait aucun appel manqué.
+            val texteAppels = when {
+                missed == null -> context.getString(R.string.widget_calls_permission)
+                missed > 0 -> res.getQuantityString(R.plurals.widget_missed, missed, missed)
+                else -> null
+            }
+            if (texteAppels != null) {
+                v.setTextViewText(R.id.widget_appels, texteAppels)
                 v.setViewVisibility(R.id.widget_appels, View.VISIBLE)
                 v.setViewVisibility(R.id.widget_separateur, View.VISIBLE)
             } else {
