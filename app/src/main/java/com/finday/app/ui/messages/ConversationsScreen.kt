@@ -78,6 +78,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -932,7 +933,7 @@ internal class SelectionActions(
                 ids.size,
                 ids.size,
             )
-            val r = snackbar.showSnackbar(texte, actionLabel = res.getString(R.string.msg_undo))
+            val r = snackbar.showSnackbar(texte, actionLabel = res.getString(R.string.msg_undo), duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) archiverTout(c, ids, !archive)
         }
     }

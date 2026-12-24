@@ -51,7 +51,7 @@ internal class SwipeHandler(
                     val texte = context.resources.getQuantityString(
                         if (archiver) R.plurals.msg_archived_count else R.plurals.msg_unarchived_count, 1, 1,
                     )
-                    val r = snackbar.showSnackbar(texte, actionLabel = context.getString(R.string.msg_undo))
+                    val r = snackbar.showSnackbar(texte, actionLabel = context.getString(R.string.msg_undo), duration = SnackbarDuration.Short)
                     if (r == SnackbarResult.ActionPerformed) archiverTout(c, ids, !archiver)
                 }
             }
