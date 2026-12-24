@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -68,7 +69,9 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
     override fun onUpgrade(db: SQLiteDatabase, ancienne: Int, nouvelle: Int) = Unit
 
     fun signaler() {
-        _version.value += 1
+        // Incrément atomique : deux écritures signalées au même instant depuis deux fils donnaient
+        // la même valeur, et la seconde ne relançait aucune lecture (écran en retard d'un message).
+        _version.update { it + 1 }
     }
 
     /**
@@ -295,7 +298,8 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         var doublons = 0
         transaction {
             val db = writableDatabase
-            if (remplacer) db.delete("messages", null, null)
+            // Les messages encore en file d'envoi ne sont dans aucune sauvegarde : les effacer les perdrait.
+            if (remplacer) db.delete("messages", "contenu NOT LIKE ?", arrayOf("%\"etat\":\"attente\"%"))
             for (m in messages) {
                 val id = m.texteOuNul("id")
                 val le = m.entier("le")
