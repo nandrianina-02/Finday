@@ -6,6 +6,8 @@ import android.os.IBinder
 import android.telephony.TelephonyManager
 import com.finday.app.app
 import com.finday.app.core.log.Journal
+import com.finday.app.core.system.Roles
+import com.finday.app.data.sms.SendResult
 import kotlinx.coroutines.launch
 
 /**
@@ -24,8 +26,22 @@ class HeadlessSmsSendService : Service() {
             if (!texte.isNullOrEmpty() && dest.isNotEmpty()) {
                 val c = app
                 c.scope.launch {
-                    try {
+                    // La personne a quitté l'écran d'appel en croyant sa réponse partie : un refus
+                    // (autorisation retirée, réseau absent) doit le lui dire plutôt que se perdre (CDC 7).
+                    val resultat: SendResult? = try {
                         c.smsSender.send(dest, texte, c.prefs.current().smsSubscriptionId)
+                    } catch (e: Exception) {
+                        Journal.error("reponse-appel", e)
+                        null
+                    }
+                    try {
+                        if (resultat != SendResult.Queued) {
+                            // Avec le rôle, un échec de transmission laisse le message échoué dans sa
+                            // conversation : l'avis l'ouvre. Sinon rien n'a été écrit, et on ne crée pas
+                            // une conversation vide pour autant : l'avis ouvre la liste.
+                            val range = resultat is SendResult.Failed && Roles.isDefaultSms(this@HeadlessSmsSendService)
+                            c.messageNotifier.notifySendFailedFil(if (range) c.sms.threadIdFor(dest) else 0L)
+                        }
                     } catch (e: Exception) {
                         Journal.error("reponse-appel", e)
                     } finally {
