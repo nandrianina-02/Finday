@@ -9,7 +9,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -19,6 +18,7 @@ import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.system.Perms
+import com.finday.app.core.theme.CouleurNotification
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -57,7 +57,7 @@ class BirthdayWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val texte = if (age != null) ctx.getString(R.string.contact_birthday_notif_age, age) else ctx.getString(R.string.contact_birthday_notif_text)
         val n = NotificationCompat.Builder(ctx, CANAL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(ctx, R.color.finday_bleu))
+            .setColor(CouleurNotification.argb(ctx))
             .setContentTitle(ctx.getString(R.string.contact_birthday_notif_title, b.name))
             .setContentText(texte)
             .setAutoCancel(true)

@@ -15,6 +15,7 @@ import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.log.Journal
+import com.finday.app.core.theme.CouleurNotification
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
@@ -104,7 +105,7 @@ class FindayMessagingService : FirebaseMessagingService() {
     /** Version sans contenu, pour l'écran verrouillé. */
     private fun versionPublique(): android.app.Notification = NotificationCompat.Builder(this, Channels.MESSAGES)
         .setSmallIcon(R.drawable.ic_notification)
-        .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
+        .setColor(CouleurNotification.argb(this))
         .setContentTitle(getString(R.string.app_name))
         .setContentText(getString(R.string.internet_notif_nouveau_message))
         .build()
@@ -143,7 +144,7 @@ class FindayMessagingService : FirebaseMessagingService() {
         val texte = if (avecApercu && a.groupeId != null && a.nom.isNotEmpty()) getString(R.string.internet_notif_groupe_ligne, a.nom, generique) else generique
         val notification = NotificationCompat.Builder(this, Channels.MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
+            .setColor(CouleurNotification.argb(this))
             .setContentTitle(titre)
             .setContentText(texte)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -179,7 +180,7 @@ class FindayMessagingService : FirebaseMessagingService() {
         if (!peutNotifier()) return
         val notification = NotificationCompat.Builder(this, Channels.MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
+            .setColor(CouleurNotification.argb(this))
             .setContentTitle(getString(R.string.internet_essai_notif_titre))
             .setContentText(getString(R.string.internet_essai_notif_texte))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -233,7 +234,7 @@ class FindayMessagingService : FirebaseMessagingService() {
                 // Annonce déjà affichée et sonnée au réveil : le texte la remplace sans second son.
                 .setOnlyAlertOnce(cle in silencieuses)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setColor(ContextCompat.getColor(this, R.color.finday_bleu))
+                .setColor(CouleurNotification.argb(this))
                 .setContentTitle(titre)
                 .setContentText(texte)
                 .setStyle(

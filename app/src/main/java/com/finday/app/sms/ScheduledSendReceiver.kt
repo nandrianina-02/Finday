@@ -15,6 +15,7 @@ import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.log.Journal
+import com.finday.app.core.theme.CouleurNotification
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -59,7 +60,7 @@ class ScheduledSendReceiver : BroadcastReceiver() {
         )
         val n = NotificationCompat.Builder(context, Channels.SENDING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.finday_bleu))
+            .setColor(CouleurNotification.argb(context))
             .setContentTitle(context.getString(R.string.msg_scheduled_failed_title))
             .setContentText(context.getString(R.string.msg_scheduled_failed_text))
             .setAutoCancel(true)

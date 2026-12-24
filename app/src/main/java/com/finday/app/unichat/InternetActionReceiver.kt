@@ -17,6 +17,7 @@ import com.finday.app.MainActivity
 import com.finday.app.R
 import com.finday.app.app
 import com.finday.app.core.log.Journal
+import com.finday.app.core.theme.CouleurNotification
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -106,7 +107,7 @@ class InternetActionReceiver : BroadcastReceiver() {
                 // Même identifiant que la notification d'origine : elle est remplacée sans nouveau son.
                 .setOnlyAlertOnce(true)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setColor(ContextCompat.getColor(context, R.color.finday_bleu))
+                .setColor(CouleurNotification.argb(context))
                 .setContentTitle(context.getString(R.string.internet_reponse_echec_titre))
                 .setContentText(context.getString(R.string.internet_reponse_echec_texte))
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
