@@ -7,6 +7,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import com.finday.app.R
 import com.finday.app.core.system.Perms
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +66,7 @@ class SimRepository(private val context: Context) {
             Sim(
                 subscriptionId = info.subscriptionId,
                 slotIndex = info.simSlotIndex,
-                label = info.displayName?.toString()?.takeIf { it.isNotBlank() } ?: "SIM ${info.simSlotIndex + 1}",
+                label = info.displayName?.toString()?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sim_slot, info.simSlotIndex + 1),
                 carrier = info.carrierName?.toString().orEmpty(),
                 color = info.iconTint,
                 account = account,
@@ -81,7 +82,7 @@ class SimRepository(private val context: Context) {
 
     /** Libellé court à afficher dans les détails (« SIM 1 · Telma »), seulement en double SIM. */
     fun shortLabel(sim: Sim?): String? =
-        if (sim == null || !isDualSim) null else "SIM ${sim.slotIndex + 1} · ${sim.label}"
+        if (sim == null || !isDualSim) null else "${context.getString(R.string.sim_slot, sim.slotIndex + 1)} · ${sim.label}"
 
     fun defaultSmsSubscriptionId(): Int = SubscriptionManager.getDefaultSmsSubscriptionId()
 }
