@@ -820,7 +820,7 @@ private fun SelectionBar(
         navigationIcon = {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
         },
-        title = { Text(stringResource(R.string.common_selected, count), modifier = Modifier.semantics { heading() }) },
+        title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.common_selected, count, count), modifier = Modifier.semantics { heading() }) },
         actions = {
             IconButton(onClick = onPin) {
                 Icon(Icons.Outlined.PushPin, stringResource(if (allPinned) R.string.msg_unpin else R.string.msg_pin))

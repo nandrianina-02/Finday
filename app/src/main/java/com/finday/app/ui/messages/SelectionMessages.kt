@@ -79,7 +79,7 @@ internal fun BarreSelectionMessages(
             // Le compte change en fondu ; TalkBack l'annonce à chaque ajout ou retrait.
             AnimatedContent(nombre, transitionSpec = { fadeIn(tween(Mouvement.BREF)) togetherWith fadeOut(tween(Mouvement.BREF)) }, label = "nombre") { n ->
                 Text(
-                    stringResource(R.string.common_selected, n),
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.common_selected, n, n),
                     modifier = Modifier.semantics {
                         heading()
                         liveRegion = LiveRegionMode.Polite

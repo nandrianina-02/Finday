@@ -123,7 +123,7 @@ fun PrivateScreen() {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = FindayTheme.colors.frame),
                 title = {
                     Text(
-                        if (selection.isEmpty()) titre else stringResource(R.string.common_selected, selection.size),
+                        if (selection.isEmpty()) titre else androidx.compose.ui.res.pluralStringResource(R.plurals.common_selected, selection.size, selection.size),
                         modifier = Modifier.semantics { heading() },
                     )
                 },

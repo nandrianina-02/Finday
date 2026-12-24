@@ -31,7 +31,10 @@
     <string name="common_unavailable">Tsy misy amin\'ity finday ity</string>
     <string name="common_today">Androany</string>
     <string name="common_yesterday">Omaly</string>
-    <string name="common_selected">%1$d voafantina</string>
+    <plurals name="common_selected">
+        <item quantity="one">%1$d voafantina</item>
+        <item quantity="other">%1$d voafantina</item>
+    </plurals>
     <string name="common_select_all">Safidio daholo</string>
     <string name="common_confirm_delete_title">Hofafana tanteraka ve?</string>
     <string name="common_confirm_delete_text">Tsy azo averina intsony ny voafafa: tsy manana fitoeran-javatra voafafa i Finday. Manaova tahiry aloha raha ilaina.</string>

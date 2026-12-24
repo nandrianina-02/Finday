@@ -366,7 +366,7 @@ fun CallsScreen() {
                     ) {
                         IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
                         Text(
-                            stringResource(R.string.common_selected, selection.size),
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.common_selected, selection.size, selection.size),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).padding(start = 8.dp),
                         )

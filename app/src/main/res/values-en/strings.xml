@@ -31,7 +31,10 @@
     <string name="common_unavailable">Not available on this device</string>
     <string name="common_today">Today</string>
     <string name="common_yesterday">Yesterday</string>
-    <string name="common_selected">%1$d selected</string>
+    <plurals name="common_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="common_select_all">Select all</string>
     <string name="common_confirm_delete_title">Delete permanently?</string>
     <string name="common_confirm_delete_text">Deletion is permanent: Finday has no trash. Make a backup first if needed.</string>

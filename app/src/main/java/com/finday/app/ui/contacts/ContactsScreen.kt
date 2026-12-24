@@ -364,7 +364,7 @@ fun ContactsScreen() {
             ) { enSelection ->
                 if (enSelection) {
                     TopAppBar(
-                        title = { Text(stringResource(R.string.common_selected, selection.size), modifier = Modifier.semantics { heading() }) },
+                        title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.common_selected, selection.size, selection.size), modifier = Modifier.semantics { heading() }) },
                         navigationIcon = {
                             IconButton(onClick = { selection = emptySet() }) {
                                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close))
