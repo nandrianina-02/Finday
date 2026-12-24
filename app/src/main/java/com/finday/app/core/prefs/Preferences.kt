@@ -16,6 +16,7 @@ import com.finday.app.core.theme.Accent
 import com.finday.app.core.theme.ChatStyle
 import com.finday.app.core.theme.ThemeMode
 import com.finday.app.core.util.UssdMenus
+import com.finday.app.data.recharge.RechargeCode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -343,24 +344,78 @@ class Preferences(private val context: Context) {
             // Le dossier des enregistrements est une autorisation propre à l'appareil.
             .filterKeys { !it.startsWith("chat_style_") && it != "crash_reports" && it != "enregistrement_dossier" }
 
-    /** Restauration : on ne relit que les clés connues, avec leur type attendu. */
+    /**
+     * Restauration : on ne relit que les clés connues, avec leur type et leurs bornes attendus ;
+     * une clé inconnue, d'une version plus récente, ou mal typée est ignorée sans erreur.
+     *
+     * Jamais restaurés, parce qu'ils dépendent de l'appareil ou de son état : les SIM préférées
+     * (`sms_subscription_id`, `call_account_id`), le verrouillage (`app_lock`), l'accueil déjà vu,
+     * les dates de dernière sauvegarde et de dernière vérification de mise à jour. Le dossier de
+     * sauvegarde automatique n'est repris que si Finday détient encore l'autorisation d'y écrire
+     * (même appareil) : sinon, la fréquence non plus, pour ne pas afficher une sauvegarde
+     * automatique qui ne s'exécuterait jamais (CDC 22).
+     */
     suspend fun importMap(values: Map<String, String>) = context.dataStore.edit { p ->
-        values["theme"]?.let { p[K.theme] = it }
-        values["accent"]?.let { p[K.accent] = it }
-        values["text_scale"]?.toFloatOrNull()?.let { p[K.textScale] = it }
-        values["notification_preview"]?.toBooleanStrictOrNull()?.let { p[K.notificationPreview] = it }
-        values["show_on_lock_screen"]?.toBooleanStrictOrNull()?.let { p[K.showOnLockScreen] = it }
-        values["sons_discussion"]?.toBooleanStrictOrNull()?.let { p[K.sonsDiscussion] = it }
-        values["confirm_delete"]?.toBooleanStrictOrNull()?.let { p[K.confirmDelete] = it }
-        values["mms_download"]?.let { p[K.mmsDownload] = it }
-        values["app_lock_delay"]?.toIntOrNull()?.let { p[K.appLockDelay] = it }
-        values["backup_reminder_days"]?.toIntOrNull()?.let { p[K.backupReminderDays] = it }
-        values["spam_filter"]?.toBooleanStrictOrNull()?.let { p[K.spamFilter] = it }
-        values["auto_categories"]?.toBooleanStrictOrNull()?.let { p[K.autoCategories] = it }
-        values["otp_in_notification"]?.toBooleanStrictOrNull()?.let { p[K.otpInNotification] = it }
-        values["search_history"]?.toBooleanStrictOrNull()?.let { p[K.searchHistory] = it }
-        values["haptics"]?.toBooleanStrictOrNull()?.let { p[K.haptics] = it }
+        fun bool(cle: String) = values[cle]?.toBooleanStrictOrNull()
+        fun entier(cle: String) = values[cle]?.toIntOrNull()?.takeIf { it >= 0 }
+        fun reel(cle: String, bornes: ClosedFloatingPointRange<Float>) =
+            values[cle]?.toFloatOrNull()?.takeIf { it.isFinite() && it in bornes }
+
+        values["theme"]?.takeIf { v -> ThemeMode.entries.any { it.key == v } }?.let { p[K.theme] = it }
+        values["accent"]?.takeIf { v -> Accent.entries.any { it.key == v } }?.let { p[K.accent] = it }
+        reel("text_scale", 0.8f..1.4f)?.let { p[K.textScale] = it }
+        reel("conversation_zoom", 0.8f..1.8f)?.let { p[K.conversationZoom] = it }
+        bool("pure_black")?.let { p[K.pureBlack] = it }
+        bool("notification_preview")?.let { p[K.notificationPreview] = it }
+        bool("show_on_lock_screen")?.let { p[K.showOnLockScreen] = it }
+        bool("sons_discussion")?.let { p[K.sonsDiscussion] = it }
+        bool("confirm_delete")?.let { p[K.confirmDelete] = it }
+        values["mms_download"]?.takeIf { v -> MmsDownload.entries.any { it.key == v } }?.let { p[K.mmsDownload] = it }
+        entier("app_lock_delay")?.let { p[K.appLockDelay] = it }
+        entier("backup_reminder_days")?.let { p[K.backupReminderDays] = it }
+        bool("spam_filter")?.let { p[K.spamFilter] = it }
+        bool("auto_categories")?.let { p[K.autoCategories] = it }
+        bool("otp_in_notification")?.let { p[K.otpInNotification] = it }
+        bool("search_history")?.let { p[K.searchHistory] = it }
+        bool("haptics")?.let { p[K.haptics] = it }
+        values["swipe_left"]?.takeIf { it in ACTIONS_BALAYAGE }?.let { p[K.swipeLeft] = it }
+        values["swipe_right"]?.takeIf { it in ACTIONS_BALAYAGE }?.let { p[K.swipeRight] = it }
+        entier("auto_clean_otp_hours")?.let { p[K.autoCleanOtpHours] = it }
+        entier("auto_clean_promo_days")?.let { p[K.autoCleanPromoDays] = it }
+        bool("block_hidden_calls")?.let { p[K.blockHiddenCalls] = it }
+        bool("block_unknown_calls")?.let { p[K.blockUnknownCalls] = it }
+        bool("unknown_sms_to_spam")?.let { p[K.unknownSmsToSpam] = it }
+        bool("birthday_reminders")?.let { p[K.birthdayReminders] = it }
+        bool("animations_emojis_google")?.let { p[K.animationsEmojisGoogle] = it }
+        bool("update_check")?.let { p[K.updateCheck] = it }
+        bool("appels_wifi_seulement")?.let { p[K.appelsWifiSeulement] = it }
+        values["recharge_yas"]?.takeIf { RechargeCode.isValidTemplate(it) }?.let { p[K.rechargeYas] = it.trim() }
+        values["recharge_orange"]?.takeIf { RechargeCode.isValidTemplate(it) }?.let { p[K.rechargeOrange] = it.trim() }
+        values["recharge_airtel"]?.takeIf { RechargeCode.isValidTemplate(it) }?.let { p[K.rechargeAirtel] = it.trim() }
+        // L'avertissement lu va avec le mode automatique : l'enregistreur n'enregistre seul qu'une fois l'avertissement lu.
+        bool("enregistrement_averti_vu")?.let { p[K.enregistrementAvertiVu] = it }
+        values["enregistrement_auto"]?.takeIf { v -> ModeAuto.entries.any { it.cle == v } }?.let { p[K.enregistrementAuto] = it }
+        // Les codes retenus repassent par le même filtre qu'à l'origine : jamais de code secret (CDC 17).
+        values["ussd_menus"]?.let { brut ->
+            val codes = brut.split('|').filter { it.isNotEmpty() && UssdMenus.retenable(it) }.distinct().takeLast(UssdMenus.MAX)
+            if (codes.isNotEmpty()) p[ussdMenus] = codes.joinToString("|")
+        }
+        val dossier = values["auto_backup_folder"].orEmpty()
+        val jours = entier("auto_backup_days")
+        if (jours != null && dossier.isNotBlank() && dossierAccessible(dossier)) {
+            p[K.autoBackupFolder] = dossier
+            p[K.autoBackupDays] = jours
+        }
         values["chat_style"]?.let { p[styleCommun] = it }
-        // Les SIM et le verrouillage dépendent de l'appareil : jamais restaurés.
+    }
+
+    /** Finday détient-elle encore l'autorisation persistante d'écrire dans ce dossier ? */
+    private fun dossierAccessible(uri: String): Boolean = runCatching {
+        context.contentResolver.persistedUriPermissions.any { it.uri.toString() == uri && it.isWritePermission }
+    }.getOrDefault(false)
+
+    private companion object {
+        /** Actions de balayage connues de la liste des conversations. */
+        val ACTIONS_BALAYAGE = setOf("archive", "delete", "read", "none")
     }
 }

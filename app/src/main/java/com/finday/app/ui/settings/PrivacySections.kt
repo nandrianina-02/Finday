@@ -78,6 +78,7 @@ internal fun PrivacySection() {
                     }
                     context.imageLoader.memoryCache?.clear()
                     container.prefs.reset()
+                    com.finday.app.core.prefs.TravauxReglages.replanifier(context)
                     Toast.makeText(context, effaceOk, Toast.LENGTH_SHORT).show()
                 }
             },

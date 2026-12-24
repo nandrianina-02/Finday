@@ -75,6 +75,8 @@
     <!-- Widget eo amin'ny efijery fandraisana (CDC 19) -->
     <string name="widget_description">Hafatra tsy voavaky, antso tsy voaray ary hitsin-dalana Finday</string>
     <string name="widget_no_unread">Tsy misy hafatra tsy voavaky</string>
+    <string name="widget_sms_permission">Ilaina ny alalana SMS</string>
+    <string name="widget_calls_permission">Tantaran\'ny antso : ilaina ny alalana</string>
     <plurals name="widget_unread">
         <item quantity="one">Hafatra tsy voavaky %1$d</item>
         <item quantity="other">Hafatra tsy voavaky %1$d</item>

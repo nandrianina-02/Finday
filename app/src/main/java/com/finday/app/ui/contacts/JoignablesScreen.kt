@@ -14,9 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material.icons.outlined.WifiCalling
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.WifiCalling
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,7 +98,7 @@ fun JoignablesScreen() {
             if (lignes.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
-                        icon = Icons.Outlined.Contacts,
+                        icon = Icons.Rounded.Contacts,
                         title = stringResource(R.string.joignables_empty_title),
                         text = stringResource(R.string.joignables_empty_text),
                     )
@@ -141,7 +141,7 @@ fun JoignablesScreen() {
                                     nav.conversationWith(l.contact.numero)
                                 }) {
                                     Icon(
-                                        Icons.Outlined.ChatBubbleOutline,
+                                        Icons.Rounded.ChatBubbleOutline,
                                         contentDescription = stringResource(R.string.joignables_message_a, l.nom),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
@@ -153,14 +153,15 @@ fun JoignablesScreen() {
                                         appelInternet(l.contact.utilisateurId, l.nom)
                                     }) {
                                         Icon(
-                                            Icons.Outlined.WifiCalling,
+                                            Icons.Rounded.WifiCalling,
                                             contentDescription = stringResource(R.string.joignables_appel_a, l.nom),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 }
                             }
-                            ListDivider(inset = true)
+                            // Filet aligné sur le nom : 16 de marge, 42 d'avatar, 14 d'écart (le retrait standard de 76 tombait à côté).
+                            Box(Modifier.padding(start = 72.dp)) { ListDivider() }
                         }
                     }
                 }

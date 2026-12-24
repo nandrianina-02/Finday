@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -127,7 +128,7 @@ fun DuplicatesScreen() {
                 ) {
                     item(key = "intro") {
                         Text(
-                            stringResource(R.string.contact_duplicates_intro, g.size),
+                            pluralStringResource(R.plurals.contact_duplicates_intro, g.size, g.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -142,7 +143,8 @@ fun DuplicatesScreen() {
                         ) {
                             Column {
                                 groupe.forEachIndexed { i, c ->
-                                    if (i > 0) ListDivider(inset = true)
+                                    // Filet aligné sur le nom : 16 de marge, 40 d'avatar, 14 d'écart (le retrait standard de 76 tombait à côté).
+                                    if (i > 0) Box(Modifier.padding(start = 70.dp)) { ListDivider() }
                                     Row(
                                         Modifier
                                             .fillMaxWidth()

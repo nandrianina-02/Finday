@@ -3,7 +3,11 @@
     <!-- Répertoire (CDC 10) -->
     <string name="contact_search_hint">Rechercher un contact</string>
     <string name="contact_favorites">Favoris</string>
-    <string name="contact_count">%1$d contact(s)</string>
+    <plurals name="contact_count">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="many">%1$d contacts</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
     <string name="contact_add">Ajouter</string>
     <string name="contact_empty_title">Aucun contact</string>
     <string name="contact_empty_text">Ajoutez un contact ou importez un fichier VCF.</string>
@@ -14,11 +18,19 @@
     <string name="contact_duplicates">Doublons</string>
     <string name="contact_blocked">Numéros bloqués</string>
     <string name="contact_import_progress">Importation : %1$d sur %2$d</string>
-    <string name="contact_import_done">%1$d contact(s) importé(s) sur %2$d</string>
+    <plurals name="contact_import_done">
+        <item quantity="one">%1$d contact importé sur %2$d</item>
+        <item quantity="many">%1$d contacts importés sur %2$d</item>
+        <item quantity="other">%1$d contacts importés sur %2$d</item>
+    </plurals>
     <string name="contact_import_empty">Aucun contact lisible dans ce fichier.</string>
     <string name="contact_export_done">Export terminé</string>
     <string name="contact_export_failed">L\'export a échoué.</string>
-    <string name="contact_deleted">%1$d contact(s) supprimé(s)</string>
+    <plurals name="contact_deleted">
+        <item quantity="one">%1$d contact supprimé</item>
+        <item quantity="many">%1$d contacts supprimés</item>
+        <item quantity="other">%1$d contacts supprimés</item>
+    </plurals>
     <string name="contact_export_file">contacts.vcf</string>
 
     <!-- Fiche contact (CDC 11) -->
@@ -84,7 +96,11 @@
     <!-- Doublons (CDC 10) -->
     <string name="contact_duplicates_empty">Aucun doublon détecté</string>
     <string name="contact_duplicates_empty_text">Finday compare les numéros et les noms de votre répertoire.</string>
-    <string name="contact_duplicates_intro">%1$d groupe(s) de fiches semblables</string>
+    <plurals name="contact_duplicates_intro">
+        <item quantity="one">%1$d groupe de fiches semblables</item>
+        <item quantity="many">%1$d groupes de fiches semblables</item>
+        <item quantity="other">%1$d groupes de fiches semblables</item>
+    </plurals>
     <string name="contact_merge">Fusionner</string>
     <string name="contact_merge_title">Fusionner ces fiches ?</string>
     <string name="contact_merge_text">Android regroupe ces fiches en un seul contact. Aucune information n\'est effacée.</string>
@@ -117,10 +133,12 @@
     <string name="contact_pick_one">Choisissez un contact</string>
     <plurals name="contact_group_members">
         <item quantity="one">%1$d membre</item>
+        <item quantity="many">%1$d membres</item>
         <item quantity="other">%1$d membres</item>
     </plurals>
     <plurals name="contact_group_refused">
         <item quantity="one">%1$d contact n\'a pas pu être ajouté : il n\'est pas enregistré dans le compte du groupe.</item>
+        <item quantity="many">%1$d contacts n\'ont pas pu être ajoutés : ils ne sont pas enregistrés dans le compte du groupe.</item>
         <item quantity="other">%1$d contacts n\'ont pas pu être ajoutés : ils ne sont pas enregistrés dans le compte du groupe.</item>
     </plurals>
     <string name="contact_view_photo">Voir la photo</string>

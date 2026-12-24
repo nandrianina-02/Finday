@@ -162,6 +162,7 @@ internal fun AboutSection() {
             onConfirm = {
                 scope.launch {
                     container.prefs.reset()
+                    com.finday.app.core.prefs.TravauxReglages.replanifier(context)
                     Toast.makeText(context, resetOk, Toast.LENGTH_SHORT).show()
                 }
             },

@@ -38,7 +38,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.Logout
@@ -726,7 +726,7 @@ internal fun InternetSection() {
                         onClick = { haptics.tap(); nav.joignables() },
                         trailing = {
                             androidx.compose.material3.Icon(
-                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -164,4 +164,16 @@ class VCardTest {
         assertEquals("Finday", e[0].organization)
         assertEquals("Élodie", e[1].name)
     }
+
+    @Test
+    fun anniversaire() {
+        fun bday(valeur: String) = VCard.parse("BEGIN:VCARD\nFN:A\nBDAY$valeur\nEND:VCARD").first().birthday
+        assertEquals("1990-04-15", bday(":1990-04-15"))
+        assertEquals("1990-04-15", bday(":19900415"))
+        assertEquals("--04-15", bday(":--04-15"))
+        assertEquals("--04-15", bday(":--0415"))
+        assertEquals("1990-04-15", bday(";VALUE=DATE:1990-04-15"))
+        assertNull(bday(":demain"))
+        assertNull(VCard.parse("BEGIN:VCARD\nFN:A\nEND:VCARD").first().birthday)
+    }
 }

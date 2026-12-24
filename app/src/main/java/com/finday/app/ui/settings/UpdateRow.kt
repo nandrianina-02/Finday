@@ -167,13 +167,16 @@ internal fun UpdateRow(state: UpdateState) {
                     modifier = Modifier.padding(top = 6.dp),
                 )
             } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(
-                    stringResource(R.string.set_update_downloading_unknown),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                // Taille inconnue : l'indicateur propre à Finday plutôt que la barre indéterminée générique.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FindayLoader(size = 20.dp)
+                    Text(
+                        stringResource(R.string.set_update_downloading_unknown),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
             }
         }
     }

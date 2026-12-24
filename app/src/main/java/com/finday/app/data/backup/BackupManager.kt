@@ -262,6 +262,7 @@ class BackupManager(private val context: Context) {
         if (options.settings && (fichier.settings.isNotEmpty() || fichier.finday != null)) {
             withContext(Dispatchers.Main) { onStep(BackupStep.RESTORING_SETTINGS) }
             container.prefs.importMap(fichier.settings)
+            com.finday.app.core.prefs.TravauxReglages.replanifier(context)
             fichier.finday?.let { restoreFinday(it, mode) }
             rapport = rapport.copy(settingsRestored = true)
         }

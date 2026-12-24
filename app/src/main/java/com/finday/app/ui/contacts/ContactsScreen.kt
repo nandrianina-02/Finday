@@ -113,6 +113,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -128,6 +129,7 @@ import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FullScreenLoader
+import com.finday.app.core.ui.Mouvement
 import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.ui.PermissionRequest
 import com.finday.app.core.ui.SectionHeader
@@ -135,7 +137,7 @@ import com.finday.app.core.ui.rememberPermissionState
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.core.util.VCard
 import com.finday.app.data.contacts.Contact
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material3.FilterChip
 import com.finday.app.ui.navigation.LocalNavigator
 import kotlinx.coroutines.Dispatchers
@@ -326,7 +328,7 @@ fun ContactsScreen() {
                 if (container.contacts.save(f.toDraft(), null) != null) reussis++
             }
             importation = null
-            snackbar.showSnackbar(context.getString(R.string.contact_import_done, reussis, fiches.size))
+            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.contact_import_done, reussis, reussis, fiches.size))
         }
     }
 
@@ -340,7 +342,7 @@ fun ContactsScreen() {
         scope.launch {
             val n = container.contacts.delete(ids)
             selection = emptySet()
-            snackbar.showSnackbar(context.getString(R.string.contact_deleted, n))
+            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.contact_deleted, n, n))
         }
     }
 
@@ -585,14 +587,14 @@ fun ContactsScreen() {
                                             },
                                             label = { Text(stringResource(R.string.joignables_filtre, nombreSurFinday)) },
                                             leadingIcon = {
-                                                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                                             },
                                         )
                                     }
                                 }
                                 is Entry.Count -> item(key = e.key, contentType = "nombre") {
                                     Text(
-                                        stringResource(R.string.contact_count, e.n),
+                                        pluralStringResource(R.plurals.contact_count, e.n, e.n),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
@@ -770,8 +772,8 @@ private fun ContactRow(
             Avatar(name = contact.name, key = contact.avatarKey(), photoUri = contact.photoUri, size = 42.dp)
             androidx.compose.animation.AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.7f),
-                exit = fadeOut(tween(120)),
+                enter = fadeIn(tween(Mouvement.BREF)) + scaleIn(tween(Mouvement.BREF), initialScale = 0.7f),
+                exit = fadeOut(tween(Mouvement.BREF)),
             ) {
                 Box(
                     Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
@@ -794,7 +796,7 @@ private fun ContactRow(
                 if (surFinday) {
                     Spacer(Modifier.width(6.dp))
                     Icon(
-                        Icons.Outlined.ChatBubbleOutline,
+                        Icons.Rounded.ChatBubbleOutline,
                         contentDescription = stringResource(R.string.joignables_badge),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp),

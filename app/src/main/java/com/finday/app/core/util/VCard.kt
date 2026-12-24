@@ -1,5 +1,7 @@
 package com.finday.app.core.util
 
+import com.finday.app.data.birthdays.BirthDate
+
 /** Contact lu dans un fichier VCF (CDC 10 : import). */
 data class VCardEntry(
     val name: String,
@@ -11,6 +13,8 @@ data class VCardEntry(
     val jobTitle: String? = null,
     val address: String? = null,
     val note: String? = null,
+    /** Date d'anniversaire au format du fournisseur de contacts (« AAAA-MM-JJ » ou « --MM-JJ »). */
+    val birthday: String? = null,
 ) {
     /** Texte lisible pour envoyer un contact par SMS. */
     fun toShareText(): String = buildString {
@@ -78,6 +82,9 @@ object VCard {
             jobTitle = first("TITLE"),
             address = adr?.takeIf { it.isNotEmpty() },
             note = first("NOTE"),
+            // BDAY : « AAAA-MM-JJ » (3.0), « AAAAMMJJ » ou « --MMJJ » (4.0), « --MM-JJ » sans année ;
+            // réécrite au format qu'attend Android, ignorée si elle n'est pas une date valide.
+            birthday = first("BDAY")?.let { BirthDate.parse(it)?.encode() },
         )
     }
 

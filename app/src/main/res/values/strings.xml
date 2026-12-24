@@ -82,6 +82,8 @@
     <!-- Widget d'écran d'accueil (CDC 19) -->
     <string name="widget_description">Messages non lus, appels manqués et raccourcis de Finday</string>
     <string name="widget_no_unread">Aucun message non lu</string>
+    <string name="widget_sms_permission">Autorisation SMS nécessaire</string>
+    <string name="widget_calls_permission">Journal d\'appels : autorisation nécessaire</string>
     <string name="widget_separator" translatable="false">" · "</string>
     <plurals name="widget_unread">
         <item quantity="one">%1$d message non lu</item>
