@@ -97,7 +97,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import com.finday.app.R
 import com.finday.app.core.ui.SheetShape
@@ -476,7 +480,14 @@ fun ConversationScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
           ChatAccent(style.bubble) {
-          if (choisis.isNotEmpty()) {
+          // Sélection, recherche ou barre normale : la barre change en fondu, comme dans la liste des conversations.
+          val modeBarre = when {
+              choisis.isNotEmpty() -> BARRE_SELECTION
+              recherche != null -> BARRE_RECHERCHE
+              else -> BARRE_NORMALE
+          }
+          AnimatedContent(modeBarre, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "barre") { mode ->
+          if (mode == BARRE_SELECTION) {
             val texteChoisi = texteSelection(messagesChoisis)
             val seul = messagesChoisis.singleOrNull()
             BarreSelectionMessages(
@@ -512,7 +523,7 @@ fun ConversationScreen(
                 onDetails = seul?.let { m -> { details = m; choisis = emptySet() } },
                 onPlus = seul?.let { m -> { menuPour = m.key; choisis = emptySet() } },
             )
-          } else if (recherche != null) {
+          } else if (mode == BARRE_RECHERCHE) {
             ConversationSearchBar(
                 query = recherche.orEmpty(),
                 onQuery = { recherche = it; cibleRestante = null },
@@ -802,6 +813,7 @@ fun ConversationScreen(
                     }
                 },
             )
+          }
           }
           }
         },
@@ -1225,6 +1237,11 @@ fun ConversationScreen(
         )
     }
 }
+
+/** Barre du haut de la discussion, pour la transition entre ses trois formes. */
+private const val BARRE_NORMALE = 0
+private const val BARRE_RECHERCHE = 1
+private const val BARRE_SELECTION = 2
 
 /**
  * Construit la liste affichée (du plus récent au plus ancien, la liste étant
