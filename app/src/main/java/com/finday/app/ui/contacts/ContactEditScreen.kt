@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.animation.Crossfade
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.provider.ContactsContract.CommonDataKinds
 import androidx.activity.compose.BackHandler
@@ -109,7 +110,10 @@ import com.finday.app.data.contacts.ContactPhone
 import com.finday.app.data.contacts.Labeled
 import com.finday.app.ui.navigation.LocalNavigator
 import com.finday.app.ui.navigation.Routes
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Ligne éditable (numéro, e-mail ou adresse) ; l'identifiant sert de clé stable à l'animation. */
 private class Field(val id: Int, value: String, type: Int, label: String?) {
@@ -117,6 +121,14 @@ private class Field(val id: Int, value: String, type: Int, label: String?) {
     var type by mutableIntStateOf(type)
     var label by mutableStateOf(label)
 }
+
+/**
+ * Photo choisie et pas encore enregistrée. Ses quelques centaines de Ko dépasseraient la
+ * limite de l'état sauvegardé d'Android : elle attend dans ce fichier du cache, dont l'état
+ * ne garde que le chemin, pour survivre à une rotation ou à un changement de thème.
+ * Un seul éditeur est ouvert à la fois, d'où un nom fixe.
+ */
+private fun photoEnCours(context: Context) = File(context.cacheDir, "contact-photo-en-cours.jpg")
 
 /**
  * Champs gardés à travers une rotation ou un changement de thème : quatre valeurs par
@@ -210,9 +222,25 @@ fun ContactEditScreen(id: Long?, number: String?) {
     val adresses = rememberSaveable(saver = champsSaver) { mutableStateListOf<Field>() }
     var initial by rememberSaveable(stateSaver = brouillonSaver) { mutableStateOf<ContactDraft?>(null) }
     var enregistrement by remember { mutableStateOf(false) }
-    // Photo choisie dans Finday (CDC 10) : écrite après l'enregistrement du contact. Pas gardée à
-    // la rotation : quelques centaines de Ko dépasseraient la limite de l'état sauvegardé d'Android.
+    // Photo choisie dans Finday (CDC 10) : écrite après l'enregistrement du contact. Gardée à
+    // la rotation par son fichier du cache (voir photoEnCours), relu au retour.
     var photoChoisie by remember { mutableStateOf<ByteArray?>(null) }
+    var photoFichier by rememberSaveable { mutableStateOf<String?>(null) }
+    fun oublierPhotoChoisie() {
+        photoChoisie = null
+        photoFichier = null
+        scope.launch(Dispatchers.IO) { runCatching { photoEnCours(context).delete() } }
+    }
+    LaunchedEffect(Unit) {
+        val chemin = photoFichier
+        if (chemin == null) {
+            // Éditeur neuf : la photo d'un éditeur abandonné ne doit pas traîner dans le cache.
+            withContext(Dispatchers.IO) { runCatching { photoEnCours(context).delete() } }
+        } else if (photoChoisie == null) {
+            photoChoisie = withContext(Dispatchers.IO) { runCatching { File(chemin).readBytes() }.getOrNull() }
+            if (photoChoisie == null) photoFichier = null
+        }
+    }
     var photoRetiree by rememberSaveable { mutableStateOf(false) }
     var traitementPhoto by remember { mutableStateOf(false) }
     val choixPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -224,6 +252,9 @@ fun ContactEditScreen(id: Long?, number: String?) {
                 if (octets != null) {
                     photoChoisie = octets
                     photoRetiree = false
+                    photoFichier = withContext(Dispatchers.IO) {
+                        runCatching { photoEnCours(context).apply { writeBytes(octets) }.path }.getOrNull()
+                    }
                 } else {
                     snackbar.showSnackbar(context.getString(R.string.contact_photo_failed))
                 }
@@ -325,7 +356,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
                 if (!photoOk) {
                     android.widget.Toast.makeText(context, R.string.contact_photo_failed, android.widget.Toast.LENGTH_SHORT).show()
                 }
-                photoChoisie = null
+                oublierPhotoChoisie()
                 photoRetiree = false
             }
             enregistrement = false
@@ -395,7 +426,7 @@ fun ContactEditScreen(id: Long?, number: String?) {
                             }
                         },
                         onRemove = {
-                            photoChoisie = null
+                            oublierPhotoChoisie()
                             photoRetiree = detail?.photoUri != null
                         },
                     )
