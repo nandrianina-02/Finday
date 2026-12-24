@@ -77,6 +77,7 @@ internal fun VCardEntry.toDraft(): ContactDraft = ContactDraft(
     emails = emails.map { Labeled(it, CommonDataKinds.Email.TYPE_OTHER, null) },
     addresses = listOfNotNull(address?.let { Labeled(it, CommonDataKinds.StructuredPostal.TYPE_HOME, null) }),
     note = note.orEmpty(),
+    birthday = birthday.orEmpty(),
 )
 
 @Composable
