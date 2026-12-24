@@ -30,7 +30,7 @@
         <item quantity="one">Attach the last message received from this account</item>
         <item quantity="other">Attach the last %1$d messages received from this account</item>
     </plurals>
-    <string name="signalement_joindre_aide">They are end-to-end encrypted: only these will be sent unencrypted to the UniChat team for review.</string>
+    <string name="signalement_joindre_aide">They are end-to-end encrypted: only these will be sent unencrypted to the Finday team for review.</string>
     <string name="signalement_aucun_message">No message received from this account to attach.</string>
     <string name="signalement_bloquer_aussi">Also block this account</string>
     <string name="signalement_envoyer">Send report</string>

@@ -30,7 +30,7 @@
         <item quantity="one">Ampiarahana ny hafatra farany voaray avy amin\'ity kaonty ity</item>
         <item quantity="other">Ampiarahana ireo hafatra %1$d farany voaray avy amin\'ity kaonty ity</item>
     </plurals>
-    <string name="signalement_joindre_aide">Voaaro hatrany am-boalohany izy ireo : ireo ihany no halefa tsy misy fiarovana any amin\'ny ekipan\'i UniChat, mba hodinihina.</string>
+    <string name="signalement_joindre_aide">Voaaro hatrany am-boalohany izy ireo : ireo ihany no halefa tsy misy fiarovana any amin\'ny ekipan\'i Finday, mba hodinihina.</string>
     <string name="signalement_aucun_message">Tsy misy hafatra voaray avy amin\'ity kaonty ity azo ampiarahina.</string>
     <string name="signalement_bloquer_aussi">Sakanana koa ity kaonty ity</string>
     <string name="signalement_envoyer">Alefa ny tatitra</string>
