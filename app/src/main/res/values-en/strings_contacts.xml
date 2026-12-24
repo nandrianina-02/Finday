@@ -2,7 +2,10 @@
 <resources>
     <string name="contact_search_hint">Search contacts</string>
     <string name="contact_favorites">Favorites</string>
-    <string name="contact_count">%1$d contact(s)</string>
+    <plurals name="contact_count">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
     <string name="contact_add">Add</string>
     <string name="contact_empty_title">No contacts</string>
     <string name="contact_empty_text">Add a contact or import a VCF file.</string>
@@ -13,11 +16,17 @@
     <string name="contact_duplicates">Duplicates</string>
     <string name="contact_blocked">Blocked numbers</string>
     <string name="contact_import_progress">Importing: %1$d of %2$d</string>
-    <string name="contact_import_done">%1$d of %2$d contact(s) imported</string>
+    <plurals name="contact_import_done">
+        <item quantity="one">%1$d contact imported out of %2$d</item>
+        <item quantity="other">%1$d contacts imported out of %2$d</item>
+    </plurals>
     <string name="contact_import_empty">No readable contact in this file.</string>
     <string name="contact_export_done">Export complete</string>
     <string name="contact_export_failed">Export failed.</string>
-    <string name="contact_deleted">%1$d contact(s) deleted</string>
+    <plurals name="contact_deleted">
+        <item quantity="one">%1$d contact deleted</item>
+        <item quantity="other">%1$d contacts deleted</item>
+    </plurals>
     <string name="contact_export_file">contacts.vcf</string>
 
     <string name="contact_not_found">This contact no longer exists</string>
@@ -80,7 +89,10 @@
 
     <string name="contact_duplicates_empty">No duplicates found</string>
     <string name="contact_duplicates_empty_text">Finday compares the numbers and names in your contacts.</string>
-    <string name="contact_duplicates_intro">%1$d group(s) of similar contacts</string>
+    <plurals name="contact_duplicates_intro">
+        <item quantity="one">%1$d group of similar contacts</item>
+        <item quantity="other">%1$d groups of similar contacts</item>
+    </plurals>
     <string name="contact_merge">Merge</string>
     <string name="contact_merge_title">Merge these contacts?</string>
     <string name="contact_merge_text">Android combines these entries into one contact. No information is deleted.</string>

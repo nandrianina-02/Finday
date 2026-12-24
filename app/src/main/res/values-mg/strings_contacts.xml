@@ -2,7 +2,10 @@
 <resources>
     <string name="contact_search_hint">Hikaroka mpifandray</string>
     <string name="contact_favorites">Ankafizina</string>
-    <string name="contact_count">Mpifandray %1$d</string>
+    <plurals name="contact_count">
+        <item quantity="one">Mpifandray %1$d</item>
+        <item quantity="other">Mpifandray %1$d</item>
+    </plurals>
     <string name="contact_add">Hanampy</string>
     <string name="contact_empty_title">Tsy misy mpifandray</string>
     <string name="contact_empty_text">Manampia mpifandray na ampidiro rakitra VCF.</string>
@@ -13,11 +16,17 @@
     <string name="contact_duplicates">Mitovy roa</string>
     <string name="contact_blocked">Laharana voasakana</string>
     <string name="contact_import_progress">Eo am-pampidirana: %1$d amin\'ny %2$d</string>
-    <string name="contact_import_done">Mpifandray %1$d no niditra amin\'ny %2$d</string>
+    <plurals name="contact_import_done">
+        <item quantity="one">Mpifandray %1$d no niditra amin\'ny %2$d</item>
+        <item quantity="other">Mpifandray %1$d no niditra amin\'ny %2$d</item>
+    </plurals>
     <string name="contact_import_empty">Tsy misy mpifandray azo vakiana ao amin\'ity rakitra ity.</string>
     <string name="contact_export_done">Vita ny famoahana</string>
     <string name="contact_export_failed">Tsy nahomby ny famoahana.</string>
-    <string name="contact_deleted">Mpifandray %1$d voafafa</string>
+    <plurals name="contact_deleted">
+        <item quantity="one">Mpifandray %1$d voafafa</item>
+        <item quantity="other">Mpifandray %1$d voafafa</item>
+    </plurals>
     <string name="contact_export_file">contacts.vcf</string>
 
     <string name="contact_not_found">Tsy misy intsony io mpifandray io</string>
@@ -80,7 +89,10 @@
 
     <string name="contact_duplicates_empty">Tsy misy mitovy hita</string>
     <string name="contact_duplicates_empty_text">Ampitahain\'i Finday ny laharana sy ny anarana ao amin\'ny mpifandray-nao.</string>
-    <string name="contact_duplicates_intro">Vondrona %1$d misy mpifandray mitovitovy</string>
+    <plurals name="contact_duplicates_intro">
+        <item quantity="one">Vondrona %1$d misy mpifandray mitovitovy</item>
+        <item quantity="other">Vondrona %1$d misy mpifandray mitovitovy</item>
+    </plurals>
     <string name="contact_merge">Atambatra</string>
     <string name="contact_merge_title">Hatambatra ve ireo?</string>
     <string name="contact_merge_text">Atambatry ny Android ho mpifandray iray ireo. Tsy misy vaovao voafafa.</string>

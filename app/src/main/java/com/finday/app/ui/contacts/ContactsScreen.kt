@@ -113,6 +113,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -327,7 +328,7 @@ fun ContactsScreen() {
                 if (container.contacts.save(f.toDraft(), null) != null) reussis++
             }
             importation = null
-            snackbar.showSnackbar(context.getString(R.string.contact_import_done, reussis, fiches.size))
+            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.contact_import_done, reussis, reussis, fiches.size))
         }
     }
 
@@ -341,7 +342,7 @@ fun ContactsScreen() {
         scope.launch {
             val n = container.contacts.delete(ids)
             selection = emptySet()
-            snackbar.showSnackbar(context.getString(R.string.contact_deleted, n))
+            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.contact_deleted, n, n))
         }
     }
 
@@ -593,7 +594,7 @@ fun ContactsScreen() {
                                 }
                                 is Entry.Count -> item(key = e.key, contentType = "nombre") {
                                     Text(
-                                        stringResource(R.string.contact_count, e.n),
+                                        pluralStringResource(R.plurals.contact_count, e.n, e.n),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
