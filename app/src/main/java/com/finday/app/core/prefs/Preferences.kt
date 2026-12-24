@@ -363,7 +363,7 @@ class Preferences(private val context: Context) {
 
         values["theme"]?.takeIf { v -> ThemeMode.entries.any { it.key == v } }?.let { p[K.theme] = it }
         values["accent"]?.takeIf { v -> Accent.entries.any { it.key == v } }?.let { p[K.accent] = it }
-        reel("text_scale", 0.85f..1.3f)?.let { p[K.textScale] = it }
+        reel("text_scale", 0.8f..1.4f)?.let { p[K.textScale] = it }
         reel("conversation_zoom", 0.8f..1.8f)?.let { p[K.conversationZoom] = it }
         bool("pure_black")?.let { p[K.pureBlack] = it }
         bool("notification_preview")?.let { p[K.notificationPreview] = it }
