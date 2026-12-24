@@ -8,6 +8,9 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.Password
 import com.finday.app.core.ui.rememberHaptics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
@@ -135,6 +138,8 @@ internal fun AppearanceSection() {
             }
         }
         item { ListDivider() }
+        // Chaque groupe de l'écran a son en-tête ; celui des discussions n'en avait pas.
+        item { SectionHeader(stringResource(R.string.set_messages)) }
         item { ChatStyleRow() }
         item {
             // Désactivé par défaut : sans ce choix, aucune requête vers les serveurs de Google
@@ -357,6 +362,8 @@ internal fun NotificationsSection() {
                 title = stringResource(R.string.set_notif_preview),
                 subtitle = stringResource(R.string.set_notif_preview_text),
                 checked = s.notificationPreview,
+                // Une icône par ligne du groupe : sans elle, ces trois titres sortaient de l'alignement des deux suivants.
+                icon = Icons.Outlined.Visibility,
                 onChange = { v -> scope.launch { container.prefs.setNotificationPreview(v) } },
             )
         }
@@ -365,6 +372,8 @@ internal fun NotificationsSection() {
                 title = stringResource(R.string.set_notif_lockscreen),
                 subtitle = stringResource(R.string.set_notif_lockscreen_text),
                 checked = s.showOnLockScreen,
+                // Même icône que le même réglage dans Confidentialité.
+                icon = Icons.Outlined.ScreenLockPortrait,
                 onChange = { v -> scope.launch { container.prefs.setShowOnLockScreen(v) } },
             )
         }
@@ -373,6 +382,7 @@ internal fun NotificationsSection() {
                 title = stringResource(R.string.set_notif_otp),
                 subtitle = stringResource(R.string.set_notif_otp_text),
                 checked = s.otpInNotification,
+                icon = Icons.Outlined.Password,
                 onChange = { v -> scope.launch { container.prefs.setOtpInNotification(v) } },
             )
         }
