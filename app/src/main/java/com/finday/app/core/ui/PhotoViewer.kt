@@ -1,9 +1,7 @@
 package com.finday.app.core.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -71,7 +69,7 @@ fun PhotoViewer(
     var glisse by remember { mutableFloatStateOf(0f) }
     var barre by remember { mutableStateOf(true) }
     val entree = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { entree.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { entree.animateTo(1f, Mouvement.entree(Mouvement.COURT)) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -96,7 +94,7 @@ fun PhotoViewer(
                                 haptics.tap()
                                 val cible = if (echelle > 1.05f) 1f else 2.5f
                                 scope.launch {
-                                    animate(echelle, cible, animationSpec = tween(220)) { v, _ -> echelle = v }
+                                    animate(echelle, cible, animationSpec = Mouvement.standard()) { v, _ -> echelle = v }
                                 }
                                 if (cible == 1f) decalage = Offset.Zero
                             },
@@ -123,7 +121,7 @@ fun PhotoViewer(
                                 onDismiss()
                             } else if (glisse != 0f) {
                                 val depart = glisse
-                                scope.launch { animate(depart, 0f, animationSpec = tween(200)) { v, _ -> glisse = v } }
+                                scope.launch { animate(depart, 0f, animationSpec = Mouvement.standard()) { v, _ -> glisse = v } }
                             }
                         }
                     }
@@ -137,8 +135,8 @@ fun PhotoViewer(
             )
             androidx.compose.animation.AnimatedVisibility(
                 visible = barre,
-                enter = fadeIn(tween(160)),
-                exit = fadeOut(tween(160)),
+                enter = fadeIn(Mouvement.entree(Mouvement.BREF)),
+                exit = fadeOut(Mouvement.sortie(Mouvement.BREF)),
                 modifier = Modifier.align(Alignment.TopStart),
             ) {
                 Row(

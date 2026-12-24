@@ -5,7 +5,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -152,23 +151,21 @@ fun HaloRespirant(couleur: Color, taille: Dp) {
     }
 }
 
-/** Petit double saut du bouton Répondre toutes les deux secondes : l'appel attend une réponse. */
+/**
+ * Le bouton Répondre se soulève doucement toutes les deux secondes : l'appel attend
+ * une réponse. Une seule montée en demi-sinusoïde (400 ms, 6 dp), puis le repos :
+ * l'ancien double saut était un rebond, contraire au mouvement discret de Finday.
+ */
 fun Modifier.sautAppel(): Modifier = composed {
     val t = rememberInfiniteTransition(label = "saut")
-    val dy by t.animateFloat(
-        0f,
-        0f,
-        infiniteRepeatable(
-            keyframes {
-                durationMillis = 2000
-                0f at 0
-                -10f at 160
-                0f at 320
-                -5f at 440
-                0f at 560
-            },
-        ),
-        label = "dy",
-    )
-    graphicsLayer { translationY = dy * density }
+    val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(CYCLE_SAUT_MS, easing = LinearEasing), RepeatMode.Restart), label = "p")
+    graphicsLayer {
+        val phase = p * CYCLE_SAUT_MS / DUREE_SAUT_MS
+        val dy = if (phase < 1f) -HAUTEUR_SAUT_DP * kotlin.math.sin(phase * kotlin.math.PI.toFloat()) else 0f
+        translationY = dy * density
+    }
 }
+
+private const val CYCLE_SAUT_MS = 2000
+private const val DUREE_SAUT_MS = 400f
+private const val HAUTEUR_SAUT_DP = 6f
