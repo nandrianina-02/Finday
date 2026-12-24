@@ -139,6 +139,9 @@ class FindayApp : Application() {
                 runCatching { unregisterReceiver(this) }
                 Journal.event("internet_deverrouillage", "")
                 runCatching { container.internet.reprendre() }
+                // Android refuse les raccourcis tant que l'utilisateur est verrouillé : la
+                // publication du démarrage a échoué en silence, on la refait maintenant.
+                publishShortcuts()
                 planifierTravaux()
             }
         }
