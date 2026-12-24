@@ -88,6 +88,7 @@ import com.finday.app.data.restauration.SauvegardeDistante
 import com.finday.app.data.restauration.SauvegardeEnLigne
 import com.finday.app.data.restauration.ErreurDrive
 import com.finday.app.unichat.donnees.ErreurServeur
+import com.finday.app.unichat.donnees.messageServeur
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -155,8 +156,9 @@ fun SauvegardeEnLigneBloc() {
         e is SansCompteInternet -> context.getString(R.string.restau_sans_compte)
         e is CoffreIndisponible -> context.getString(R.string.restau_erreur_coffre)
         e is ErreurServeur && e.code == "coffre_indisponible" -> context.getString(R.string.restau_coffre_indisponible)
-        // Les autres refus du serveur portent un message rédigé pour la personne (trop d'essais rapprochés...).
-        e is ErreurServeur -> e.message ?: context.getString(R.string.restau_serveur_injoignable)
+        // Les autres refus du serveur portent un message rédigé pour la personne (trop d'essais rapprochés...),
+        // traduit par son code quand l'appli le connaît.
+        e is ErreurServeur -> messageServeur(context, e)
         else -> context.getString(R.string.restau_serveur_injoignable)
     }
 
