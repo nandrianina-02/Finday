@@ -390,6 +390,10 @@ class MoteurSync(
         val connus = chargerIndex()
 
         var envoyes = 0
+        // L'index n'est écrit qu'une fois le rapprochement fait : écrit avant (coupure réseau pendant
+        // la liste du serveur), il faisait croire le rapprochement acquis, et les blocs orphelins
+        // (SMS supprimés depuis) restaient visibles sur le web pour toujours.
+        var rapproche = !rapprocher
         try {
             if (rapprocher) {
                 for (type in lecture.types) {
@@ -401,6 +405,7 @@ class MoteurSync(
                         if (k !in souhaits) retirer(m.type, m.bloc)
                     }
                 }
+                rapproche = true
             }
 
             var budget = MAX_BLOCS
@@ -452,7 +457,7 @@ class MoteurSync(
             _phase.value = if (reste > 0) Phase.EN_COURS else Phase.A_JOUR
             return ResultatPasse(reste, envoyes)
         } finally {
-            ecrireIndex()
+            if (rapproche) ecrireIndex()
         }
     }
 
