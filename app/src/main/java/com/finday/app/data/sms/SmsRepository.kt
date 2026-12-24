@@ -689,15 +689,29 @@ class SmsRepository(
     suspend fun markUnread(threadId: Long) = withContext(Dispatchers.IO) {
         if (!isDefault()) return@withContext
         runCatching {
-            val dernier = resolver.safeQuery(
-                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms._ID),
+            // Le dernier reçu peut être un MMS (photo, message de groupe) : on compare les deux bases,
+            // sinon c'est un SMS plus ancien qui repassait en non lu. La date des MMS est en secondes.
+            val sms = resolver.safeQuery(
+                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms._ID, Telephony.Sms.DATE),
                 "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}",
                 arrayOf(threadId.toString()), "${Telephony.Sms.DATE} DESC",
-            )?.use { c -> if (c.moveToFirst()) c.long(Telephony.Sms._ID) else null } ?: return@runCatching
-            resolver.update(
-                ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, dernier),
-                ContentValues().apply { put(Telephony.Sms.READ, 0) }, null, null,
-            )
+            )?.use { c -> if (c.moveToFirst()) c.long(Telephony.Sms._ID) to c.long(Telephony.Sms.DATE) else null }
+            val mms = resolver.safeQuery(
+                Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms._ID, Telephony.Mms.DATE),
+                "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_INBOX}",
+                arrayOf(threadId.toString()), "${Telephony.Mms.DATE} DESC",
+            )?.use { c -> if (c.moveToFirst()) c.long(Telephony.Mms._ID) to c.long(Telephony.Mms.DATE) * 1000L else null }
+            if (mms != null && (sms == null || mms.second > sms.second)) {
+                resolver.update(
+                    ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, mms.first),
+                    ContentValues().apply { put(Telephony.Mms.READ, 0) }, null, null,
+                )
+            } else if (sms != null) {
+                resolver.update(
+                    ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, sms.first),
+                    ContentValues().apply { put(Telephony.Sms.READ, 0) }, null, null,
+                )
+            }
             Unit
         }
     }
