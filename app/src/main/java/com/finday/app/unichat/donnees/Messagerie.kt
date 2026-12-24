@@ -167,6 +167,14 @@ class Messagerie(
         }
     }
 
+    /**
+     * Fermeture définitive de la file des trames, une fois la portée du compte annulée et
+     * attendue (EspaceCompte.fermer) : une trame tardive d'OkHttp n'y entre plus.
+     */
+    fun fermerFile() {
+        file.close()
+    }
+
     fun arreter() {
         val socket: WebSocket?
         synchronized(verrouSocket) {
