@@ -9,15 +9,15 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -96,7 +96,7 @@ fun Modifier.revealOnScroll(): Modifier = composed {
     // Décalage court et sans mise à l'échelle : en défilement rapide, des lignes qui
     // grossissent en glissant donnaient une impression de flottement.
     val decalage = with(LocalDensity.current) { 8.dp.toPx() }
-    LaunchedEffect(Unit) { progres.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { progres.animateTo(1f, Mouvement.standard(Mouvement.COURT)) }
     graphicsLayer {
         val p = progres.value
         alpha = 0.4f + 0.6f * p
@@ -125,8 +125,15 @@ fun SheetBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
  * Pincement à deux doigts pour agrandir ou réduire le texte d'une liste.
  * Les événements sont lus avant la liste (passe initiale) : à deux doigts,
  * le geste est réservé au zoom ; à un doigt, la liste défile normalement.
+ *
+ * Le détecteur vit aussi longtemps que l'élément : sans rememberUpdatedState, il
+ * garderait les rappels de la première composition. La discussion enregistrait
+ * alors le zoom au mauvais endroit (réglage commun au lieu du style propre à la
+ * discussion), parce que son style n'était pas encore lu à ce moment-là.
  */
-fun Modifier.pinchToZoom(onZoom: (Float) -> Unit, onEnd: () -> Unit): Modifier =
+fun Modifier.pinchToZoom(onZoom: (Float) -> Unit, onEnd: () -> Unit): Modifier = composed {
+    val zoom by rememberUpdatedState(onZoom)
+    val fin by rememberUpdatedState(onEnd)
     this.pointerInput(Unit) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -137,11 +144,12 @@ fun Modifier.pinchToZoom(onZoom: (Float) -> Unit, onEnd: () -> Unit): Modifier =
                     val z = event.calculateZoom()
                     if (z != 1f) {
                         zoome = true
-                        onZoom(z)
+                        zoom(z)
                     }
                     event.changes.forEach { it.consume() }
                 }
             } while (event.changes.any { it.pressed })
-            if (zoome) onEnd()
+            if (zoome) fin()
         }
     }
+}
