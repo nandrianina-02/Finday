@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -337,6 +338,8 @@ private fun OperationRow(t: MoneyTx, modifier: Modifier, onClick: () -> Unit) {
                 color = if (t.direction == MoneyDirection.IN) couleurs.success else scheme.onSurface,
             )
         }
-        ListDivider(inset = true)
+        // Filet aligné sur le texte (20 + 22 + 18 dp) : le retrait standard, pensé pour un
+        // avatar, le faisait commencer au milieu du libellé.
+        HorizontalDivider(Modifier.padding(start = 60.dp), thickness = 0.6.dp, color = FindayTheme.colors.divider)
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -83,7 +84,6 @@ import com.finday.app.core.ui.Avatar
 import com.finday.app.core.ui.ConfirmDialog
 import com.finday.app.core.ui.EmptyState
 import com.finday.app.core.ui.FindayLoader
-import com.finday.app.core.ui.ListDivider
 import com.finday.app.core.util.PhoneNumbers
 import com.finday.app.data.contacts.Contact
 import com.finday.app.data.contacts.ContactGroup
@@ -324,7 +324,8 @@ private fun GroupList(
                                     )
                                 }
                             }
-                            ListDivider(inset = true)
+                            // Filet aligné sur le nom du groupe (20 + 24 + 20 dp), pas sur un avatar absent.
+                            HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 0.6.dp, color = FindayTheme.colors.divider)
                         }
                     }
                 }

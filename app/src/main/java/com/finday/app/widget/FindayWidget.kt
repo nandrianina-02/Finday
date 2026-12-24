@@ -137,11 +137,5 @@ class FindayWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.widget_contacts, activite(context, 9105, ouvrir(context, MainActivity.ACTION_OPEN_CONTACTS)))
             return v
         }
-
-        /**
-         * Action réservée à l'onglet Contacts. MainActivity ne la reconnaît pas
-         * encore : elle ouvre alors simplement l'application.
-         */
-        const val ACTION_CONTACTS = "com.finday.app.action.OPEN_CONTACTS"
     }
 }
