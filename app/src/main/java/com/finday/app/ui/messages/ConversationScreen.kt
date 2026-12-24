@@ -347,6 +347,7 @@ fun ConversationScreen(
                 ConversationEvent.SENT_BY_SMS -> R.string.internet_sent_by_sms
                 ConversationEvent.SENT_BY_INTERNET -> R.string.internet_sent_by_internet
                 ConversationEvent.ACTION_FAILED -> R.string.internet_action_echec
+                ConversationEvent.TOO_MANY_ATTACHMENTS -> R.string.msg_attach_too_many
             }
             val texte = if (e == ConversationEvent.TOO_BIG) {
                 // La limite vient de l'opérateur : on l'indique pour que l'utilisateur sache quoi retirer.

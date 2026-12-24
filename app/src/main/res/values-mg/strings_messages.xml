@@ -125,6 +125,7 @@
     <string name="msg_attach_file">Rakitra</string>
     <string name="msg_attach_contact">Mpifandray</string>
     <string name="msg_attach_failed">Tsy afaka ampidirina ity singa ity.</string>
+    <string name="msg_attach_too_many">Rakitra dimy farafahabetsany isaky ny hafatra.</string>
     <string name="msg_mms_too_big_size">Lehibe loatra ho an\'ny MMS ilay rakitra : %1$s farafahabetsany amin\'ny opérateur-nao.</string>
     <string name="msg_share_pending">Rakitra %1$d halefa : fidio ny handray.</string>
     <string name="msg_schedule">Fandaharo</string>

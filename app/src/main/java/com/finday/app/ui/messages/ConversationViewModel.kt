@@ -41,7 +41,7 @@ import com.finday.app.data.mms.Attachment
 import com.finday.app.data.mms.MmsRepository
 import com.finday.app.data.mms.PendingShare
 
-internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS, SENT_BY_INTERNET, ACTION_FAILED }
+internal enum class ConversationEvent { SEND_FAILED, NO_PERMISSION, RETRY_FAILED, DELETE_FAILED, TOO_BIG, ATTACH_FAILED, SENT_BY_SMS, SENT_BY_INTERNET, ACTION_FAILED, TOO_MANY_ATTACHMENTS }
 
 /**
  * État d'une discussion. Les messages sont chargés par pages de 300 : une
@@ -96,8 +96,12 @@ internal class ConversationViewModel(
             _events.tryEmit(ConversationEvent.ATTACH_FAILED)
             return
         }
-        if (_attachments.value.none { it.uri == a.uri } && _attachments.value.size < 5) {
+        if (_attachments.value.any { it.uri == a.uri }) return
+        if (_attachments.value.size < 5) {
             _attachments.value = _attachments.value + a
+        } else {
+            // Ajout refusé : sans avis, la personne croyait sa sixième pièce jointe partie avec le message.
+            _events.tryEmit(ConversationEvent.TOO_MANY_ATTACHMENTS)
         }
     }
 

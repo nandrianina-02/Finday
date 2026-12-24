@@ -161,8 +161,14 @@ fun ComposeScreen(to: String?, body: String?) {
     // la conversation choisie les reprend, ou l'envoi groupé les emporte.
     val pieces by PendingShare.attachments.collectAsStateWithLifecycle()
     val joindre = rememberAttachActions { a ->
-        if (a != null) PendingShare.set((PendingShare.attachments.value + a).distinctBy { it.uri }.take(5))
-        else scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_attach_failed)) }
+        val dejaLa = PendingShare.attachments.value
+        when {
+            a == null -> scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_attach_failed)) }
+            dejaLa.any { it.uri == a.uri } -> Unit
+            // Même limite que dans la discussion, et même avis plutôt qu'un ajout ignoré sans rien dire.
+            dejaLa.size >= 5 -> scope.launch { snackbar.showSnackbar(context.getString(R.string.msg_attach_too_many)) }
+            else -> PendingShare.set(dejaLa + a)
+        }
     }
 
     fun quitter() {

@@ -125,6 +125,7 @@
     <string name="msg_attach_file">File</string>
     <string name="msg_attach_contact">Contact</string>
     <string name="msg_attach_failed">This item could not be attached.</string>
+    <string name="msg_attach_too_many">Five attachments at most per message.</string>
     <string name="msg_mms_too_big_size">Attachment too large for an MMS: %1$s at most with your carrier.</string>
     <string name="msg_share_pending">%1$d attachment(s) to send: choose the recipient.</string>
     <string name="msg_schedule">Schedule</string>
