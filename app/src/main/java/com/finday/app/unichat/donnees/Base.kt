@@ -74,6 +74,48 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         _version.update { it + 1 }
     }
 
+    // --- Fermeture sans risque ----------------------------------------------------------
+    //
+    // Une base se ferme alors que d'autres la tiennent encore : écrans qui finissent une
+    // lecture, actions lancées sur la portée de l'application, travaux du compte qui n'ont pas
+    // encore rendu la main. SQLite rejette toute instruction sur une connexion fermée
+    // (IllegalStateException), même au milieu d'une transaction. Chaque opération compte donc
+    // comme un usage, et la fermeture attend qu'il n'y en ait plus aucun. Une opération qui
+    // arrive après coup rouvre la base (comportement de SQLiteOpenHelper) le temps de s'exécuter,
+    // puis la referme : elle aboutit au lieu de planter.
+
+    private val verrouUsages = Any()
+    private var usages = 0
+    private var fermetureDemandee = false
+
+    private inline fun <T> utiliser(bloc: () -> T): T {
+        synchronized(verrouUsages) { usages++ }
+        try {
+            return bloc()
+        } finally {
+            synchronized(verrouUsages) {
+                usages--
+                if (usages == 0 && fermetureDemandee) fermerConnexion()
+            }
+        }
+    }
+
+    /** Appelée sous [verrouUsages] : aucune opération ne peut commencer pendant la fermeture. */
+    private fun fermerConnexion() {
+        super.close()
+    }
+
+    /**
+     * Ferme la base dès qu'aucune opération n'est en cours, tout de suite s'il n'y en a pas.
+     * Sans attente : l'appelant n'est jamais bloqué par une lecture d'un autre fil.
+     */
+    override fun close() {
+        synchronized(verrouUsages) {
+            fermetureDemandee = true
+            if (usages == 0) fermerConnexion()
+        }
+    }
+
     /**
      * Contenu rangé, relu. Une ligne illisible (historique importé abîmé, écriture coupée)
      * est traitée comme absente : elle ne doit ni faire échouer l'application d'un lot du
@@ -84,12 +126,14 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
 
     // --- Messages -------------------------------------------------------------------
 
-    fun message(id: String): JsonObject? =
+    fun message(id: String): JsonObject? = utiliser {
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE id = ?", arrayOf(id)).use { c ->
             if (c.moveToFirst()) lire(c.getString(0)) else null
         }
+    }
 
-    fun ecrireMessage(m: JsonObject, db: SQLiteDatabase = writableDatabase) {
+    /** [db] : la connexion d'une transaction en cours ; sinon celle de la base, prise une fois l'usage compté. */
+    fun ecrireMessage(m: JsonObject, db: SQLiteDatabase? = null) = utiliser {
         val valeurs = ContentValues().apply {
             put("id", m.texte("id"))
             put("conversation", m.texte("conversation"))
@@ -99,26 +143,29 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
             put("indechiffrable", if ((m["indechiffrable"] as? JsonPrimitive)?.booleanOrNull == true) 1 else 0)
             put("contenu", m.toString())
         }
-        db.insertWithOnConflict("messages", null, valeurs, SQLiteDatabase.CONFLICT_REPLACE)
+        (db ?: writableDatabase).insertWithOnConflict("messages", null, valeurs, SQLiteDatabase.CONFLICT_REPLACE)
+        Unit
     }
 
-    fun supprimerMessage(id: String) {
+    fun supprimerMessage(id: String) = utiliser {
         writableDatabase.delete("messages", "id = ?", arrayOf(id))
+        Unit
     }
 
     /** Les derniers messages d'une discussion, du plus ancien au plus récent. */
-    fun messages(conversation: String, limite: Int = 500): List<JsonObject> =
+    fun messages(conversation: String, limite: Int = 500): List<JsonObject> = utiliser {
         readableDatabase.rawQuery(
             "SELECT contenu FROM (SELECT contenu, le FROM messages WHERE conversation = ? ORDER BY le DESC LIMIT ?) ORDER BY le",
             arrayOf(conversation, limite.toString()),
         ).use { c -> buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } } }
+    }
 
     /**
      * Une ligne par discussion : son dernier message et ses non-lus. Les
      * épinglées d'abord, puis la plus récente en haut. Une discussion effacée
      * (sans être supprimée) reste dans la liste, à la date de l'effacement.
      */
-    fun discussions(moi: String, maintenant: Long = System.currentTimeMillis()): List<ApercuDiscussion> {
+    fun discussions(moi: String, maintenant: Long = System.currentTimeMillis()): List<ApercuDiscussion> = utiliser {
         val reglages = HashMap<String, JsonObject>()
         readableDatabase.rawQuery("SELECT id, contenu FROM conversations", null).use { c ->
             while (c.moveToNext()) lire(c.getString(1))?.let { reglages[c.getString(0)] = it }
@@ -145,7 +192,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
                 put("le", c.entier("videeLe") ?: 0L)
             }, 0)
         }
-        return (parMessages + videes).map(::avecReglages)
+        (parMessages + videes).map(::avecReglages)
             .sortedWith(compareByDescending<ApercuDiscussion> { it.epinglee }.thenByDescending { it.dernier.entier("le") ?: 0L })
     }
 
@@ -177,24 +224,26 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
      * partent dès que la connexion revient. L'état vit dans le contenu (forme
      * du web) ; le filtre SQL dégrossit, la lecture tranche.
      */
-    fun enAttente(moi: String): List<JsonObject> =
+    fun enAttente(moi: String): List<JsonObject> = utiliser {
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE de = ? AND contenu LIKE '%\"attente\"%' ORDER BY le", arrayOf(moi)).use { c ->
             buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } }
         }.filter { it.texteOuNul("etat") == "attente" }
+    }
 
     /** Messages reçus pas encore lus, du plus ancien au plus récent : ce que la notification d'un réveil annonce. */
-    fun nonLus(moi: String): List<JsonObject> =
+    fun nonLus(moi: String): List<JsonObject> = utiliser {
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE lu = 0 AND de <> ? ORDER BY le", arrayOf(moi)).use { c ->
             buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } }
         }
+    }
 
     /** Messages reçus d'une discussion marqués lus sur cet appareil ; rend leurs identifiants et auteurs. */
-    fun marquerLus(conversation: String, moi: String): List<Pair<String, String>> {
+    fun marquerLus(conversation: String, moi: String): List<Pair<String, String>> = utiliser {
         val db = writableDatabase
         val lus = db.rawQuery("SELECT id, de, contenu FROM messages WHERE conversation = ? AND lu = 0 AND de <> ?", arrayOf(conversation, moi)).use { c ->
             buildList<Triple<String, String, JsonObject>> { while (c.moveToNext()) lire(c.getString(2))?.let { add(Triple(c.getString(0), c.getString(1), it)) } }
         }
-        if (lus.isEmpty()) return emptyList()
+        if (lus.isEmpty()) return@utiliser emptyList<Pair<String, String>>()
         db.beginTransaction()
         try {
             lus.forEach { (_, _, m) -> ecrireMessage(m.avec("lu", true), db) }
@@ -203,21 +252,23 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
             db.endTransaction()
         }
         signaler()
-        return lus.map { it.first to it.second }
+        lus.map { it.first to it.second }
     }
 
     // --- Personnes, groupes, discussions, réglages --------------------------------------
 
-    private fun lireObjet(table: String, id: String): JsonObject? =
+    private fun lireObjet(table: String, id: String): JsonObject? = utiliser {
         readableDatabase.rawQuery("SELECT contenu FROM $table WHERE id = ?", arrayOf(id)).use { c ->
             if (c.moveToFirst()) lire(c.getString(0)) else null
         }
+    }
 
-    private fun ecrireObjet(table: String, id: String, contenu: JsonObject) {
+    private fun ecrireObjet(table: String, id: String, contenu: JsonObject) = utiliser {
         writableDatabase.insertWithOnConflict(table, null, ContentValues().apply {
             put("id", id)
             put("contenu", contenu.toString())
         }, SQLiteDatabase.CONFLICT_REPLACE)
+        Unit
     }
 
     fun personne(id: String) = lireObjet("personnes", id)
@@ -231,7 +282,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
      * (appliquerPreference du web) : effacement des messages jusqu'à une
      * date, retrait de la liste, sourdine, épingle, archive, « non lu ».
      */
-    fun appliquerPreference(conversation: String, p: JsonObject) {
+    fun appliquerPreference(conversation: String, p: JsonObject) = utiliser {
         val db = writableDatabase
         p.entier("effaceAvant")?.let { avant ->
             // Un message pas encore parti n'a pas d'heure définitive : on le garde.
@@ -246,7 +297,7 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         }
         if (p.vrai("supprimee")) {
             db.delete("conversations", "id = ?", arrayOf(conversation))
-            return
+            return@utiliser
         }
         val existante = conversation(conversation) ?: buildJsonObject { put("id", conversation) }
         var reglages = existante.objet("reglages") ?: JsonObject(emptyMap())
@@ -259,20 +310,23 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
     }
 
     /** Heure du dernier message d'une discussion, 0 si elle n'en a pas. */
-    fun dernierLe(conversation: String): Long =
+    fun dernierLe(conversation: String): Long = utiliser {
         readableDatabase.rawQuery("SELECT MAX(le) FROM messages WHERE conversation = ?", arrayOf(conversation)).use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
         }
+    }
     fun ecrireConversation(c: JsonObject) = ecrireObjet("conversations", c.texte("id"), c)
 
-    fun reglage(cle: String): String? =
+    fun reglage(cle: String): String? = utiliser {
         readableDatabase.rawQuery("SELECT valeur FROM reglages WHERE cle = ?", arrayOf(cle)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }
 
-    fun ecrireReglage(cle: String, valeur: String) {
+    fun ecrireReglage(cle: String, valeur: String) = utiliser {
         writableDatabase.insertWithOnConflict("reglages", null, ContentValues().apply {
             put("cle", cle)
             put("valeur", valeur)
         }, SQLiteDatabase.CONFLICT_REPLACE)
+        Unit
     }
 
     // --- Sauvegarde, recherche, suppression locales ---------------------------------------
@@ -282,10 +336,11 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
      * pas encore quitté l'appareil (file d'envoi) et les illisibles n'ont rien à
      * garder : restaurés ailleurs, les premiers partiraient en double.
      */
-    fun messagesASauvegarder(): List<JsonObject> =
+    fun messagesASauvegarder(): List<JsonObject> = utiliser {
         readableDatabase.rawQuery("SELECT contenu FROM messages WHERE indechiffrable = 0 ORDER BY le", null).use { c ->
             buildList<JsonObject> { while (c.moveToNext()) lire(c.getString(0))?.let { add(it) } }
         }.filter { it.texteOuNul("etat") != "attente" }
+    }
 
     /**
      * Range des messages sauvegardés : rend (ajoutés, déjà présents). Un identifiant
@@ -322,9 +377,9 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
      * Le texte vit dans le JSON : un filtre SQL dégrossit quand la requête s'écrit
      * sans échappement JSON (ASCII simple), la lecture tranche toujours.
      */
-    fun rechercher(requete: String, limite: Int): List<JsonObject> {
+    fun rechercher(requete: String, limite: Int): List<JsonObject> = utiliser {
         val q = requete.trim()
-        if (q.isEmpty()) return emptyList()
+        if (q.isEmpty()) return@utiliser emptyList<JsonObject>()
         val filtrable = q.all { it.code in 32..126 && it != '"' && it != '\\' }
         val curseur = if (filtrable) {
             val motif = "%" + q.replace("%", "\\%").replace("_", "\\_") + "%"
@@ -332,8 +387,8 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
         } else {
             readableDatabase.rawQuery("SELECT contenu FROM messages ORDER BY le DESC", null)
         }
-        return curseur.use { c ->
-            buildList {
+        curseur.use { c ->
+            buildList<JsonObject> {
                 while (size < limite && c.moveToNext()) {
                     val m = lire(c.getString(0)) ?: continue
                     val type = m.texteOuNul("type")
@@ -367,13 +422,13 @@ class Base(contexte: Context, compte: String) : SQLiteOpenHelper(contexte, "unic
 
 
     /** Plusieurs écritures d'un coup : un lot du journal se range entièrement, ou pas du tout. */
-    fun <T> transaction(bloc: () -> T): T {
+    fun <T> transaction(bloc: () -> T): T = utiliser {
         val db = writableDatabase
         db.beginTransaction()
         try {
             val r = bloc()
             db.setTransactionSuccessful()
-            return r
+            r
         } finally {
             db.endTransaction()
         }
