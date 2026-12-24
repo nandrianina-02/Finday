@@ -84,6 +84,8 @@ private const val DELAI_INDICATION_MS = 8_000L
 private const val DELAI_INJOIGNABLE_MS = 30_000L
 /** Le signal de fin dure 2 s ; le générateur de tonalités est libéré ensuite. */
 private const val DELAI_LIBERATION_TONALITE_MS = 2_500L
+/** Intervalle entre deux essais d'envoi du « sonne » qui n'a pas pu partir. */
+private const val DELAI_RELANCE_SONNE_MS = 2_000L
 private const val CANDIDATS_MAX = 64
 private const val VUS_MAX = 32
 
@@ -126,6 +128,9 @@ class GestionnaireAppels(
     private val coupure = com.finday.app.core.appel.CoupureVolume(contexte) { couperSonnerie() }
     private val tonalite = TonaliteAppel()
     private var joignabilite: Job? = null
+
+    /** Appel sortant : la réponse du correspondant est arrivée, la voix s'établit (le délai qui suit est celui de la connexion). */
+    private var reponseRecue = false
 
     /** Envoi groupé des candidats ICE : au plus un message toutes les 300 ms. */
     private var envoiIce: Job? = null
@@ -186,6 +191,8 @@ class GestionnaireAppels(
                 if (!parti && (message.phase == PhaseAppel.OFFRE || message.phase == PhaseAppel.REPONSE) && !message.relance) {
                     appliquerSi(message.appel, EvenementAppel.ECHEC)
                 }
+                if (parti && message.phase == PhaseAppel.OFFRE && !message.relance) offrePartie(message.appel)
+                if (!parti && message.phase == PhaseAppel.SONNE) relancerSonne(utilisateur, message)
             }
         }
         // Un appel téléphonique qui arrive met l'appel Internet en attente, au lieu de le couper.
@@ -200,6 +207,7 @@ class GestionnaireAppels(
         if (occupe()) return false
         nettoyage?.cancel()
         reconnexionDepuis = null
+        reponseRecue = false
         sortieManuelle = false
         sortiesDispo = emptySet()
         sortieAppliquee = false
@@ -240,8 +248,8 @@ class GestionnaireAppels(
         ordre.launch {
             try {
                 reinitialiserSignalisation()
+                // Garde-fou si l'offre ne part jamais ; réarmé, avec le délai « injoignable », quand elle part.
                 armerDelai(id, DELAI_ABSENCE_MS)
-                surveillerJoignable(id)
                 demarrerMoteur(utilisateurId)
                 val sdp = moteur!!.creerOffre()
                 if (_appel.value?.id != id) return@launch
@@ -454,6 +462,14 @@ class GestionnaireAppels(
             }
             PhaseAppel.REPONSE -> {
                 val mo = moteur
+                if (actuel.sortant && actuel.connecteLe == null && mo != null && mo.offreLocaleEnAttente) {
+                    // Le correspondant a répondu : il est joignable, même si son « sonne » s'est perdu.
+                    // Sans cela, une voix lente à s'établir finissait en « injoignable » à 30 s.
+                    joignabilite?.cancel()
+                    reponseRecue = true
+                    armerDelai(actuel.id, DELAI_CONNEXION_MS)
+                    _appel.update { if (it?.id == actuel.id) it.copy(pasEncoreJoignable = false) else it }
+                }
                 if (mo != null && mo.offreLocaleEnAttente) {
                     try {
                         mo.poserReponse(m.sdp ?: return)
@@ -819,7 +835,40 @@ class GestionnaireAppels(
         audio.terminer()
         telecom.terminer()
         _appel.value = null
+        // La réservation de cet appel avait demandé la connexion temps réel ; sans cette libération,
+        // le compteur restait d'un cran trop haut et la connexion ne se fermait plus jamais.
+        ordre.launch {
+            delay(DELAI_LIBERATION_MS)
+            internet.libererConnexionAppel()
+        }
         Journal.event("appel_internet", "collision")
+    }
+
+    /**
+     * L'offre est réellement partie : le délai « injoignable » court à partir de là.
+     * Lancé avant la demande des serveurs ICE et l'ouverture de la connexion, il
+     * pouvait être presque écoulé quand l'offre partait enfin sur un réseau lent, et
+     * l'appel finissait « injoignable » avant que le réveil du correspondant n'aboutisse.
+     */
+    private fun offrePartie(id: String) {
+        val a = _appel.value ?: return
+        if (a.id != id || !a.sortant || a.etat != EtatAppel.SORTANT) return
+        armerDelai(id, DELAI_ABSENCE_MS)
+        surveillerJoignable(id)
+    }
+
+    /**
+     * Le « sonne » n'a pas pu partir (connexion pas encore prête au réveil, chiffrement
+     * en cours de vérification) : sans nouvel essai, le téléphone sonnait ici pendant
+     * que l'appelant voyait l'appel finir « injoignable ». Nouvel essai tant que cet
+     * appel sonne encore, donc 45 s au plus.
+     */
+    private fun relancerSonne(utilisateurId: String, m: MessageAppel) {
+        ordre.launch {
+            delay(DELAI_RELANCE_SONNE_MS)
+            val a = _appel.value ?: return@launch
+            if (a.id == m.appel && a.etat == EtatAppel.ENTRANT && !a.accepte) envoyer(utilisateurId, m.copy(date = maintenant()))
+        }
     }
 
     /**
@@ -866,7 +915,8 @@ class GestionnaireAppels(
             delay(ms)
             _appel.value?.takeIf { it.id == id && it.etat != EtatAppel.EN_COURS }?.let {
                 // Appel sortant ou entrant sans réponse : absence ; connexion média trop longue : échec.
-                val sansReponse = it.etat == EtatAppel.SORTANT || it.etat == EtatAppel.SONNE || (it.etat == EtatAppel.ENTRANT && !it.accepte)
+                val sansReponse = ((it.etat == EtatAppel.SORTANT || it.etat == EtatAppel.SONNE) && !reponseRecue) ||
+                    (it.etat == EtatAppel.ENTRANT && !it.accepte)
                 appliquer(it, if (sansReponse) EvenementAppel.DELAI_ABSENCE else EvenementAppel.ECHEC)
             }
         }
